@@ -18,6 +18,7 @@ import {
   listDocs,
   listFolders,
   listPageNotes,
+  replaceDocData,
   restoreDoc,
   setDocFolder,
   uid,
@@ -144,6 +145,27 @@ export default function MargeApp() {
     })
   }
 
+  const saveForm = async (bytes: Uint8Array): Promise<void> => {
+    if (!cur) return
+    const blob = new Blob([ab(bytes)], { type: 'application/pdf' })
+    const snap = { doc: cur, annots: await listAnnots(cur.id), notes: await listPageNotes(cur.id) }
+    await replaceDocData(cur.id, blob)
+    setCur({ ...cur, data: blob, updatedAt: Date.now() })
+    await refresh()
+    const id = cur.id
+    setToast({
+      key: Date.now(),
+      msg: 'Formulaire enregistré dans le PDF ✍️',
+      action: () => {
+        void restoreDoc(snap.doc, snap.annots, snap.notes).then(async () => {
+          await refresh()
+          const back = (await listDocs()).find((d) => d.id === id)
+          if (back) setCur(back)
+        })
+      }
+    })
+  }
+
   const createFolder = async (name: string, icon: string, color: string): Promise<void> => {
     await addFolder({ id: uid(), name, icon, color, at: Date.now() })
     await refresh()
@@ -195,7 +217,7 @@ export default function MargeApp() {
       onDrop={onDrop}
       sidebar={
         view === 'view' && cur ? (
-          <DocSidebar doc={cur} v={v} onClose={closeFile} />
+          <DocSidebar doc={cur} v={v} onClose={closeFile} onSaveForm={(b) => void saveForm(b)} />
         ) : (
         <>
           <FolderBar

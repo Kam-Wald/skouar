@@ -1,6 +1,8 @@
 import DocThumb from './Thumb'
 import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react'
 import { COLORS, iconOf, SIGN_SIZES, STAMPS, TEXT_SIZES, TOOLS } from './annot'
+import { downloadBlob, safeName } from './logic'
+import type { FormFieldInfo } from './forms'
 import type { MargeDoc } from './store'
 import { ZOOMS, type DocViewer } from './viewer'
 
@@ -8,9 +10,10 @@ interface Props {
   doc: MargeDoc
   v: DocViewer
   onClose: () => void
+  onSaveForm: (bytes: Uint8Array) => void
 }
 
-export default function DocSidebar({ doc, v, onClose }: Props) {
+export default function DocSidebar({ doc, v, onClose, onSaveForm }: Props) {
   return (
     <>
       <div className="marge-side">
@@ -181,6 +184,28 @@ export default function DocSidebar({ doc, v, onClose }: Props) {
           {v.signatures.length === 0 && <p className="marge-empty">Aucune signature — dessine-la ci-dessous.</p>}
         </div>
         <SignPad v={v} />
+        <div className="marge-side-label">Formulaire{v.formFields.length > 0 ? ` (${v.formFields.length})` : ''}</div>
+        {v.formFields.length > 0 ? (
+          <div className="marge-form">
+            {v.formFields.map((f) => (
+              <FormRow key={f.name} f={f} v={v} />
+            ))}
+            <div className="marge-signpad-row">
+              <button
+                className="db-btn"
+                title="Écrire les valeurs dans le PDF lui-même (annulable)"
+                onClick={() => void v.saveForm().then((b) => b && onSaveForm(b))}
+              >
+                💾 Enregistrer dans le PDF
+              </button>
+              <button className="db-btn" title="Télécharger le PDF actuel" onClick={() => downloadBlob(doc.data, `${safeName(doc.title)}.pdf`)}>
+                ⬇ PDF
+              </button>
+            </div>
+          </div>
+        ) : (
+          v.numPages > 0 && <p className="marge-empty marge-form-empty">Pas de champs de formulaire — remplis visuellement avec l'outil Texte (touche 6).</p>
+        )}
         {v.outline.length > 0 && (
           <>
             <div className="marge-side-label">Sommaire</div>
@@ -257,6 +282,61 @@ export default function DocSidebar({ doc, v, onClose }: Props) {
         </div>
       </div>
     </>
+  )
+}
+
+function FormRow({ f, v }: { f: FormFieldInfo; v: DocViewer }) {
+  const [val, setVal] = useState<string | boolean>(f.value)
+  useEffect(() => {
+    setVal(f.value)
+  }, [f.name, f.value])
+  return (
+    <div className="marge-form-row" onClick={() => v.gotoPage(f.page)} title={`${f.name} — aller à la page ${f.page}`}>
+      <span className="marge-annot-txt">
+        p.{f.page} · {f.name}
+      </span>
+      {f.type === 'text' && (
+        <input
+          className="db-input"
+          value={String(val)}
+          onClick={(e) => e.stopPropagation()}
+          onChange={(e) => {
+            setVal(e.target.value)
+            v.setFormField(f.name, e.target.value)
+          }}
+        />
+      )}
+      {f.type === 'check' && (
+        <input
+          type="checkbox"
+          checked={Boolean(val)}
+          onClick={(e) => e.stopPropagation()}
+          onChange={(e) => {
+            setVal(e.target.checked)
+            v.setFormField(f.name, e.target.checked)
+          }}
+        />
+      )}
+      {(f.type === 'list' || f.type === 'radio') && (
+        <select
+          className="db-input"
+          value={String(val)}
+          onClick={(e) => e.stopPropagation()}
+          onChange={(e) => {
+            setVal(e.target.value)
+            v.setFormField(f.name, e.target.value)
+          }}
+        >
+          <option value="">—</option>
+          {(f.options ?? []).map((o) => (
+            <option key={o} value={o}>
+              {o}
+            </option>
+          ))}
+        </select>
+      )}
+      {f.type === 'other' && <span className="marge-muted">?</span>}
+    </div>
   )
 }
 
