@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { PDFDocumentProxy } from 'pdfjs-dist'
+import { PDFDocument } from 'pdf-lib'
 import { loadDoc } from './pdf'
+import { applyFieldValue, detectFields, saveFilledForm, type FormFieldInfo } from './forms'
 import { clampPage, clampScale, fitWidthScale } from './logic'
 import { annotsMatching, cacheFromItems, findMatches, notesMatching, type SearchMatch, type TItem, type TextCache } from './search'
 import { COLORS, SIGN_SIZES, TOOLS, type HistAction, type Tool } from './annot'
@@ -46,6 +48,7 @@ export function useDocViewer(doc: MargeDoc | null) {
   const [mIdx, setMIdx] = useState(0)
   const textCacheRef = useRef(new Map<number, TextCache>())
   const docRef = useRef<PDFDocumentProxy | null>(null)
+  const pdfLibRef = useRef<PDFDocument | null>(null)
   const [tool, setTool] = useState<Tool>('select')
   const [color, setColorState] = useState(() => localStorage.getItem('skouar:marge:color') || COLORS[0])
   const [stampIdx, setStampIdx] = useState(0)
@@ -54,6 +57,7 @@ export function useDocViewer(doc: MargeDoc | null) {
   const [signId, setSignId] = useState<string | null>(() => localStorage.getItem('skouar:marge:sign'))
   const [hint, setHint] = useState('')
   const [pageNotes, setPageNotes] = useState<MargePageNote[]>([])
+  const [formFields, setFormFields] = useState<FormFieldInfo[]>([])
   const histRef = useRef<HistAction[]>([])
   const hIdxRef = useRef(0)
   const [canUndo, setCanUndo] = useState(false)
@@ -191,6 +195,19 @@ export function useDocViewer(doc: MargeDoc | null) {
     [reloadPageNotes]
   )
 
+  const setFormField = useCallback((name: string, value: string | boolean): void => {
+    if (pdfLibRef.current) applyFieldValue(pdfLibRef.current, name, value)
+  }, [])
+
+  const saveForm = useCallback(async (): Promise<Uint8Array | null> => {
+    if (!pdfLibRef.current) return null
+    try {
+      return await saveFilledForm(pdfLibRef.current, `${import.meta.env.BASE_URL}pdfjs/standard_fonts/LiberationSans-Regular.ttf`)
+    } catch {
+      return null
+    }
+  }, [])
+
   useEffect(() => {
     if (!hint) return
     const t = setTimeout(() => setHint(''), 3500)
@@ -207,6 +224,8 @@ export function useDocViewer(doc: MargeDoc | null) {
       setPageNotes([])
       setMatches([])
       setSearchOpen(false)
+      pdfLibRef.current = null
+      setFormFields([])
       histRef.current = []
       hIdxRef.current = 0
       setCanUndo(false)
@@ -231,6 +250,13 @@ export function useDocViewer(doc: MargeDoc | null) {
       histRef.current = []
       hIdxRef.current = 0
       syncHist()
+      try {
+        pdfLibRef.current = await PDFDocument.load(buf)
+        if (alive) setFormFields(detectFields(pdfLibRef.current))
+      } catch {
+        pdfLibRef.current = null
+        if (alive) setFormFields([])
+      }
       try {
         const ol = await d.getOutline()
         if (ol) {
@@ -259,8 +285,9 @@ export function useDocViewer(doc: MargeDoc | null) {
         void docRef.current.destroy()
         docRef.current = null
       }
+      pdfLibRef.current = null
     }
-  }, [doc?.id])
+  }, [doc])
 
   useEffect(() => {
     if (!doc) return
@@ -512,6 +539,9 @@ export function useDocViewer(doc: MargeDoc | null) {
     canUndo,
     canRedo,
     removeAnnot,
+    formFields,
+    setFormField,
+    saveForm,
     hint,
     setHint
   }

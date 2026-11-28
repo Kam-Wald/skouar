@@ -95,6 +95,12 @@ export async function updateDoc(id: string, patch: Partial<Omit<MargeDoc, 'data'
   await docsT.update(id, patch)
 }
 
+export async function replaceDocData(id: string, data: Blob): Promise<void> {
+  const row = await docsT.get(id)
+  if (!row) return
+  await docsT.put({ ...row, data: await data.arrayBuffer(), updatedAt: Date.now() })
+}
+
 export async function listAnnots(docId: string): Promise<MargeAnnot[]> {
   return annotsT.where('docId').equals(docId).toArray()
 }

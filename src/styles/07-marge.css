@@ -703,3 +703,36 @@
   display: flex;
   gap: 6px;
 }
+
+.marge-form {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 12px;
+}
+
+.marge-form-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 0.8rem;
+}
+
+.marge-form-row:hover {
+  background: var(--panel-2);
+}
+
+.marge-form-row .db-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.marge-form-row input[type='checkbox'] {
+  flex: none;
+}
+
+.marge-form-empty {
+  margin-bottom: 12px;
+}
