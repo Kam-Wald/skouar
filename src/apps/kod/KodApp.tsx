@@ -4,6 +4,7 @@ import { notify } from '../../shared/notify'
 import { uid } from '../../shared/db'
 import { apps } from '../registry'
 import Sidebar from './Sidebar'
+import Editor from './Editor'
 import { buildTree, canMove, makeNode, nameError, trashIds, type TreeNode } from './tree'
 import { fileToDataURL, fileToText, safeFileName } from './lib'
 import { planImports } from './importFiles'
@@ -186,8 +187,16 @@ export default function KodApp() {
   }
 
   const onOpenFile = (id: string): void => {
-    const n = nodes.find((x) => x.id === id)
-    if (n) notify(`Ouverture de « ${n.name} » — éditeur en 6.4`)
+    if (!ui) return
+    void patchUi({ activeTab: id })
+  }
+
+  const onSaveNode = async (nodeId: string, content: string): Promise<void> => {
+    const n = nodes.find((x) => x.id === nodeId)
+    if (!n) return
+    await saveNode({ ...n, content })
+    setNodes((prev) => prev.map((x) => (x.id === nodeId ? { ...x, content } : x)))
+    notify(`« ${n.name} » enregistré`)
   }
 
   const onImportFiles = async (files: File[]): Promise<void> => {
@@ -243,6 +252,8 @@ export default function KodApp() {
 
   const tree: TreeNode[] = buildTree(nodes.filter((n) => !n.deleted))
   const trash = nodes.filter((n) => n.deleted)
+  const activeId = ui?.activeTab && nodes.some((n) => n.id === ui.activeTab && !n.deleted) ? ui.activeTab : null
+  const activeNode = activeId ? nodes.find((n) => n.id === activeId && !n.deleted) : undefined
 
   const sidebar = ui ? (
     <Sidebar
@@ -271,13 +282,17 @@ export default function KodApp() {
   )
 
   return (
-    <AppShell appId="kod" appName="Kod" logo={app.logo!} sidebar={sidebar}>
-      <section className="kd-view">
-        <h2>{projects.find((p) => p.id === projectId)?.name ?? 'Kod'}</h2>
-        <p className="kd-muted">
-          {tree.filter((n) => n.kind === 'file').length} fichier(s) à la racine du projet. L’éditeur et les onglets arrivent en 6.4/6.5 — ouvre un fichier dans l’arbre pour le moment.
-        </p>
-      </section>
+    <AppShell appId="kod" appName="Kod" logo={app.logo!} sidebar={sidebar} mainClass="blocs-main kd-main">
+      {ui && activeNode ? (
+        <Editor node={activeNode} ui={ui} onSave={(id, c) => void onSaveNode(id, c)} />
+      ) : (
+        <section className="kd-view">
+          <h2>{projects.find((p) => p.id === projectId)?.name ?? 'Kod'}</h2>
+          <p className="kd-muted">
+            {tree.filter((n) => n.kind === 'file').length} fichier(s) à la racine du projet. Ouvre un fichier dans l’arbre pour l’éditer.
+          </p>
+        </section>
+      )}
       {toast && (
         <div className="toast" role="status">
           {toast}
