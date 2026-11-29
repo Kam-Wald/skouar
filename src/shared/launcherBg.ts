@@ -29,37 +29,37 @@ const solid = (dark: string, light: string): { light: string; dark: string } => 
 
 /** 10 presets statiques : 5 unis, 3 dégradés, 2 motifs — chaque preset a sa version claire ET sombre */
 export const BG_PRESETS: BgPreset[] = [
-  { kind: 'static', id: 'encre', name: 'Encre', ...solid('#0b0f19', '#f6f8fb') },
-  { kind: 'static', id: 'ardoise', name: 'Ardoise', ...solid('#1e293b', '#eef2f7') },
-  { kind: 'static', id: 'foret', name: 'Forêt', ...solid('#052e16', '#ecfdf5') },
-  { kind: 'static', id: 'bordeaux', name: 'Bordeaux', ...solid('#4c0519', '#fdf2f6') },
-  { kind: 'static', id: 'sable', name: 'Sable', ...solid('#422006', '#fdf9ec') },
+  { kind: 'static', id: 'encre', name: 'Encre', ...solid('#0b0f19', '#e4eaf3') },
+  { kind: 'static', id: 'ardoise', name: 'Ardoise', ...solid('#1e293b', '#dbe3ee') },
+  { kind: 'static', id: 'foret', name: 'Forêt', ...solid('#052e16', '#cdeedd') },
+  { kind: 'static', id: 'bordeaux', name: 'Bordeaux', ...solid('#4c0519', '#f8dce6') },
+  { kind: 'static', id: 'sable', name: 'Sable', ...solid('#422006', '#f6e9c4') },
   {
     kind: 'static',
     id: 'aube',
     name: 'Aube',
-    light: 'linear-gradient(135deg, #e0e7ff, #fdf2f8)',
+    light: 'linear-gradient(135deg, #c3d0fb, #f9d3e7)',
     dark: 'linear-gradient(135deg, #1e1b4b, #0b0f19)'
   },
   {
     kind: 'static',
     id: 'sunset',
     name: 'Coucher de soleil',
-    light: 'linear-gradient(135deg, #ffedd5, #fce7f3)',
+    light: 'linear-gradient(135deg, #fbcf9f, #f5b8d4)',
     dark: 'linear-gradient(135deg, #7c2d12, #831843)'
   },
   {
     kind: 'static',
     id: 'ocean',
     name: 'Océan',
-    light: 'linear-gradient(140deg, #cffafe, #e0f2fe)',
+    light: 'linear-gradient(140deg, #9be7f5, #b3dcfb)',
     dark: 'linear-gradient(140deg, #082f49, #164e63)'
   },
   {
     kind: 'static',
     id: 'points',
     name: 'Points',
-    light: 'radial-gradient(circle, rgba(100,116,139,0.28) 1.5px, transparent 1.7px) 0 0 / 22px 22px, #f8fafc',
+    light: 'radial-gradient(circle, rgba(71,85,105,0.5) 1.5px, transparent 1.7px) 0 0 / 22px 22px, #e7edf6',
     dark: 'radial-gradient(circle, rgba(148,163,184,0.35) 1.5px, transparent 1.7px) 0 0 / 22px 22px, #0b0f19'
   },
   {
@@ -67,7 +67,7 @@ export const BG_PRESETS: BgPreset[] = [
     id: 'grille',
     name: 'Grille',
     light:
-      'linear-gradient(rgba(15,23,42,0.07) 1px, transparent 1px) 0 0 / 28px 28px, linear-gradient(90deg, rgba(15,23,42,0.07) 1px, transparent 1px) 0 0 / 28px 28px, #f8fafc',
+      'linear-gradient(rgba(15,23,42,0.16) 1px, transparent 1px) 0 0 / 28px 28px, linear-gradient(90deg, rgba(15,23,42,0.16) 1px, transparent 1px) 0 0 / 28px 28px, #e7edf6',
     dark: 'linear-gradient(rgba(148,163,184,0.16) 1px, transparent 1px) 0 0 / 28px 28px, linear-gradient(90deg, rgba(148,163,184,0.16) 1px, transparent 1px) 0 0 / 28px 28px, #0b0f19'
   },
   // 7 presets « lively » : vidéos en boucle chargées à la demande (public/launcher-bg/lively/)
@@ -77,7 +77,7 @@ export const BG_PRESETS: BgPreset[] = [
     name: `Lively ${i + 1}`,
     src: `${BASE}launcher-bg/lively/${id}.webm`,
     native: 'medium',
-    fallback: solid('#111827', '#eef2f7')
+    fallback: solid('#111827', '#dbe3ee')
   }))
 ]
 

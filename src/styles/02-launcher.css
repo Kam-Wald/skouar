@@ -253,7 +253,7 @@
   z-index: 0;
 }
 
-.launcher > *:not(.launcher-video) {
+.launcher > *:not(.launcher-video):not(.launcher-theme) {
   position: relative;
   z-index: 1;
 }
