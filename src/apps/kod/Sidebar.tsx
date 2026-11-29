@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { useDismiss } from '../../shared/useDismiss'
 import { fileGlyph } from './lib'
 import { pathOf, type TreeNode } from './tree'
 import type { KodNode, KodProject } from './store'
@@ -24,6 +25,9 @@ interface Props {
   onOpenFile: (id: string) => void
   onImportFiles: (files: File[]) => void
   gitDirty: Set<string>
+  onExportZip: () => void
+  onImportZip: (files: File[]) => void
+  onCompareFiles: (a: string, b: string) => void
 }
 
 export default function Sidebar(props: Props): JSX.Element {
@@ -43,6 +47,9 @@ export default function Sidebar(props: Props): JSX.Element {
   const [armedPurge, setArmedPurge] = useState(false)
   const dragId = useRef<string | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const zipInputRef = useRef<HTMLInputElement>(null)
+  const [ctxFile, setCtxFile] = useState<string | null>(null)
+  useDismiss('kodcmp', ctxFile !== null, () => setCtxFile(null))
 
   const active = projects.find((p) => p.id === projectId) ?? null
 
@@ -115,7 +122,16 @@ export default function Sidebar(props: Props): JSX.Element {
               {isOpen ? '▾' : '▸'} 📁 {node.name}
             </button>
           ) : (
-            <button type="button" className="kd-tree-btn" aria-label={`Fichier ${node.name}`} onClick={() => props.onOpenFile(node.id)}>
+            <button
+              type="button"
+              className="kd-tree-btn"
+              aria-label={`Fichier ${node.name}`}
+              onClick={() => props.onOpenFile(node.id)}
+              onContextMenu={(e) => {
+                e.preventDefault()
+                setCtxFile(node.id)
+              }}
+            >
               {fileGlyph(node.name)} {node.name}
               {gitDirty.has(node.id) && <span className="kd-git-dot" aria-label="modifié depuis le dernier commit">●</span>}
             </button>
@@ -260,8 +276,34 @@ export default function Sidebar(props: Props): JSX.Element {
           <button type="button" className={`kd-mini${showTrash ? ' active' : ''}`} aria-label="Corbeille" aria-pressed={showTrash} onClick={() => setShowTrash(!showTrash)}>
             🗑 {trash.length > 0 ? `(${trash.length})` : ''}
           </button>
+          <button type="button" className="kd-mini" aria-label="Exporter le projet (.zip)" title="Exporter le projet en ZIP (corbeille exclue)" onClick={() => props.onExportZip()}>
+            📦
+          </button>
+          <button type="button" className="kd-mini" aria-label="Importer un projet (.zip)" title="Importer un ZIP : crée un nouveau projet (jamais d'écrasement)" onClick={() => zipInputRef.current?.click()}>
+            📥
+          </button>
         </span>
       </div>
+      {ctxFile && (
+        <div className="kd-pop" data-pop="kodcmp" role="menu" aria-label={`Comparer ${allNodes.find((n) => n.id === ctxFile)?.name ?? ''} avec…`}>
+          {allNodes
+            .filter((n) => n.kind === 'file' && !n.deleted && n.id !== ctxFile)
+            .map((o) => (
+              <button
+                key={o.id}
+                type="button"
+                role="menuitem"
+                aria-label={`Comparer ${allNodes.find((n) => n.id === ctxFile)?.name ?? ''} avec ${o.name}`}
+                onClick={() => {
+                  props.onCompareFiles(ctxFile, o.id)
+                  setCtxFile(null)
+                }}
+              >
+                ↔ {o.name}
+              </button>
+            ))}
+        </div>
+      )}
       {showTrash ? (
         <div className="kd-trash">
           <ul>
@@ -317,6 +359,18 @@ export default function Sidebar(props: Props): JSX.Element {
           const files = [...(e.target.files ?? [])]
           e.target.value = ''
           if (files.length) props.onImportFiles(files)
+        }}
+      />
+      <input
+        ref={zipInputRef}
+        type="file"
+        accept=".zip,application/zip"
+        hidden
+        aria-label="Choisir un projet ZIP à importer"
+        onChange={(e) => {
+          const files = [...(e.target.files ?? [])]
+          e.target.value = ''
+          if (files.length) props.onImportZip(files)
         }}
       />
     </>
