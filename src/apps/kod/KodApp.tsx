@@ -7,7 +7,7 @@ import Sidebar from './Sidebar'
 import Editor from './Editor'
 import TabsBar from './TabsBar'
 import { buildTree, canMove, makeNode, nameError, trashIds, type TreeNode } from './tree'
-import { fileToDataURL, fileToText, isImageName, safeFileName } from './lib'
+import { BIG_FILE_BYTES, fileToDataURL, fileToText, isImageName, safeFileName } from './lib'
 import { IMPORT_MAX_BYTES, planImports, dedupeName } from './importFiles'
 import { addTab, closeOthers, closeRight, closeTab, moveTab, reopenTab, toggleBookmark, togglePin } from './tabs'
 import { ConflictDialog, FindBar, ProjectFind, QuickOpen, SnippetsPanel, TemplatesPanel, type QuickItem } from './Overlays'
@@ -1310,6 +1310,8 @@ export default function KodApp() {
           onSave={(id, c) => void onSaveNode(id, c)}
           onToggleBookmark={onToggleBookmark}
           onGotoDef={onGotoDef}
+          onZoom={(d) => void patchUi({ fontSize: Math.min(24, Math.max(10, (ui.fontSize ?? 13) + d)) })}
+          readOnly={activeNode ? new Blob([activeContent()]).size > BIG_FILE_BYTES : false}
         />
           </div>
           {ui.showPreview && pkind && (

@@ -32,6 +32,8 @@ import { wordAtOffset } from './definitions'
 import { comboOf } from './keymap'
 import { snippetStops } from './snippets'
 import { plainInsert } from './edit'
+import { addOccurrence, allOccurrences, applyMultiEdit, columnEdit, columnRanges, type Range } from './multisel'
+import { EMMET_CURSOR, emmetLangOf, emmetPrefix, expandEmmet } from './emmet'
 
 interface Props {
   node: KodNode
@@ -48,9 +50,11 @@ interface Props {
   onToggleBookmark: (nodeId: string, line: number) => void
   onGotoDef: (word: string, offset: number) => void
   keys: Record<string, string>
+  onZoom: (step: number) => void
+  readOnly?: boolean
 }
 
-export default function Editor({ node, ui, initialContent, initialDirty, bookmarks, goto, pendingSel, external, cmd, onEdit, onSave, onToggleBookmark, onGotoDef, keys }: Props): JSX.Element {
+export default function Editor({ node, ui, initialContent, initialDirty, bookmarks, goto, pendingSel, external, cmd, onEdit, onSave, onToggleBookmark, onGotoDef, keys, onZoom, readOnly = false }: Props): JSX.Element {
   const [content, setContent] = useState(initialContent)
   const [folds, setFolds] = useState<Fold[]>([])
   const [dirty, setDirty] = useState(initialDirty)
@@ -66,6 +70,9 @@ export default function Editor({ node, ui, initialContent, initialDirty, bookmar
   const stopIdxRef = useRef(0)
 
   const pendingPos = useRef<number | null>(null)
+  const [multi, setMulti] = useState<Range[]>([])
+  const [rectAnchor, setRectAnchor] = useState<number | null>(null)
+  const secRef = useRef<HTMLElement>(null)
 
   useEffect(() => {
     setContent(initialContent)
@@ -76,6 +83,8 @@ export default function Editor({ node, ui, initialContent, initialDirty, bookmar
     setDirty(initialDirty)
     setLnCol({ ln: 1, col: 1 })
     setSelLen(0)
+    setMulti([])
+    setRectAnchor(null)
     if (goto) {
       const ls = initialContent.split('\n')
       const l = Math.min(Math.max(goto.line, 0), ls.length - 1)
@@ -93,6 +102,19 @@ export default function Editor({ node, ui, initialContent, initialDirty, bookmar
       pendingPos.current = null
     }
   })
+
+  useEffect(() => {
+    const el = secRef.current
+    if (!el) return
+    const h = (e: WheelEvent): void => {
+      if (e.ctrlKey || e.metaKey) {
+        e.preventDefault()
+        onZoom(e.deltaY < 0 ? 1 : -1)
+      }
+    }
+    el.addEventListener('wheel', h, { passive: false })
+    return () => el.removeEventListener('wheel', h)
+  }, [onZoom])
 
   const jumpToLine = (line: number): void => {
     const ta = taRef.current
@@ -246,6 +268,12 @@ export default function Editor({ node, ui, initialContent, initialDirty, bookmar
     const cur: Sel = { content: ta.value, selStart: ta.selectionStart, selEnd: ta.selectionEnd }
     const mod = e.ctrlKey || e.metaKey
     const k = e.key.toLowerCase()
+    if (readOnly) {
+      if (mod && k === 'c') return
+      if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown', 'Escape', 'F2', 'F12'].includes(e.key)) return
+      e.preventDefault()
+      return
+    }
     if (comboOf(e) === keys.gotoDef) {
       e.preventDefault()
       const w = wordAtOffset(cur.content, cur.selStart).w
@@ -262,6 +290,57 @@ export default function Editor({ node, ui, initialContent, initialDirty, bookmar
     if (comboOf(e) === keys.save) {
       e.preventDefault()
       save()
+      return
+    }
+    if (comboOf(e) === keys.dupOcc) {
+      e.preventDefault()
+      const r = addOccurrence(cur.content, multi, cur.selStart)
+      if (r.length !== multi.length) {
+        setMulti(r)
+        const last = r[r.length - 1]
+        ta.setSelectionRange(last.s, last.e)
+        setLnCol(lnColOf(cur.content, last.s))
+        setSelLen(last.e - last.s)
+        notify(`${r.length} occurrence(s)`)
+      } else notify('Plus d’occurrence')
+      return
+    }
+    if (comboOf(e) === keys.selAllOcc) {
+      e.preventDefault()
+      const { w } = wordAtOffset(cur.content, cur.selStart)
+      const all = allOccurrences(cur.content, w)
+      setMulti(all)
+      if (all.length) {
+        const last = all[all.length - 1]
+        ta.setSelectionRange(last.s, last.e)
+        setLnCol(lnColOf(cur.content, last.s))
+        setSelLen(last.e - last.s)
+      }
+      notify(`${all.length} occurrence(s) sélectionné(s)`)
+      return
+    }
+    if (e.key === 'Escape') {
+      if (multi.length || rectAnchor !== null) {
+        e.preventDefault()
+        setMulti([])
+        setRectAnchor(null)
+      }
+      return
+    }
+    if (multi.length > 0 && (e.key === 'Backspace' || e.key === 'Delete' || (e.key.length === 1 && !mod && !e.altKey))) {
+      e.preventDefault()
+      const r = applyMultiEdit(cur.content, multi, e.key)
+      apply({ content: r.content, selStart: r.caret, selEnd: r.caret })
+      setMulti([])
+      return
+    }
+    if (rectAnchor !== null && (e.key === 'Backspace' || e.key === 'Delete' || (e.key.length === 1 && !mod && !e.altKey))) {
+      e.preventDefault()
+      const cs = columnRanges(cur.content, rectAnchor, cur.selEnd)
+      const mode = e.key === 'Backspace' || e.key === 'Delete' ? 'del' : 'ins'
+      const r = columnEdit(cur.content, cs, e.key.length === 1 && !mod && !e.altKey ? e.key : '', mode)
+      apply({ content: r.content, selStart: r.caret, selEnd: r.caret })
+      setRectAnchor(null)
       return
     }
     if (mod && k === 'z' && !e.shiftKey) {
@@ -319,6 +398,23 @@ export default function Editor({ node, ui, initialContent, initialDirty, bookmar
         return
       }
       stopsRef.current = null
+      if (!e.shiftKey && cur.selStart === cur.selEnd) {
+        const elang = emmetLangOf(node.name)
+        if (elang) {
+          const rawPrefix = emmetPrefix(cur.content, cur.selStart)
+          const indent = rawPrefix.match(/^\s*/)?.[0] ?? ''
+          const exp = expandEmmet(rawPrefix.trim(), elang)
+          if (exp !== null) {
+            const lineStart = cur.content.lastIndexOf('\n', cur.selStart - 1) + 1
+            const ci = exp.indexOf(EMMET_CURSOR)
+            const clean = exp.split(EMMET_CURSOR).join('')
+            const nextContent = cur.content.slice(0, lineStart) + indent + clean + cur.content.slice(cur.selStart)
+            const caret = ci >= 0 ? lineStart + indent.length + ci : lineStart + indent.length + clean.length
+            apply({ content: nextContent, selStart: caret, selEnd: caret })
+            return
+          }
+        }
+      }
       apply(indentSelection(cur, ui.tabSize, e.shiftKey))
       return
     }
@@ -360,7 +456,7 @@ export default function Editor({ node, ui, initialContent, initialDirty, bookmar
   const words = wordCount(content)
 
   return (
-    <section className={`kd-editor hl-${ui.hlTheme}`} style={{ fontSize: ui.fontSize }}>
+    <section ref={secRef} className={`kd-editor hl-${ui.hlTheme}`} style={{ fontSize: ui.fontSize }}>
       <div className="kd-editor-head">
         <span className="kd-editor-file">{node.name}</span>
         <span className="kd-editor-actions">
@@ -394,6 +490,11 @@ export default function Editor({ node, ui, initialContent, initialDirty, bookmar
           </button>
         </span>
       </div>
+      {readOnly && (
+        <div className="kd-bigwarn" role="alert">
+          ⚠ Fichier volumineux (&gt; 5 Mo) — ouvert en lecture seule
+        </div>
+      )}
       <div className="kd-editor-body">
         <div className="kd-gutter" ref={gutRef} aria-hidden="true">
           {lines.map((l, i) => (
@@ -412,7 +513,12 @@ export default function Editor({ node, ui, initialContent, initialDirty, bookmar
         </div>
         <div className="kd-editor-wrap">
           <pre className="kd-hl" ref={hlRef} aria-hidden="true">
-            <code dangerouslySetInnerHTML={{ __html: highlight(content, lang) + '\n' }} />
+            <code
+              dangerouslySetInnerHTML={{
+                __html:
+                  (readOnly ? content.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') : highlight(content, lang)) + '\n'
+              }}
+            />
           </pre>
           <textarea
             ref={taRef}
@@ -423,16 +529,26 @@ export default function Editor({ node, ui, initialContent, initialDirty, bookmar
             onScroll={onScroll}
             onSelect={onSelect}
             onClick={(e) => {
+              const ta = e.currentTarget
+              if (e.altKey) {
+                e.preventDefault()
+                setMulti([])
+                setRectAnchor(ta.selectionStart)
+                return
+              }
               if (e.ctrlKey || e.metaKey) {
-                const ta = e.currentTarget
                 const w = wordAtOffset(ta.value, ta.selectionStart).w
                 if (w) {
                   e.preventDefault()
                   onGotoDef(w, ta.selectionStart)
                 }
+                return
               }
+              if (multi.length) setMulti([])
+              if (rectAnchor !== null) setRectAnchor(null)
             }}
             spellCheck={false}
+            readOnly={readOnly}
             aria-label={`Éditeur — ${node.name}`}
             style={{ whiteSpace: ui.wrap ? 'pre-wrap' : 'pre', wordBreak: ui.wrap ? 'break-word' : 'normal' }}
           />
@@ -449,6 +565,8 @@ export default function Editor({ node, ui, initialContent, initialDirty, bookmar
           {content.length} caractère{content.length > 1 ? 's' : ''}
         </span>
         {selLen > 0 && <span>{selLen} sélectionné(s)</span>}
+        {multi.length > 0 && <span>{multi.length} curseur(s)</span>}
+        {rectAnchor !== null && <span>sélection colonne</span>}
         {dirty && <span className="kd-dirty">● modifié</span>}
       </div>
     </section>
