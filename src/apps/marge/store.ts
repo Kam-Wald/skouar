@@ -142,6 +142,16 @@ export async function putAnnot(a: MargeAnnot): Promise<void> {
   await annotsT.put(a)
 }
 
+export async function replaceAnnots(docId: string, annots: MargeAnnot[]): Promise<void> {
+  await annotsT.where('docId').equals(docId).delete()
+  await annotsT.bulkPut(annots.map((a) => ({ ...a, id: uid(), docId })))
+}
+
+export async function restoreAnnots(docId: string, annots: MargeAnnot[]): Promise<void> {
+  await annotsT.where('docId').equals(docId).delete()
+  await annotsT.bulkPut(annots)
+}
+
 export async function deleteAnnot(id: string): Promise<void> {
   await annotsT.delete(id)
 }

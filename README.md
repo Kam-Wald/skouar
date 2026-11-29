@@ -14,7 +14,7 @@ Tes données restent sur ton appareil (IndexedDB + localStorage).
 | --- | --- | --- |
 | Karneto 📓 | · notes & bdd | en reconstruction |
 | Skrid ✍️ | · écriture | en reconstruction |
-| Marge 📕 | · pdf | en construction (CDC : `docs/cdc-marge.md`) |
+| Marge 📕 | · pdf | en place (CDC : `docs/cdc-marge.md`) — lecture, recherche Ctrl+F, 9 outils d’annotation + undo/redo, notes de page, signatures, formulaires, gestion des pages, comparaison, fiche de lecture, export/import |
 | Skeud 🖼️ | · photos | en reconstruction |
 | Kod 💻 | · éditeur de code | en reconstruction |
 | Cockpit 🎛️ | · productivité & focus | en reconstruction |

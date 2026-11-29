@@ -257,7 +257,14 @@ export default function MargeApp() {
       onDrop={onDrop}
       sidebar={
         view === 'view' && cur ? (
-          <DocSidebar doc={cur} v={v} onClose={closeFile} onSaveForm={(b) => void saveForm(b)} onOpenPages={() => cur && setPagesMgr(cur)} />
+          <DocSidebar
+            doc={cur}
+            v={v}
+            onClose={closeFile}
+            onSaveForm={(b) => void saveForm(b)}
+            onOpenPages={() => cur && setPagesMgr(cur)}
+            onToast={(msg, action) => setToast({ key: Date.now(), msg, action })}
+          />
         ) : view === 'cmp' ? (
           <div className="marge-side">
             <button className="db-btn marge-side-btn" onClick={closeCompare}>
