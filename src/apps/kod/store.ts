@@ -60,6 +60,10 @@ export interface UiState {
   showMinimap: boolean
   showPlan: boolean
   showPreview: boolean
+  split: 'none' | 'v' | 'h'
+  splitTab: string | null
+  typewriter: boolean
+  sticky: boolean
   updatedAt: number
 }
 
@@ -81,6 +85,10 @@ export const DEFAULT_UI = (): UiState => ({
   showMinimap: true,
   showPlan: false,
   showPreview: false,
+  split: 'none',
+  splitTab: null,
+  typewriter: false,
+  sticky: true,
   updatedAt: 0
 })
 

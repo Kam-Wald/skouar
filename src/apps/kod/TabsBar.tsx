@@ -30,6 +30,7 @@ interface Props {
   onShowStats: () => void
   canSaveAs: boolean
   onSaveAs: () => void
+  onSplit: (id: string, dir: 'v' | 'h') => void
 }
 
 export default function TabsBar(props: Props): JSX.Element {
@@ -38,6 +39,7 @@ export default function TabsBar(props: Props): JSX.Element {
   const [newOpen, setNewOpen] = useState(false)
   const [bmOpen, setBmOpen] = useState(false)
   const dragTab = useRef<string | null>(null)
+  const barRef = useRef<HTMLDivElement>(null)
   useDismiss('kodtabctx', ctxId !== null, () => setCtxId(null))
   useDismiss('kodnew', newOpen, () => setNewOpen(false))
   useDismiss('kodbm', bmOpen, () => setBmOpen(false))
@@ -48,7 +50,7 @@ export default function TabsBar(props: Props): JSX.Element {
   )
 
   return (
-    <div className="kd-tabs" role="tablist" aria-label="Onglets ouverts">
+    <div className="kd-tabs" ref={barRef} role="tablist" aria-label="Onglets ouverts">
       {openTabs.map((id) => (
         <div
           key={id}
@@ -65,6 +67,13 @@ export default function TabsBar(props: Props): JSX.Element {
             e.preventDefault()
             if (dragTab.current && dragTab.current !== id) props.onMoveTab(dragTab.current, id)
             dragTab.current = null
+          }}
+          onDragEnd={(e) => {
+            dragTab.current = null
+            const r = barRef.current?.getBoundingClientRect()
+            if (!r) return
+            if (e.clientX > r.right - 28) props.onSplit(id, 'v')
+            else if (e.clientY > r.bottom - 12) props.onSplit(id, 'h')
           }}
           onContextMenu={(e) => {
             e.preventDefault()

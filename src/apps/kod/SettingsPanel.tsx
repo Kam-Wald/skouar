@@ -80,6 +80,8 @@ export default function SettingsPanel({ ui, keymap, onPatchUi, onSaveKeymap }: P
       </Row>
       <Row label="Aperçu (md/html/svg/images)">
         <input aria-label="Afficher l'aperçu" type="checkbox" checked={ui.showPreview} onChange={(e) => onPatchUi({ showPreview: e.target.checked })} />
+        <input aria-label="Sticky scroll (ligne de contexte épinglée)" type="checkbox" checked={ui.sticky} onChange={(e) => onPatchUi({ sticky: e.target.checked })} />
+        <input aria-label="Mode machine à écrire" type="checkbox" checked={ui.typewriter} onChange={(e) => onPatchUi({ typewriter: e.target.checked })} />
       </Row>
       <h4>Raccourcis clavier ({KEYMAP_ACTIONS.length} actions)</h4>
       <p className="kd-muted">Format : <code>action: C-S-F</code> (C = Ctrl/Cmd, S = Maj, A = Alt).</p>
