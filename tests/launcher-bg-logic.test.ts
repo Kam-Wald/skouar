@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach } from 'vitest'
+import { existsSync, statSync, readFileSync } from 'node:fs'
 import { BG_PRESETS, getPreset, launcherBgCss, livelyVeil, loadLauncherBgId, presetSwatch, saveLauncherBgId } from '../src/shared/launcherBg'
 
 beforeEach(() => {
@@ -44,7 +45,7 @@ describe('launcher — presets de fond (logique)', () => {
     const light = launcherBgCss('encre', 'light')
     expect(dark).toContain('var(--launcher-scrim)')
     expect(dark).toContain('#0b0f19')
-    expect(light).toContain('#f6f8fb')
+    expect(light).toContain('#e4eaf3')
     expect(launcherBgCss('lively-01', 'dark')).toContain('#111827')
     expect(getPreset('xxx').id).toBe(BG_PRESETS[0].id)
   })
@@ -62,5 +63,28 @@ describe('launcher — presets de fond (logique)', () => {
   it('presetSwatch : aperçu par mode, lively = dégradé violet', () => {
     expect(presetSwatch('encre', 'dark')).toContain('#0b0f19')
     expect(presetSwatch('lively-02', 'dark')).toContain('linear-gradient')
+  })
+
+  it('chaque preset lively a sa vidéo WebM dans public/launcher-bg/lively/ (1–3 Mo)', () => {
+    const pub = process.cwd() + '/public/launcher-bg/lively/'
+    for (const p of BG_PRESETS) {
+      if (p.kind !== 'lively') continue
+      const f = pub + p.id + '.webm'
+      expect(existsSync(f), f).toBe(true)
+      const size = statSync(f).size
+      expect(size).toBeGreaterThanOrEqual(1024 * 1024)
+      expect(size).toBeLessThanOrEqual(3 * 1024 * 1024)
+    }
+  })
+
+  it('les vidéos restent hors du précache PWA (globPatterns sans webm) et .launcher-theme garde son position absolute', () => {
+    const root = process.cwd()
+    const viteConf = readFileSync(root + '/vite.config.ts', 'utf8')
+    expect(viteConf).toContain("globPatterns")
+    expect(viteConf).not.toMatch(/globPatterns[^\]]*webm/)
+    const css = readFileSync(root + '/src/styles/02-launcher.css', 'utf8')
+    expect(css).toContain('.launcher > *:not(.launcher-video):not(.launcher-theme)')
+    const shell = readFileSync(root + '/src/styles/03-shell.css', 'utf8')
+    expect(shell).toMatch(/\.launcher-theme\s*\{[^}]*position:\s*absolute[^}]*right:/)
   })
 })
