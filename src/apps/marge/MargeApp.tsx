@@ -5,6 +5,8 @@ import DocPages from './DocPages'
 import DocSidebar from './DocSidebar'
 import FolderBar from './FolderBar'
 import LibraryView from './LibraryView'
+import PagesManager from './PagesManager'
+import type { PageOpResult } from './pages'
 import { loadDoc } from './pdf'
 import { useDocViewer } from './viewer'
 import { ab, filterDocs, sortDocs, type SortMode } from './logic'
@@ -44,6 +46,7 @@ export default function MargeApp() {
   const [folderSel, setFolderSel] = useState<FolderSel>('all')
   const [view, setView] = useState<'lib' | 'view'>('lib')
   const [cur, setCur] = useState<MargeDoc | null>(null)
+  const [pagesMgr, setPagesMgr] = useState<MargeDoc | null>(null)
   const mainRef = useRef<HTMLElement>(null)
   const v = useDocViewer(view === 'view' ? cur : null)
   const fileRef = useRef<HTMLInputElement>(null)
@@ -166,6 +169,28 @@ export default function MargeApp() {
     })
   }
 
+  const onPagesCreated = async (title: string, res: PageOpResult, src: MargeDoc): Promise<void> => {
+    const nd: MargeDoc = {
+      id: uid(),
+      title,
+      data: new Blob([ab(res.bytes)], { type: 'application/pdf' }),
+      pages: res.pages,
+      updatedAt: Date.now(),
+      folderId: src.folderId
+    }
+    await addDoc(nd)
+    await refresh()
+    setPagesMgr(null)
+    const nid = nd.id
+    setToast({
+      key: Date.now(),
+      msg: `« ${title} » créé (${res.pages} pages) — l'original est intact`,
+      action: () => {
+        void deleteDoc(nid).then(() => refresh())
+      }
+    })
+  }
+
   const createFolder = async (name: string, icon: string, color: string): Promise<void> => {
     await addFolder({ id: uid(), name, icon, color, at: Date.now() })
     await refresh()
@@ -217,7 +242,7 @@ export default function MargeApp() {
       onDrop={onDrop}
       sidebar={
         view === 'view' && cur ? (
-          <DocSidebar doc={cur} v={v} onClose={closeFile} onSaveForm={(b) => void saveForm(b)} />
+          <DocSidebar doc={cur} v={v} onClose={closeFile} onSaveForm={(b) => void saveForm(b)} onOpenPages={() => cur && setPagesMgr(cur)} />
         ) : (
         <>
           <FolderBar
@@ -265,6 +290,7 @@ export default function MargeApp() {
         onDuplicate={(d) => void duplicate(d)}
         onDragDocStart={setDragDocId}
         onOpen={openFile}
+        onOpenPages={(d) => setPagesMgr(d)}
       />
       )}
       <input
@@ -278,6 +304,9 @@ export default function MargeApp() {
           e.target.value = ''
         }}
       />
+      {pagesMgr && (
+        <PagesManager doc={pagesMgr} docs={docs} onClose={() => setPagesMgr(null)} onCreated={(t, r, s) => void onPagesCreated(t, r, s)} />
+      )}
       {toast && (
         <div className="toast" key={toast.key}>
           <span>{toast.msg}</span>
