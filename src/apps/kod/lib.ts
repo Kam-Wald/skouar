@@ -32,6 +32,14 @@ export const fileToDataURL = (f: Blob): Promise<string> =>
     rd.readAsDataURL(f)
   })
 
+export const fileToText = (f: Blob): Promise<string> =>
+  new Promise((res, rej) => {
+    const rd = new FileReader()
+    rd.onload = () => res(String(rd.result))
+    rd.onerror = () => rej(rd.error)
+    rd.readAsText(f)
+  })
+
 export const isCodeName = (name: string): boolean => {
   if (TEXT_EXTS.has((name.split('.').pop() ?? '').toLowerCase())) return true
   if (isImageName(name)) return true
