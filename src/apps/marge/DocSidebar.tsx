@@ -1,11 +1,15 @@
 import DocThumb from './Thumb'
-import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react'
+import { useEffect, useRef, useState, type ChangeEvent as ReactChangeEvent, type MouseEvent as ReactMouseEvent } from 'react'
+import { snapshotBeforeImport } from '../../shared/backup'
 import { COLORS, iconOf, SIGN_SIZES, STAMPS, TEXT_SIZES, TOOLS } from './annot'
-import { downloadBlob, safeName } from './logic'
+import { flattenAnnotated } from './flatten'
+import { ab, downloadBlob, safeName } from './logic'
 import { pageToPngBlob } from './pdf'
+import { replaceAnnots, restoreAnnots, type MargeAnnot, type MargeDoc } from './store'
 import type { FormFieldInfo } from './forms'
-import type { MargeDoc } from './store'
 import { ZOOMS, type DocViewer } from './viewer'
+
+const BASE = import.meta.env.BASE_URL
 
 interface Props {
   doc: MargeDoc
@@ -13,9 +17,11 @@ interface Props {
   onClose: () => void
   onSaveForm: (bytes: Uint8Array) => void
   onOpenPages: () => void
+  onToast: (msg: string, action?: () => void) => void
 }
 
-export default function DocSidebar({ doc, v, onClose, onSaveForm, onOpenPages }: Props) {
+export default function DocSidebar({ doc, v, onClose, onSaveForm, onOpenPages, onToast }: Props) {
+  const jsonRef = useRef<HTMLInputElement>(null)
   const exportPng = async (): Promise<void> => {
     const buf = await doc.data.arrayBuffer()
     const blob = await pageToPngBlob(buf, v.page, 2)
@@ -25,6 +31,56 @@ export default function DocSidebar({ doc, v, onClose, onSaveForm, onOpenPages }:
   const exportReading = async (): Promise<void> => {
     const md = await v.readingList()
     if (md) downloadBlob(new Blob([md], { type: 'text/markdown' }), `${safeName(doc.title.replace(/\.pdf$/i, ''))}-fiche-de-lecture.md`)
+  }
+
+  const exportJson = (): void => {
+    const payload = { title: doc.title, exportedAt: new Date().toISOString(), annots: v.annots, pageNotes: v.pageNotes }
+    downloadBlob(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }), `${safeName(doc.title.replace(/\.pdf$/i, ''))}-annotations.json`)
+  }
+
+  const exportFlat = async (): Promise<void> => {
+    const buf = await doc.data.arrayBuffer()
+    let fontBytes: ArrayBuffer | undefined
+    try {
+      const r = await fetch(`${BASE}pdfjs/standard_fonts/LiberationSans-Regular.ttf`)
+      if (r.ok) fontBytes = await r.arrayBuffer()
+    } catch {
+      // repli sur Helvetica si la police embarquée n'est pas joignable
+    }
+    const bytes = await flattenAnnotated(new Uint8Array(buf), v.annots, fontBytes)
+    downloadBlob(new Blob([ab(bytes)], { type: 'application/pdf' }), `${safeName(doc.title.replace(/\.pdf$/i, ''))}-annote.pdf`)
+  }
+
+  const onJsonFile = async (e: ReactChangeEvent<HTMLInputElement>): Promise<void> => {
+    const f = e.target.files?.[0]
+    e.target.value = ''
+    if (!f) return
+    let data: unknown
+    try {
+      data = JSON.parse(new TextDecoder().decode(await f.arrayBuffer()))
+    } catch {
+      onToast('Fichier JSON invalide ✕')
+      return
+    }
+    const arr = Array.isArray(data) ? data : (data as { annots?: unknown })?.annots
+    if (!Array.isArray(arr)) {
+      onToast('Fichier JSON invalide ✕')
+      return
+    }
+    const annots = arr.filter(
+      (a): a is MargeAnnot => !!a && typeof a === 'object' && typeof (a as MargeAnnot).page === 'number' && typeof (a as MargeAnnot).type === 'string'
+    )
+    if (!annots.length) {
+      onToast('Aucune annotation valide dans le fichier')
+      return
+    }
+    await snapshotBeforeImport()
+    const before = v.annots
+    await replaceAnnots(doc.id, annots)
+    await v.reloadAnnots()
+    onToast(`Annotations importées (${annots.length}) ⬆`, () => {
+      void restoreAnnots(doc.id, before).then(() => v.reloadAnnots())
+    })
   }
   return (
     <>
@@ -241,6 +297,18 @@ export default function DocSidebar({ doc, v, onClose, onSaveForm, onOpenPages }:
           </>
         )}
         <div className="marge-side-label">Annotations ({v.annots.length + v.pageNotes.length})</div>
+        <div className="marge-annots-actions">
+          <button className="db-btn" title="Exporter les annotations + notes de page en JSON" onClick={exportJson}>
+            ⬇ JSON
+          </button>
+          <button className="db-btn" title="Importer un export JSON (snapshot automatique avant import)" onClick={() => jsonRef.current?.click()}>
+            ⬆ JSON
+          </button>
+          <button className="db-btn" title="Exporter le PDF avec les annotations incrustées (accents FR conservés)" onClick={() => void exportFlat()}>
+            ⬇ PDF annoté
+          </button>
+          <input ref={jsonRef} type="file" accept="application/json,.json" hidden onChange={(e) => void onJsonFile(e)} />
+        </div>
         <div className="marge-annots">
           {[
             ...v.annots.map((a) => ({ kind: 'a' as const, at: a.at, page: a.page, a })),

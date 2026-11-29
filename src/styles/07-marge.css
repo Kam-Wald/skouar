@@ -905,3 +905,10 @@
 .marge-cmp-side + .marge-cmp-side {
   border-left: 1px solid var(--border);
 }
+
+.marge-annots-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
