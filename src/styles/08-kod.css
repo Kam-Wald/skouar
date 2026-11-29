@@ -912,3 +912,10 @@ select[aria-label='Projet actif']:focus-visible {
   gap: 8px;
   margin-top: 10px;
 }
+
+.kd-bigwarn {
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border);
+  background: var(--warn-bg, rgba(245, 158, 11, 0.12));
+  font-size: 12px;
+}

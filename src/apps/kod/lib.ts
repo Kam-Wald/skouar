@@ -46,6 +46,8 @@ export const isCodeName = (name: string): boolean => {
   return ['Dockerfile', 'Makefile', '.gitignore', '.env', 'LICENSE', 'README'].includes(name)
 }
 
+export const BIG_FILE_BYTES = 5 * 1024 * 1024
+
 export const PAIRS: Record<string, string> = { '(': ')', '[': ']', '{': '}', '"': '"', "'": "'", '`': '`' }
 
 export const safeFileName = (name: string): string => name.replace(/[\\/:*?"<>|]/g, '_').trim() || 'sans-nom'
