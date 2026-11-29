@@ -87,6 +87,21 @@ export async function listDocs(): Promise<MargeDoc[]> {
   return (await docsT.orderBy('updatedAt').reverse().toArray()).map(toDoc)
 }
 
+export interface ReadingProgress {
+  id: string
+  title: string
+  lastPage: number
+  pages: number
+}
+
+export async function listReadingProgress(): Promise<ReadingProgress[]> {
+  const all = await docsT.toArray()
+  return all
+    .filter((d) => (d.lastPage ?? 0) > 1 && (d.lastPage ?? 0) <= d.pages)
+    .sort((a, b) => (b.lastPage ?? 0) / b.pages - (a.lastPage ?? 0) / a.pages || b.updatedAt - a.updatedAt)
+    .map((d) => ({ id: d.id, title: d.title, lastPage: d.lastPage ?? 1, pages: d.pages }))
+}
+
 export async function addDoc(d: MargeDoc): Promise<void> {
   await docsT.put(await toRow(d))
 }

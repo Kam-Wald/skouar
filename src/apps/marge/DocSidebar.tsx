@@ -21,6 +21,11 @@ export default function DocSidebar({ doc, v, onClose, onSaveForm, onOpenPages }:
     const blob = await pageToPngBlob(buf, v.page, 2)
     downloadBlob(blob, `${safeName(doc.title.replace(/\.pdf$/i, ''))}-p${v.page}.png`)
   }
+
+  const exportReading = async (): Promise<void> => {
+    const md = await v.readingList()
+    if (md) downloadBlob(new Blob([md], { type: 'text/markdown' }), `${safeName(doc.title.replace(/\.pdf$/i, ''))}-fiche-de-lecture.md`)
+  }
   return (
     <>
       <div className="marge-side">
@@ -167,6 +172,9 @@ export default function DocSidebar({ doc, v, onClose, onSaveForm, onOpenPages }:
           </button>
           <button className="db-btn marge-png-btn" title={`Exporter la page ${v.page} en PNG (×2)`} onClick={() => void exportPng()}>
             ⬇ PNG p.{v.page}
+          </button>
+          <button className="db-btn" title="Fiche de lecture : surlignages et notes par page, export Markdown réutilisable dans l'appli de texte" onClick={() => void exportReading()}>
+            📖 fiche de lecture
           </button>
         </div>
         <div className="marge-side-label">Note de page {v.page}</div>

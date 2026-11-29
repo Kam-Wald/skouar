@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react'
+import { Link } from 'react-router-dom'
 import AppTile from '../shared/AppTile'
 import { launcherBgCss, loadLauncherBg, type LauncherBg } from '../shared/launcherBg'
 import { applyOrder, loadLauncherOrder, moveId, resetLauncherOrder, saveLauncherOrder } from '../shared/launcherOrder'
@@ -22,6 +23,7 @@ export default function LauncherHome() {
   const [dragId, setDragId] = useState<string | null>(null)
   const [dropId, setDropId] = useState<string | null>(null)
   const [status, setStatus] = useState('')
+  const [reading, setReading] = useState<{ id: string; title: string; lastPage: number; pages: number }[]>([])
   const statusTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const searchRef = useRef<HTMLInputElement>(null)
   const say = (msg: string): void => {
@@ -33,6 +35,18 @@ export default function LauncherHome() {
     const on = () => setBg(loadLauncherBg())
     window.addEventListener('skouar:settings', on)
     return () => window.removeEventListener('skouar:settings', on)
+  }, [])
+  useEffect(() => {
+    let alive = true
+    import('../apps/marge/store')
+      .then((m) => m.listReadingProgress())
+      .then((l) => {
+        if (alive) setReading(l)
+      })
+      .catch(() => {})
+    return () => {
+      alive = false
+    }
   }, [])
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -133,6 +147,16 @@ export default function LauncherHome() {
         <p className="launcher-count" role="status" aria-live="polite">
           {visible.length === 0 ? 'Aucune app' : `${visible.length} app${visible.length > 1 ? 's' : ''}`}
         </p>
+      )}
+      {!query && reading.length > 0 && (
+        <div className="launcher-reading" role="status">
+          <span className="launcher-reading-label">📕 Reprises de lecture</span>
+          {reading.slice(0, 3).map((r) => (
+            <Link key={r.id} className="launcher-reading-item" to="/app/marge" title={`${r.title} — page ${r.lastPage}/${r.pages}`}>
+              {r.title} — laissé page {r.lastPage}
+            </Link>
+          ))}
+        </div>
       )}
       {edit && (
         <div className="launcher-editbar">
