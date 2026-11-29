@@ -1,0 +1,147 @@
+import type { Transaction } from 'dexie'
+import { createAppDb, kvOf, uid } from '../../shared/db'
+
+export interface KodProject {
+  id: string
+  name: string
+  createdAt: number
+}
+
+export interface KodNode {
+  id: string
+  parentId: string | null
+  projectId: string
+  name: string
+  kind: 'file' | 'dir'
+  content: string
+  deleted?: boolean
+  updatedAt: number
+}
+
+export interface KodVersion {
+  id: string
+  nodeId: string
+  content: string
+  createdAt: number
+  label?: string
+}
+
+export interface KodCommit {
+  id: string
+  projectId: string
+  branch: string
+  message: string
+  files: Record<string, { name: string; content: string }>
+  createdAt: number
+}
+
+export interface KodBranch {
+  id: string
+  projectId: string
+  name: string
+  createdAt: number
+}
+
+export interface UiState {
+  id: 'ui'
+  projectId: string | null
+  openTabs: string[]
+  activeTab: string | null
+  pinned: string[]
+  closedTabs: string[]
+  expanded: string[]
+  fontSize: number
+  tabSize: number
+  wrap: boolean
+  hlTheme: string
+  cleanTrailing: boolean
+  updatedAt: number
+}
+
+export const DEFAULT_UI = (): UiState => ({
+  id: 'ui',
+  projectId: null,
+  openTabs: [],
+  activeTab: null,
+  pinned: [],
+  closedTabs: [],
+  expanded: [],
+  fontSize: 13,
+  tabSize: 2,
+  wrap: false,
+  hlTheme: 'default',
+  cleanTrailing: false,
+  updatedAt: 0
+})
+
+export async function attachNodesToDefaultProject(tx: Transaction): Promise<void> {
+  const projects = tx.table<KodProject, string>('projects')
+  const nodes = tx.table<KodNode, string>('nodes')
+  const existing = await projects.toArray()
+  let pid: string
+  if (existing.length > 0) {
+    pid = existing[0].id
+  } else {
+    pid = uid()
+    await projects.add({ id: pid, name: 'Mon projet', createdAt: Date.now() })
+  }
+  await nodes.toCollection().modify((n: KodNode) => {
+    if (!n.projectId) n.projectId = pid
+  })
+}
+
+export const db = createAppDb('skouar-kod', [
+  { version: 1, stores: { nodes: 'id', ui: 'id', kv: 'id', versions: 'id' } },
+  { version: 2, stores: { projects: 'id' }, upgrade: (tx) => attachNodesToDefaultProject(tx) },
+  { version: 3, stores: { commits: 'id', branches: 'id' } }
+])
+
+export const kv = kvOf(db)
+
+export async function listProjects(): Promise<KodProject[]> {
+  return (await db.table<KodProject, string>('projects').toArray()).sort((a, b) => a.createdAt - b.createdAt)
+}
+
+export async function saveProject(p: KodProject): Promise<void> {
+  await db.table<KodProject, string>('projects').put(p)
+}
+
+export async function getProject(id: string): Promise<KodProject | undefined> {
+  return db.table<KodProject, string>('projects').get(id)
+}
+
+export async function ensureDefaultProject(): Promise<KodProject> {
+  const all = await listProjects()
+  if (all.length > 0) return all[0]
+  const p: KodProject = { id: uid(), name: 'Mon projet', createdAt: Date.now() }
+  await saveProject(p)
+  return p
+}
+
+export async function listNodes(projectId: string, includeDeleted = false): Promise<KodNode[]> {
+  const all = await db.table<KodNode, string>('nodes').toArray()
+  return all
+    .filter((n) => n.projectId === projectId && (includeDeleted || !n.deleted))
+    .sort((a, b) => (a.kind === b.kind ? a.name.localeCompare(b.name, 'fr') : a.kind === 'dir' ? -1 : 1))
+}
+
+export async function getNode(id: string): Promise<KodNode | undefined> {
+  return db.table<KodNode, string>('nodes').get(id)
+}
+
+export async function saveNode(n: KodNode): Promise<void> {
+  n.updatedAt = Date.now()
+  await db.table<KodNode, string>('nodes').put(n)
+}
+
+export async function getUi(): Promise<UiState> {
+  return (await db.table<UiState, string>('ui').get('ui')) ?? DEFAULT_UI()
+}
+
+export async function saveUi(u: UiState): Promise<void> {
+  await db.table<UiState, string>('ui').put({ ...u, id: 'ui', updatedAt: Date.now() })
+}
+
+export function dbName(): string {
+  return db.name
+}
