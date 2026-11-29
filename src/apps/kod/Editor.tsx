@@ -29,6 +29,8 @@ import {
 } from './edit'
 import { stepIn } from './tabs'
 import { wordAtOffset } from './definitions'
+import { snippetStops } from './snippets'
+import { plainInsert } from './edit'
 
 interface Props {
   node: KodNode
@@ -39,7 +41,7 @@ interface Props {
   goto: { line: number; nonce: number } | null
   pendingSel: { start: number; end: number; nonce: number } | null
   external: { content: string; nonce: number } | null
-  cmd: { id: string; nonce: number } | null
+  cmd: { id: string; nonce: number; body?: string } | null
   onEdit: (nodeId: string, content: string) => void
   onSave: (nodeId: string, content: string) => void
   onToggleBookmark: (nodeId: string, line: number) => void
@@ -58,6 +60,8 @@ export default function Editor({ node, ui, initialContent, initialDirty, bookmar
   const histRef = useRef<Sel[]>([])
   const futureRef = useRef<Sel[]>([])
   const stateRef = useRef<Sel>({ content: initialContent, selStart: 0, selEnd: 0 })
+  const stopsRef = useRef<{ pos: number; end: number }[] | null>(null)
+  const stopIdxRef = useRef(0)
 
   const pendingPos = useRef<number | null>(null)
 
@@ -148,6 +152,21 @@ export default function Editor({ node, ui, initialContent, initialDirty, bookmar
     else if (cmd.id === 'upper') apply(cmdCase(cur, 'upper'))
     else if (cmd.id === 'lower') apply(cmdCase(cur, 'lower'))
     else if (cmd.id === 'cap') apply(cmdCase(cur, 'capitalize'))
+    else if (cmd.id === 'snippet' && cmd.body !== undefined) {
+      const { clean, stops } = snippetStops(cmd.body)
+      const r = plainInsert(cur, clean)
+      apply(r)
+      if (stops.length) {
+        const base = r.selStart - clean.length
+        stopsRef.current = stops.map((s) => ({ pos: base + s.pos, end: base + s.end }))
+        stopIdxRef.current = 1
+        const s0 = stopsRef.current[0]
+        const ta = taRef.current
+        if (ta) ta.setSelectionRange(s0.pos, s0.end)
+        setLnCol(lnColOf(r.content, s0.pos))
+        setSelLen(s0.end - s0.pos)
+      }
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cmd?.nonce])
 
@@ -202,6 +221,7 @@ export default function Editor({ node, ui, initialContent, initialDirty, bookmar
     futureRef.current = []
     const next: Sel = { content: ta.value, selStart: ta.selectionStart, selEnd: ta.selectionEnd }
     stateRef.current = next
+    stopsRef.current = null
     setContent(ta.value)
     setDirty(true)
     onEdit(node.id, ta.value)
@@ -277,9 +297,20 @@ export default function Editor({ node, ui, initialContent, initialDirty, bookmar
     }
     if (e.key === 'Tab') {
       e.preventDefault()
+      if (!e.shiftKey && stopsRef.current && stopIdxRef.current < stopsRef.current.length) {
+        const s = stopsRef.current[stopIdxRef.current]
+        stopIdxRef.current++
+        ta.setSelectionRange(s.pos, s.end)
+        setLnCol(lnColOf(ta.value, s.pos))
+        setSelLen(s.end - s.pos)
+        if (stopIdxRef.current >= stopsRef.current.length) stopsRef.current = null
+        return
+      }
+      stopsRef.current = null
       apply(indentSelection(cur, ui.tabSize, e.shiftKey))
       return
     }
+    if (e.key !== 'F2' && e.key !== 'F12') stopsRef.current = null
     if (e.key === 'Enter') {
       const r = enterIndent(cur, ui.tabSize)
       if (r) {

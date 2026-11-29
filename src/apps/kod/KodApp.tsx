@@ -10,8 +10,12 @@ import { buildTree, canMove, makeNode, nameError, trashIds, type TreeNode } from
 import { fileToDataURL, fileToText, safeFileName } from './lib'
 import { planImports, dedupeName } from './importFiles'
 import { addTab, closeOthers, closeRight, closeTab, moveTab, reopenTab, toggleBookmark, togglePin } from './tabs'
-import { FindBar, ProjectFind, QuickOpen, type QuickItem } from './Overlays'
+import { FindBar, ProjectFind, QuickOpen, SnippetsPanel, TemplatesPanel, type QuickItem } from './Overlays'
 import { useDismiss } from '../../shared/useDismiss'
+import { snapshotBeforeImport } from '../../shared/backup'
+import { exportProjectZip, importZipPlan, filesToNodes, buildZipEntries } from './zipio'
+import { mergeSnippets, parseSnippets, serializeSnippets, type KodSnippet } from './snippets'
+import { expandTemplate, type KodTemplate } from './templates'
 import { applyRepl, replaceIn, symbolIndex, type FindOpts, type Match } from './search'
 import { pathOf } from './tree'
 import { langOf } from './highlight'
@@ -59,7 +63,7 @@ export default function KodApp() {
   const [toast, setToast] = useState('')
   const [bufs, setBufs] = useState<Record<string, { content: string; dirty: boolean }>>({})
   const [goto, setGoto] = useState<{ nodeId: string; line: number; nonce: number } | null>(null)
-  const [overlay, setOverlay] = useState<null | { kind: 'find' | 'gfind' | 'files' | 'symbols' | 'commands' | 'goto' | 'probs' | 'hist' | 'git'; replace?: boolean }>(null)
+  const [overlay, setOverlay] = useState<null | { kind: 'find' | 'gfind' | 'files' | 'symbols' | 'commands' | 'goto' | 'probs' | 'hist' | 'git' | 'snips' | 'templates'; replace?: boolean }>(null)
   const [synIssues, setSynIssues] = useState<KodIssue[]>([])
   const [versions, setVersions] = useState<KodVersion[]>([])
   const [commits, setCommits] = useState<KodCommit[]>([])
@@ -67,9 +71,10 @@ export default function KodApp() {
   const [branch, setBranchState] = useState('main')
   const [diffView, setDiffView] = useState<{ title: string; a: string; b: string } | null>(null)
   const [restorePlan, setRestorePlan] = useState<{ commit: KodCommit; plan: RestoreChange[] } | null>(null)
+  const [snips, setSnips] = useState<KodSnippet[]>([])
   const [pendingSel, setPendingSel] = useState<{ start: number; end: number; nonce: number } | null>(null)
   const [external, setExternal] = useState<{ content: string; nonce: number } | null>(null)
-  const [cmd, setCmd] = useState<{ id: string; nonce: number } | null>(null)
+  const [cmd, setCmd] = useState<{ id: string; nonce: number; body?: string } | null>(null)
 
   const projectId = ui?.projectId ?? projects[0]?.id ?? null
   const openTabs = ui ? ui.openTabs.filter((t) => nodes.some((n) => n.id === t && !n.deleted)) : []
@@ -90,6 +95,7 @@ export default function KodApp() {
     setBranchState(br)
     setBranches(await listBranches(pid))
     setCommits(await listCommits(pid, br))
+    setSnips(((await kv.loadKV('snippets')) as KodSnippet[] | undefined) ?? [])
   }
 
   useEffect(() => {
@@ -544,6 +550,110 @@ export default function KodApp() {
     return { count: 0, files: 0 }
   }
 
+  const contentOf = (id: string): string => bufs[id]?.content ?? nodes.find((n) => n.id === id)?.content ?? ''
+
+  const downloadBlob = (blob: Blob, filename: string): void => {
+    if (typeof URL.createObjectURL !== 'function') {
+      notify('Téléchargement indisponible dans cet environnement')
+      return
+    }
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = filename
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(url), 4000)
+  }
+
+  const onExportZip = async (): Promise<void> => {
+    if (!projectId) return
+    const pname = projects.find((p) => p.id === projectId)?.name ?? 'projet'
+    const blob = await exportProjectZip(pname, nodes)
+    downloadBlob(blob, `${safeFileName(pname)}.zip`)
+    notify(`Projet « ${pname} » exporté en ZIP (${buildZipEntries(pname, nodes).length} fichiers)`)
+  }
+
+  const onImportZip = async (files: File[]): Promise<void> => {
+    const f = files[0]
+    if (!f) return
+    try {
+      const plan = await importZipPlan(f, projects.map((p) => p.name))
+      const pid = uid()
+      await saveProject({ id: pid, name: plan.projectName, createdAt: Date.now() })
+      const { nodes: ns } = filesToNodes(plan, pid, uid, Date.now())
+      if (ns.length) await db.table<KodNode, string>('nodes').bulkPut(ns)
+      await reload()
+      notify(`Projet « ${plan.projectName} » importé (${plan.files.length} fichiers) — nouveau projet, rien d'écrasé`)
+    } catch (e) {
+      notify(`Import ZIP impossible : ${(e as Error).message}`)
+    }
+  }
+
+  const onCompareFiles = (a: string, b: string): void => {
+    setDiffView({ title: `${pathOf(nodes, a)} ↔ ${pathOf(nodes, b)}`, a: contentOf(a), b: contentOf(b) })
+  }
+
+  const onShowSnips = async (): Promise<void> => {
+    setSnips(((await kv.loadKV('snippets')) as KodSnippet[] | undefined) ?? [])
+    setOverlay({ kind: 'snips' })
+  }
+
+  const saveSnips = async (list: KodSnippet[]): Promise<void> => {
+    await kv.saveKV('snippets', list)
+    setSnips(list)
+  }
+
+  const onAddSnippet = (lang: string, label: string, body: string): void => {
+    void saveSnips([...snips, { id: uid(), lang, label, body }])
+    notify(`Extrait « ${label} » ajouté`)
+  }
+
+  const onDeleteSnippet = (id: string): void => {
+    void saveSnips(snips.filter((s) => s.id !== id))
+  }
+
+  const onInsertSnippet = (body: string): void => {
+    setOverlay(null)
+    setCmd({ id: 'snippet', body, nonce: Date.now() })
+  }
+
+  const onExportSnippets = (): void => {
+    downloadBlob(new Blob([serializeSnippets(snips)], { type: 'application/json' }), 'kod-extraits.json')
+    notify(`${snips.length} extrait(s) exporté(s)`)
+  }
+
+  const onImportSnippets = async (files: File[]): Promise<void> => {
+    const f = files[0]
+    if (!f) return
+    try {
+      await snapshotBeforeImport()
+      const incoming = parseSnippets(await fileToText(f))
+      const r = mergeSnippets(snips, incoming)
+      await saveSnips(r.merged)
+      notify(`Extraits importés : ${r.added} ajouté(s), ${r.skipped} ignoré(s) (doublons), snapshot préalable créé`)
+    } catch (e) {
+      notify(`Import impossible : ${(e as Error).message}`)
+    }
+  }
+
+  const onShowTemplates = (): void => setOverlay({ kind: 'templates' })
+
+  const onCreateFromTemplate = (t: KodTemplate): void => {
+    if (!projectId) return
+    setOverlay(null)
+    void (async () => {
+      const taken = new Set(nodes.filter((n) => !n.deleted && (n.parentId ?? null) === null).map((n) => n.name.toLowerCase()))
+      const name = dedupeName(taken, t.path)
+      const titre = name.replace(/\.[^.]+$/, '')
+      const n = makeNode(projectId, null, 'file', name, expandTemplate(t.content, { titre }))
+      await saveNode(n)
+      await reload()
+      ensureBuf(n.id)
+      if (ui) await patchUi({ openTabs: addTab(ui.openTabs, n.id), activeTab: n.id })
+      notify(`Fichier « ${name} » créé depuis le modèle « ${t.label} »`)
+    })()
+  }
+
   const COMMANDS: QuickItem[] = [
     { id: 'save', label: 'Enregistrer le fichier actif (Ctrl+S)' },
     { id: 'foldAll', label: 'Replier tous les blocs' },
@@ -557,7 +667,8 @@ export default function KodApp() {
     { id: 'lower', label: 'minuscules' },
     { id: 'cap', label: 'Première lettre en capitale' },
     { id: 'reopen', label: 'Rouvrir le dernier onglet fermé (Ctrl+Shift+T)' },
-    ...HL_THEMES.map((t) => ({ id: `hl:${t.id}`, label: `Thème de coloration : ${t.label}` }))
+    ...HL_THEMES.map((t) => ({ id: `hl:${t.id}`, label: `Thème de coloration : ${t.label}` })),
+    ...snips.map((sn) => ({ id: `snip:${sn.id}`, label: `✂️ ${sn.label} (${sn.lang})` }))
   ]
 
   const quickItems = (): QuickItem[] => {
@@ -586,7 +697,10 @@ export default function KodApp() {
     if (id === 'save' && activeId) void onSaveNode(activeId, activeContent())
     else if (id === 'reopen') onReopenTab()
     else if (id.startsWith('hl:')) void patchUi({ hlTheme: id.slice(3) })
-    else setCmd({ id, nonce: Date.now() })
+    else if (id.startsWith('snip:')) {
+      const sn = snips.find((x) => `snip:${x.id}` === id)
+      if (sn) setCmd({ id: 'snippet', body: sn.body, nonce: Date.now() })
+    } else setCmd({ id, nonce: Date.now() })
   }
 
   const onGotoLine = (line: number): void => {
@@ -718,6 +832,9 @@ export default function KodApp() {
       onOpenFile={onOpenFile}
       onImportFiles={(files) => void onImportFiles(files)}
       gitDirty={gitDirty}
+      onExportZip={() => void onExportZip()}
+      onImportZip={(files) => void onImportZip(files)}
+      onCompareFiles={onCompareFiles}
     />
   ) : (
     <p className="kd-side-label">Projets</p>
@@ -747,6 +864,8 @@ export default function KodApp() {
           onShowProblems={() => setOverlay({ kind: 'probs' })}
           onShowHist={onShowHist}
           onShowGit={onShowGit}
+          onShowSnips={() => void onShowSnips()}
+          onShowTemplates={onShowTemplates}
         />
       )}
       {overlay?.kind === 'find' && activeNode && (
@@ -824,6 +943,18 @@ export default function KodApp() {
       {restorePlan && (
         <RestoreConfirm commit={restorePlan.commit} plan={restorePlan.plan} onConfirm={() => void onConfirmRestore()} onClose={() => setRestorePlan(null)} />
       )}
+      {overlay?.kind === 'snips' && (
+        <SnippetsPanel
+          snippets={snips}
+          onClose={() => setOverlay(null)}
+          onAdd={onAddSnippet}
+          onDelete={onDeleteSnippet}
+          onInsert={onInsertSnippet}
+          onExport={onExportSnippets}
+          onImportFile={(files) => void onImportSnippets(files)}
+        />
+      )}
+      {overlay?.kind === 'templates' && <TemplatesPanel onClose={() => setOverlay(null)} onPick={onCreateFromTemplate} />}
       {overlay && (overlay.kind === 'files' || overlay.kind === 'symbols' || overlay.kind === 'commands' || overlay.kind === 'goto') && (
         <QuickOpen
           mode={overlay.kind}

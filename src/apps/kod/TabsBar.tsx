@@ -25,6 +25,8 @@ interface Props {
   onShowProblems: () => void
   onShowHist: () => void
   onShowGit: () => void
+  onShowSnips: () => void
+  onShowTemplates: () => void
 }
 
 export default function TabsBar(props: Props): JSX.Element {
@@ -117,6 +119,9 @@ export default function TabsBar(props: Props): JSX.Element {
       <button type="button" className="kd-mini" aria-label="Git local (commits et branches)" onClick={() => props.onShowGit()}>
        ⑂
       </button>
+      <button type="button" className="kd-mini" aria-label="Extraits (snippets)" onClick={() => props.onShowSnips()}>
+        ✂️
+      </button>
       {ctxId && (
         <div className="kd-pop" data-pop="kodtabctx" role="menu">
           <button
@@ -145,6 +150,9 @@ export default function TabsBar(props: Props): JSX.Element {
               nouveau{ext || ''}
             </button>
           ))}
+          <button type="button" role="menuitem" aria-label="Nouveau fichier depuis un modèle" onClick={() => { setNewOpen(false); props.onShowTemplates() }}>
+            … depuis un modèle
+          </button>
         </div>
       )}
       {bmOpen && (

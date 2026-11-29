@@ -1,4 +1,6 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
+import { KOD_TEMPLATES, templateGroups, type KodTemplate } from './templates'
+import type { KodSnippet } from './snippets'
 import { useDismiss } from '../../shared/useDismiss'
 import { findAll, fuzzyRank, type FindOpts, type Match } from './search'
 import { pathOf, type TreeNode } from './tree'
@@ -244,6 +246,140 @@ export function QuickOpen(props: QuickOpenProps): JSX.Element {
           {q && ranked.length === 0 && <li className="kd-muted">Aucun résultat.</li>}
         </ul>
       )}
+    </div>
+  )
+}
+
+export interface SnippetsPanelProps {
+  snippets: KodSnippet[]
+  onClose: () => void
+  onAdd: (lang: string, label: string, body: string) => void
+  onDelete: (id: string) => void
+  onInsert: (body: string) => void
+  onExport: () => void
+  onImportFile: (files: File[]) => void
+}
+
+export function SnippetsPanel(props: SnippetsPanelProps): JSX.Element {
+  useDismiss('kodsnips', true, props.onClose)
+  const [lang, setLang] = useState('typescript')
+  const [label, setLabel] = useState('')
+  const [body, setBody] = useState('')
+  const [armed, setArmed] = useState<string | null>(null)
+  const importRef = useRef<HTMLInputElement>(null)
+  return (
+    <div className="kd-overlay kd-quick" data-pop="kodsnips" role="dialog" aria-label="Extraits (snippets)">
+      <div className="kd-find-row">
+        <strong>✂️ Extraits ({props.snippets.length})</strong>
+        <button type="button" className="kd-mini" aria-label="Exporter les extraits (JSON)" onClick={() => props.onExport()}>
+          ⬇ JSON
+        </button>
+        <button type="button" className="kd-mini" aria-label="Importer des extraits (JSON)" onClick={() => importRef.current?.click()}>
+          ⬆ JSON
+        </button>
+        <button type="button" className="kd-mini" aria-label="Fermer les extraits" onClick={props.onClose}>
+          ✕
+        </button>
+      </div>
+      <div className="kd-find-row">
+        <input aria-label="Langage de l'extrait" placeholder="lang (ex. typescript, *)" value={lang} onChange={(e) => setLang(e.target.value)} style={{ maxWidth: 140 }} />
+        <input aria-label="Libellé de l'extrait" placeholder="Libellé…" value={label} onChange={(e) => setLabel(e.target.value)} />
+      </div>
+      <textarea aria-label="Corps de l'extrait (tabstops $1…$0)" placeholder="Corps… $1, $2, $0" value={body} onChange={(e) => setBody(e.target.value)} rows={3} style={{ width: '100%', fontFamily: 'var(--font-mono)', background: 'var(--bg)', color: 'var(--text)', border: '1px solid var(--border)', borderRadius: 6, padding: 6 }} />
+      <div className="kd-find-row">
+        <button
+          type="button"
+          className="kd-mini"
+          aria-label="Ajouter l'extrait"
+          onClick={() => {
+            if (label.trim() && body) props.onAdd(lang.trim() || '*', label.trim(), body)
+            setLabel('')
+            setBody('')
+          }}
+        >
+          + Ajouter
+        </button>
+      </div>
+      <ul className="kd-quick-list">
+        {props.snippets.length === 0 && <li className="kd-muted">Aucun extrait. Tabstops : $1, $2… parcourus au Tab, $0 = position finale.</li>}
+        {props.snippets.map((s) => (
+          <li key={s.id}>
+            <div className="kd-hist-row">
+              <span>
+                ✂️ {s.label} <span className="kd-muted">({s.lang})</span>
+              </span>
+              <span className="kd-tree-actions">
+                <button type="button" className="kd-mini" aria-label={`Insérer l'extrait ${s.label}`} onClick={() => props.onInsert(s.body)}>
+                  Insérer
+                </button>
+                <button
+                  type="button"
+                  className={`kd-mini${armed === s.id ? ' armed' : ''}`}
+                  aria-label={`Supprimer l'extrait ${s.label}`}
+                  onClick={() => {
+                    if (armed !== s.id) {
+                      setArmed(s.id)
+                      return
+                    }
+                    setArmed(null)
+                    props.onDelete(s.id)
+                  }}
+                >
+                  {armed === s.id ? 'Confirmer ?' : '🗑'}
+                </button>
+              </span>
+            </div>
+          </li>
+        ))}
+      </ul>
+      <input
+        ref={importRef}
+        type="file"
+        accept=".json,application/json"
+        hidden
+        aria-label="Choisir un fichier d'extraits JSON à importer"
+        onChange={(e) => {
+          const files = [...(e.target.files ?? [])]
+          e.target.value = ''
+          if (files.length) props.onImportFile(files)
+        }}
+      />
+    </div>
+  )
+}
+
+export interface TemplatesPanelProps {
+  onClose: () => void
+  onPick: (t: KodTemplate) => void
+}
+
+export function TemplatesPanel({ onClose, onPick }: TemplatesPanelProps): JSX.Element {
+  useDismiss('kodtpl', true, onClose)
+  const groups = templateGroups()
+  return (
+    <div className="kd-overlay kd-quick" data-pop="kodtpl" role="dialog" aria-label="Modèles de fichiers">
+      <div className="kd-find-row">
+        <strong>📄 Modèles ({KOD_TEMPLATES.length})</strong>
+        <button type="button" className="kd-mini" aria-label="Fermer les modèles" onClick={onClose}>
+          ✕
+        </button>
+      </div>
+      <ul className="kd-quick-list">
+        {groups.map((g) => (
+          <li key={g}>
+            <strong className="kd-muted">{g}</strong>
+            <ul>
+              {KOD_TEMPLATES.filter((t) => t.group === g).map((t) => (
+                <li key={t.label}>
+                  <button type="button" aria-label={`Modèle ${t.label}`} onClick={() => onPick(t)}>
+                    {t.icon} {t.label} <span className="kd-muted">{t.path}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </li>
+        ))}
+      </ul>
     </div>
   )
 }
