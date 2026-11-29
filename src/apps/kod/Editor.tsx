@@ -28,6 +28,7 @@ import {
   type Sel
 } from './edit'
 import { stepIn } from './tabs'
+import { wordAtOffset } from './definitions'
 
 interface Props {
   node: KodNode
@@ -42,9 +43,10 @@ interface Props {
   onEdit: (nodeId: string, content: string) => void
   onSave: (nodeId: string, content: string) => void
   onToggleBookmark: (nodeId: string, line: number) => void
+  onGotoDef: (word: string, offset: number) => void
 }
 
-export default function Editor({ node, ui, initialContent, initialDirty, bookmarks, goto, pendingSel, external, cmd, onEdit, onSave, onToggleBookmark }: Props): JSX.Element {
+export default function Editor({ node, ui, initialContent, initialDirty, bookmarks, goto, pendingSel, external, cmd, onEdit, onSave, onToggleBookmark, onGotoDef }: Props): JSX.Element {
   const [content, setContent] = useState(initialContent)
   const [folds, setFolds] = useState<Fold[]>([])
   const [dirty, setDirty] = useState(initialDirty)
@@ -212,6 +214,12 @@ export default function Editor({ node, ui, initialContent, initialDirty, bookmar
     const cur: Sel = { content: ta.value, selStart: ta.selectionStart, selEnd: ta.selectionEnd }
     const mod = e.ctrlKey || e.metaKey
     const k = e.key.toLowerCase()
+    if (mod && e.key === 'F12') {
+      e.preventDefault()
+      const w = wordAtOffset(cur.content, cur.selStart).w
+      if (w) onGotoDef(w, cur.selStart)
+      return
+    }
     if (e.key === 'F2') {
       e.preventDefault()
       const line = lnColOf(cur.content, cur.selStart).ln - 1
@@ -371,6 +379,16 @@ export default function Editor({ node, ui, initialContent, initialDirty, bookmar
             onKeyDown={onKeyDown}
             onScroll={onScroll}
             onSelect={onSelect}
+            onClick={(e) => {
+              if (e.ctrlKey || e.metaKey) {
+                const ta = e.currentTarget
+                const w = wordAtOffset(ta.value, ta.selectionStart).w
+                if (w) {
+                  e.preventDefault()
+                  onGotoDef(w, ta.selectionStart)
+                }
+              }
+            }}
             spellCheck={false}
             aria-label={`Éditeur — ${node.name}`}
             style={{ whiteSpace: ui.wrap ? 'pre-wrap' : 'pre', wordBreak: ui.wrap ? 'break-word' : 'normal' }}

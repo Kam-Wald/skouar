@@ -11,10 +11,13 @@ import { fileToDataURL, fileToText, safeFileName } from './lib'
 import { planImports, dedupeName } from './importFiles'
 import { addTab, closeOthers, closeRight, closeTab, moveTab, reopenTab, toggleBookmark, togglePin } from './tabs'
 import { FindBar, ProjectFind, QuickOpen, type QuickItem } from './Overlays'
+import { useDismiss } from '../../shared/useDismiss'
 import { applyRepl, replaceIn, symbolIndex, type FindOpts, type Match } from './search'
 import { pathOf } from './tree'
 import { langOf } from './highlight'
 import { HL_THEMES } from './themes'
+import { staticIssues, syntaxIssues, type KodIssue } from './diagnostics'
+import { buildIndex, findDef, importSpecAtOffset, resolveImport, type DefFile } from './definitions'
 import {
   db,
   deleteProjectCascade,
@@ -39,12 +42,16 @@ export default function KodApp() {
   const [toast, setToast] = useState('')
   const [bufs, setBufs] = useState<Record<string, { content: string; dirty: boolean }>>({})
   const [goto, setGoto] = useState<{ nodeId: string; line: number; nonce: number } | null>(null)
-  const [overlay, setOverlay] = useState<null | { kind: 'find' | 'gfind' | 'files' | 'symbols' | 'commands' | 'goto'; replace?: boolean }>(null)
+  const [overlay, setOverlay] = useState<null | { kind: 'find' | 'gfind' | 'files' | 'symbols' | 'commands' | 'goto' | 'probs'; replace?: boolean }>(null)
+  const [synIssues, setSynIssues] = useState<KodIssue[]>([])
   const [pendingSel, setPendingSel] = useState<{ start: number; end: number; nonce: number } | null>(null)
   const [external, setExternal] = useState<{ content: string; nonce: number } | null>(null)
   const [cmd, setCmd] = useState<{ id: string; nonce: number } | null>(null)
 
   const projectId = ui?.projectId ?? projects[0]?.id ?? null
+  const openTabs = ui ? ui.openTabs.filter((t) => nodes.some((n) => n.id === t && !n.deleted)) : []
+  const activeId = ui?.activeTab && nodes.some((n) => n.id === ui.activeTab && !n.deleted) ? ui.activeTab : openTabs[openTabs.length - 1] ?? null
+  const activeNode = activeId ? nodes.find((n) => n.id === activeId && !n.deleted) : undefined
 
   const reload = async (): Promise<void> => {
     let ps = await listProjects()
@@ -427,6 +434,52 @@ export default function KodApp() {
     if (activeId) setGoto({ nodeId: activeId, line: line - 1, nonce: Date.now() })
   }
 
+  const defFiles: DefFile[] = nodes
+    .filter((n) => !n.deleted && n.kind === 'file')
+    .map((n) => ({ id: n.id, path: pathOf(nodes, n.id).replace(/^\//, ''), content: bufs[n.id]?.content ?? n.content }))
+
+  const defIndex = buildIndex(
+    defFiles,
+    langOf,
+    (p) => p.split('/').pop() ?? p
+  )
+
+  const onGotoDef = (word: string, offset: number): void => {
+    if (!activeId) return
+    const content = activeContent()
+    const spec = importSpecAtOffset(content, offset)
+    if (spec && spec.startsWith('.')) {
+      const f = resolveImport(spec, pathOf(nodes, activeId).replace(/^\//, ''), defFiles)
+      if (f) {
+        onOpenFile(f.id)
+        setGoto({ nodeId: f.id, line: 0, nonce: Date.now() })
+        return
+      }
+    }
+    const hit = findDef(defIndex, word, activeId)
+    if (hit) {
+      if (hit.id !== activeId) onOpenFile(hit.id)
+      setGoto({ nodeId: hit.id, line: hit.line - 1, nonce: Date.now() })
+      return
+    }
+    notify(`Aucune définition trouvée pour « ${word} »`)
+  }
+
+  useEffect(() => {
+    if (!activeId) return
+    const name = nodes.find((n) => n.id === activeId)?.name ?? ''
+    const c = bufs[activeId]?.content ?? nodes.find((n) => n.id === activeId)?.content ?? ''
+    const t = setTimeout(() => {
+      void syntaxIssues(c, langOf(name)).then(setSynIssues).catch(() => setSynIssues([]))
+    }, 400)
+    return () => clearTimeout(t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeId, bufs[activeId]?.content])
+
+  const statIssues = activeId ? staticIssues(bufs[activeId]?.content ?? nodes.find((n) => n.id === activeId)?.content ?? '') : []
+  const probs: KodIssue[] = [...statIssues, ...synIssues]
+  useDismiss('kodprobs', overlay?.kind === 'probs', () => setOverlay(null))
+
   const onImportFiles = async (files: File[]): Promise<void> => {
     if (!projectId) {
       notify('Aucun projet actif')
@@ -480,9 +533,6 @@ export default function KodApp() {
 
   const tree: TreeNode[] = buildTree(nodes.filter((n) => !n.deleted))
   const trash = nodes.filter((n) => n.deleted)
-  const openTabs = ui ? ui.openTabs.filter((t) => nodes.some((n) => n.id === t && !n.deleted)) : []
-  const activeId = ui?.activeTab && nodes.some((n) => n.id === ui.activeTab && !n.deleted) ? ui.activeTab : openTabs[openTabs.length - 1] ?? null
-  const activeNode = activeId ? nodes.find((n) => n.id === activeId && !n.deleted) : undefined
   const dirtyMap: Record<string, boolean> = {}
   for (const [id, b] of Object.entries(bufs)) if (b.dirty) dirtyMap[id] = true
 
@@ -532,6 +582,8 @@ export default function KodApp() {
           closedCount={ui.closedTabs.length}
           onNewFile={onNewFile}
           onGoBookmark={onGoBookmark}
+          probsCount={probs.length}
+          onShowProblems={() => setOverlay({ kind: 'probs' })}
         />
       )}
       {overlay?.kind === 'find' && activeNode && (
@@ -558,6 +610,35 @@ export default function KodApp() {
           onReplaceAll={onReplaceProject}
         />
       )}
+      {overlay?.kind === 'probs' && (
+        <div className="kd-overlay kd-quick" data-pop="kodprobs" role="dialog" aria-label="Problèmes">
+          <div className="kd-find-row">
+            <strong>⚠ Problèmes ({probs.length})</strong>
+            <button type="button" className="kd-mini" aria-label="Fermer les problèmes" onClick={() => setOverlay(null)}>
+              ✕
+            </button>
+          </div>
+          <ul className="kd-quick-list">
+            {probs.length === 0 && <li className="kd-muted">Aucun problème. 🎉</li>}
+            {probs.map((p, i) => (
+              <li key={i}>
+                <button
+                  type="button"
+                  aria-label={`Problème ligne ${p.line} : ${p.msg}`}
+                  onClick={() => {
+                    setOverlay(null)
+                    if (activeId) setGoto({ nodeId: activeId, line: p.line - 1, nonce: Date.now() })
+                  }}
+                >
+                  <span>
+                    L{p.line}:{p.col} {p.msg}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {overlay && (overlay.kind === 'files' || overlay.kind === 'symbols' || overlay.kind === 'commands' || overlay.kind === 'goto') && (
         <QuickOpen
           mode={overlay.kind}
@@ -582,6 +663,7 @@ export default function KodApp() {
           onEdit={onEditBuf}
           onSave={(id, c) => void onSaveNode(id, c)}
           onToggleBookmark={onToggleBookmark}
+          onGotoDef={onGotoDef}
         />
       ) : (
         <section className="kd-view">
