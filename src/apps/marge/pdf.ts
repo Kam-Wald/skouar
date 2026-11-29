@@ -35,3 +35,18 @@ export async function renderTextLayer(
   })
   await layer.render()
 }
+
+export async function pageToPngBlob(buf: ArrayBuffer, page: number, scale = 2): Promise<Blob> {
+  const d = await loadDoc(buf)
+  try {
+    const pg = await d.getPage(page)
+    const vp = pg.getViewport({ scale })
+    const cv = document.createElement('canvas')
+    cv.width = Math.max(1, Math.ceil(vp.width))
+    cv.height = Math.max(1, Math.ceil(vp.height))
+    await pg.render({ canvasContext: cv.getContext('2d') as CanvasRenderingContext2D, viewport: vp }).promise
+    return await new Promise<Blob>((res, rej) => cv.toBlob((b) => (b ? res(b) : rej(new Error('toBlob png'))), 'image/png'))
+  } finally {
+    await d.destroy()
+  }
+}

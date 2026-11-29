@@ -13,6 +13,7 @@ interface Props {
   onToggleMerge: (id: string) => void
   onImportClick: () => void
   onMerge: () => void
+  onCompare?: () => void
   onOpen?: (doc: MargeDoc) => void
   onRename: (id: string, title: string) => void
   onDelete: (doc: MargeDoc) => void
@@ -31,6 +32,7 @@ export default function LibraryView({
   onToggleMerge,
   onImportClick,
   onMerge,
+  onCompare,
   onOpen,
   onRename,
   onDelete,
@@ -59,6 +61,11 @@ export default function LibraryView({
           <button className="db-btn" disabled={mergeSel.length < 2} onClick={onMerge}>
             📚 Fusionner ({mergeSel.length})
           </button>
+          {onCompare && (
+            <button className="db-btn" disabled={mergeSel.length !== 2} onClick={onCompare} title="Comparer deux documents côte à côte (défilement synchronisé, zoom commun)">
+              ⚖ Comparer
+            </button>
+          )}
           <button className="db-btn" onClick={onImportClick}>
             ↑ Importer
           </button>

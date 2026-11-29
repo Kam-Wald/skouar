@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type DragEvent as ReactDragEvent } from 'react'
 import { PDFDocument } from 'pdf-lib'
 import AppShell from '../../shared/AppShell'
+import CompareView from './CompareView'
 import DocPages from './DocPages'
 import DocSidebar from './DocSidebar'
 import FolderBar from './FolderBar'
@@ -44,8 +45,9 @@ export default function MargeApp() {
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState<SortMode>('date')
   const [folderSel, setFolderSel] = useState<FolderSel>('all')
-  const [view, setView] = useState<'lib' | 'view'>('lib')
+  const [view, setView] = useState<'lib' | 'view' | 'cmp'>('lib')
   const [cur, setCur] = useState<MargeDoc | null>(null)
+  const [cmp, setCmp] = useState<[MargeDoc, MargeDoc] | null>(null)
   const [pagesMgr, setPagesMgr] = useState<MargeDoc | null>(null)
   const mainRef = useRef<HTMLElement>(null)
   const v = useDocViewer(view === 'view' ? cur : null)
@@ -169,6 +171,19 @@ export default function MargeApp() {
     })
   }
 
+  const openCompare = (): void => {
+    const pair = mergeSel.map((id) => docs.find((d) => d.id === id)).filter((d): d is MargeDoc => !!d)
+    if (pair.length !== 2) return
+    setCmp([pair[0], pair[1]])
+    setView('cmp')
+    setMergeSel([])
+  }
+
+  const closeCompare = (): void => {
+    setCmp(null)
+    setView('lib')
+  }
+
   const onPagesCreated = async (title: string, res: PageOpResult, src: MargeDoc): Promise<void> => {
     const nd: MargeDoc = {
       id: uid(),
@@ -243,6 +258,12 @@ export default function MargeApp() {
       sidebar={
         view === 'view' && cur ? (
           <DocSidebar doc={cur} v={v} onClose={closeFile} onSaveForm={(b) => void saveForm(b)} onOpenPages={() => cur && setPagesMgr(cur)} />
+        ) : view === 'cmp' ? (
+          <div className="marge-side">
+            <button className="db-btn marge-side-btn" onClick={closeCompare}>
+              ← Bibliothèque
+            </button>
+          </div>
         ) : (
         <>
           <FolderBar
@@ -272,6 +293,8 @@ export default function MargeApp() {
     >
       {view === 'view' && cur ? (
         <DocPages doc={cur} v={v} mainRef={mainRef} />
+      ) : view === 'cmp' && cmp ? (
+        <CompareView a={cmp[0]} b={cmp[1]} onClose={closeCompare} />
       ) : (
       <LibraryView
         docs={visibleDocs}
@@ -291,6 +314,7 @@ export default function MargeApp() {
         onDragDocStart={setDragDocId}
         onOpen={openFile}
         onOpenPages={(d) => setPagesMgr(d)}
+        onCompare={openCompare}
       />
       )}
       <input

@@ -1,7 +1,9 @@
 import { useRef, useState } from 'react'
 import DocThumb from './Thumb'
-import { parseRanges } from './logic'
+import { downloadBlob, parseRanges } from './logic'
+import { addPageNumbers, NUM_POSITIONS, type NumPos } from './numbering'
 import { extractPages, insertBlankPage, insertPagesFrom, type PageOpResult } from './pages'
+import { pageToPngBlob } from './pdf'
 import type { MargeDoc } from './store'
 
 interface Props {
@@ -20,6 +22,8 @@ export default function PagesManager({ doc, docs, onClose, onCreated }: Props) {
   const [insRanges, setInsRanges] = useState('1')
   const [insAfter, setInsAfter] = useState(1)
   const [blankAfter, setBlankAfter] = useState(1)
+  const [numStart, setNumStart] = useState(1)
+  const [numPos, setNumPos] = useState<NumPos>('bc')
   const [busy, setBusy] = useState(false)
   const dragFrom = useRef<number | null>(null)
 
@@ -69,6 +73,16 @@ export default function PagesManager({ doc, docs, onClose, onCreated }: Props) {
       () =>
         Promise.all([srcBytes(), other.data.arrayBuffer().then((b) => new Uint8Array(b))]).then(([a, b]) => insertPagesFrom(a, b, k, insAfter))
     )
+  }
+
+  const pngPage = async (p: number): Promise<void> => {
+    const buf = await doc.data.arrayBuffer()
+    const blob = await pageToPngBlob(buf, p, 2)
+    downloadBlob(blob, `${base}-p${p}.png`)
+  }
+
+  const doNumber = (): void => {
+    void run(`${base}-numerote`, () => srcBytes().then((b) => addPageNumbers(b, numStart, numPos)))
   }
 
   const toggleSel = (p: number): void =>
@@ -133,6 +147,16 @@ export default function PagesManager({ doc, docs, onClose, onCreated }: Props) {
               >
                 ×
               </button>
+              <button
+                className="marge-pm-png"
+                title={`Exporter la page ${p} en PNG (×2)`}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  void pngPage(p)
+                }}
+              >
+                ⬇
+              </button>
             </div>
           ))}
         </div>
@@ -191,6 +215,26 @@ export default function PagesManager({ doc, docs, onClose, onCreated }: Props) {
             />
             <button className="db-btn" disabled={busy || !insDocId || !parseRanges(insRanges, docs.find((d) => d.id === insDocId)?.pages ?? 1).length} onClick={doInsert}>
               ⬇ Insérer
+            </button>
+          </div>
+          <div className="marge-pm-row">
+            <select className="db-input marge-pm-numpos" value={numPos} onChange={(e) => setNumPos(e.target.value as NumPos)} title="Position des numéros">
+              {NUM_POSITIONS.map((o) => (
+                <option key={o.id} value={o.id}>
+                  {o.label}
+                </option>
+              ))}
+            </select>
+            <input
+              className="db-input marge-pm-num marge-pm-numstart"
+              type="number"
+              min={1}
+              value={numStart}
+              onChange={(e) => setNumStart(Math.max(1, Number(e.target.value) || 1))}
+              title="Numéro de la première page"
+            />
+            <button className="db-btn" disabled={busy} onClick={doNumber} title="Ajouter les numéros dans le fichier → nouveau document">
+              № Numéroter → nouveau document
             </button>
           </div>
         </div>

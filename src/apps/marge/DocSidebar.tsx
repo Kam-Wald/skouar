@@ -2,6 +2,7 @@ import DocThumb from './Thumb'
 import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react'
 import { COLORS, iconOf, SIGN_SIZES, STAMPS, TEXT_SIZES, TOOLS } from './annot'
 import { downloadBlob, safeName } from './logic'
+import { pageToPngBlob } from './pdf'
 import type { FormFieldInfo } from './forms'
 import type { MargeDoc } from './store'
 import { ZOOMS, type DocViewer } from './viewer'
@@ -15,6 +16,11 @@ interface Props {
 }
 
 export default function DocSidebar({ doc, v, onClose, onSaveForm, onOpenPages }: Props) {
+  const exportPng = async (): Promise<void> => {
+    const buf = await doc.data.arrayBuffer()
+    const blob = await pageToPngBlob(buf, v.page, 2)
+    downloadBlob(blob, `${safeName(doc.title.replace(/\.pdf$/i, ''))}-p${v.page}.png`)
+  }
   return (
     <>
       <div className="marge-side">
@@ -158,6 +164,9 @@ export default function DocSidebar({ doc, v, onClose, onSaveForm, onOpenPages }:
           </button>
           <button className="db-btn" title="Gérer les pages : réordonner, extraire, insérer, page blanche, rotation définitive (nouveau document)" onClick={onOpenPages}>
             🗒 pages
+          </button>
+          <button className="db-btn marge-png-btn" title={`Exporter la page ${v.page} en PNG (×2)`} onClick={() => void exportPng()}>
+            ⬇ PNG p.{v.page}
           </button>
         </div>
         <div className="marge-side-label">Note de page {v.page}</div>
