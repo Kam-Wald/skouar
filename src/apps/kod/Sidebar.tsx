@@ -22,6 +22,7 @@ interface Props {
   onPurgeTrash: () => void
   onMoveNode: (id: string, targetDirId: string | null) => void
   onOpenFile: (id: string) => void
+  onImportFiles: (files: File[]) => void
 }
 
 export default function Sidebar(props: Props): JSX.Element {
@@ -40,6 +41,7 @@ export default function Sidebar(props: Props): JSX.Element {
   const [showTrash, setShowTrash] = useState(false)
   const [armedPurge, setArmedPurge] = useState(false)
   const dragId = useRef<string | null>(null)
+  const fileInputRef = useRef<HTMLInputElement>(null)
 
   const active = projects.find((p) => p.id === projectId) ?? null
 
@@ -250,6 +252,9 @@ export default function Sidebar(props: Props): JSX.Element {
           <button type="button" className="kd-mini" aria-label="Nouveau dossier" onClick={() => setCreating({ parentId: null, kind: 'dir' })}>
             +d
           </button>
+          <button type="button" className="kd-mini" aria-label="Importer des fichiers" title="Importer des fichiers (ou glissez-les dans la fenêtre)" onClick={() => fileInputRef.current?.click()}>
+            📥
+          </button>
           <button type="button" className={`kd-mini${showTrash ? ' active' : ''}`} aria-label="Corbeille" aria-pressed={showTrash} onClick={() => setShowTrash(!showTrash)}>
             🗑 {trash.length > 0 ? `(${trash.length})` : ''}
           </button>
@@ -297,9 +302,21 @@ export default function Sidebar(props: Props): JSX.Element {
           {tree.map((n) => (
             <TreeItem key={n.id} node={n} depth={0} />
           ))}
-          {tree.length === 0 && creating === null && <p className="kd-muted kd-tree-empty">Aucun fichier.</p>}
+          {tree.length === 0 && creating === null && <p className="kd-muted kd-tree-empty">Aucun fichier. Glissez des fichiers dans la fenêtre ou cliquez 📥.</p>}
         </div>
       )}
+      <input
+        ref={fileInputRef}
+        type="file"
+        multiple
+        hidden
+        aria-label="Choisir des fichiers à importer"
+        onChange={(e) => {
+          const files = [...(e.target.files ?? [])]
+          e.target.value = ''
+          if (files.length) props.onImportFiles(files)
+        }}
+      />
     </>
   )
 }

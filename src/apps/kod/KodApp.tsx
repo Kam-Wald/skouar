@@ -1,11 +1,12 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import AppShell from '../../shared/AppShell'
 import { notify } from '../../shared/notify'
 import { uid } from '../../shared/db'
 import { apps } from '../registry'
 import Sidebar from './Sidebar'
 import { buildTree, canMove, makeNode, nameError, trashIds, type TreeNode } from './tree'
-import { safeFileName } from './lib'
+import { fileToDataURL, fileToText, safeFileName } from './lib'
+import { planImports } from './importFiles'
 import {
   db,
   deleteProjectCascade,
@@ -189,6 +190,57 @@ export default function KodApp() {
     if (n) notify(`Ouverture de « ${n.name} » — éditeur en 6.4`)
   }
 
+  const onImportFiles = async (files: File[]): Promise<void> => {
+    if (!projectId) {
+      notify('Aucun projet actif')
+      return
+    }
+    if (!files.length) return
+    const rootNames = nodes.filter((n) => !n.deleted && (n.parentId ?? null) === null).map((n) => n.name)
+    const plans = planImports(
+      files.map((f) => ({ name: f.name, size: f.size })),
+      rootNames
+    )
+    let ok = 0
+    let skipped = 0
+    for (let i = 0; i < files.length; i++) {
+      const p = plans[i]
+      if (p.skipped) {
+        skipped++
+        continue
+      }
+      const content = p.image ? await fileToDataURL(files[i]) : await fileToText(files[i])
+      await saveNode(makeNode(projectId, null, 'file', p.name, content))
+      ok++
+    }
+    await reload()
+    if (ok && skipped) notify(`${ok} fichier(s) importé(s), ${skipped} ignoré(s) (> 8 Mo)`)
+    else if (ok) notify(`${ok} fichier(s) importé(s) 📥`)
+    else if (skipped) notify(`${skipped} fichier(s) ignoré(s) (> 8 Mo)`)
+  }
+
+  const importRef = useRef<(files: File[]) => Promise<void>>(async () => {})
+  importRef.current = onImportFiles
+
+  useEffect(() => {
+    const over = (e: DragEvent): void => {
+      if (e.dataTransfer?.types?.includes('Files')) e.preventDefault()
+    }
+    const drop = (e: DragEvent): void => {
+      const fs = e.dataTransfer?.files
+      if (fs && fs.length) {
+        e.preventDefault()
+        void importRef.current([...fs])
+      }
+    }
+    window.addEventListener('dragover', over)
+    window.addEventListener('drop', drop)
+    return () => {
+      window.removeEventListener('dragover', over)
+      window.removeEventListener('drop', drop)
+    }
+  }, [])
+
   const tree: TreeNode[] = buildTree(nodes.filter((n) => !n.deleted))
   const trash = nodes.filter((n) => n.deleted)
 
@@ -212,6 +264,7 @@ export default function KodApp() {
       onPurgeTrash={onPurgeTrash}
       onMoveNode={onMoveNode}
       onOpenFile={onOpenFile}
+      onImportFiles={(files) => void onImportFiles(files)}
     />
   ) : (
     <p className="kd-side-label">Projets</p>
