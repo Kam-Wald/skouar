@@ -18,11 +18,28 @@ import { langOf } from './highlight'
 import { HL_THEMES } from './themes'
 import { staticIssues, syntaxIssues, type KodIssue } from './diagnostics'
 import { buildIndex, findDef, importSpecAtOffset, resolveImport, type DefFile } from './definitions'
+import { DiffView, GitPanel, HistoryPanel, RestoreConfirm } from './GitPanels'
+import { fmtDate, gitDirtySet, planRestore, type GitFile, type RestoreChange } from './history'
+import {
+  deleteBranch,
+  getBranch,
+  listBranches,
+  listCommits,
+  listVersions,
+  pushVersion,
+  saveCommit,
+  saveBranch,
+  setBranch,
+  type KodBranch,
+  type KodCommit,
+  type KodVersion
+} from './store'
 import {
   db,
   deleteProjectCascade,
   ensureDefaultProject,
   getUi,
+  kv,
   listNodes,
   listProjects,
   saveNode,
@@ -42,8 +59,14 @@ export default function KodApp() {
   const [toast, setToast] = useState('')
   const [bufs, setBufs] = useState<Record<string, { content: string; dirty: boolean }>>({})
   const [goto, setGoto] = useState<{ nodeId: string; line: number; nonce: number } | null>(null)
-  const [overlay, setOverlay] = useState<null | { kind: 'find' | 'gfind' | 'files' | 'symbols' | 'commands' | 'goto' | 'probs'; replace?: boolean }>(null)
+  const [overlay, setOverlay] = useState<null | { kind: 'find' | 'gfind' | 'files' | 'symbols' | 'commands' | 'goto' | 'probs' | 'hist' | 'git'; replace?: boolean }>(null)
   const [synIssues, setSynIssues] = useState<KodIssue[]>([])
+  const [versions, setVersions] = useState<KodVersion[]>([])
+  const [commits, setCommits] = useState<KodCommit[]>([])
+  const [branches, setBranches] = useState<KodBranch[]>([])
+  const [branch, setBranchState] = useState('main')
+  const [diffView, setDiffView] = useState<{ title: string; a: string; b: string } | null>(null)
+  const [restorePlan, setRestorePlan] = useState<{ commit: KodCommit; plan: RestoreChange[] } | null>(null)
   const [pendingSel, setPendingSel] = useState<{ start: number; end: number; nonce: number } | null>(null)
   const [external, setExternal] = useState<{ content: string; nonce: number } | null>(null)
   const [cmd, setCmd] = useState<{ id: string; nonce: number } | null>(null)
@@ -62,7 +85,20 @@ export default function KodApp() {
     setProjects(ps)
     setNodes(ns)
     setUi({ ...u0, projectId: pid })
+    const br = await getBranch(pid)
+    await setBranch(pid, br)
+    setBranchState(br)
+    setBranches(await listBranches(pid))
+    setCommits(await listCommits(pid, br))
   }
+
+  useEffect(() => {
+    if (!activeId) {
+      setVersions([])
+      return
+    }
+    void listVersions(activeId).then(setVersions)
+  }, [activeId])
 
   useEffect(() => {
     void reload().catch(() => notify('Lecture impossible — état vide en mémoire, rien n’est écrit'))
@@ -331,10 +367,134 @@ export default function KodApp() {
   const onSaveNode = async (nodeId: string, content: string): Promise<void> => {
     const n = nodes.find((x) => x.id === nodeId)
     if (!n) return
+    const changed = n.content !== content
     await saveNode({ ...n, content })
+    if (changed) {
+      await pushVersion(nodeId, content)
+      setVersions(await listVersions(nodeId))
+    }
     setNodes((prev) => prev.map((x) => (x.id === nodeId ? { ...x, content } : x)))
     setBufs((prev) => (prev[nodeId] ? { ...prev, [nodeId]: { content, dirty: false } } : prev))
     notify(`« ${n.name} » enregistré`)
+  }
+
+  const gitFiles: GitFile[] = nodes
+    .filter((n) => n.kind === 'file')
+    .map((n) => ({ id: n.id, name: pathOf(nodes, n.id), content: bufs[n.id]?.content ?? n.content, deleted: n.deleted }))
+
+  const gitDirty = gitDirtySet(gitFiles, commits)
+
+  const onShowHist = (): void => {
+    if (activeId) void listVersions(activeId).then(setVersions)
+    setOverlay({ kind: 'hist' })
+  }
+
+  const onShowGit = (): void => {
+    setOverlay({ kind: 'git' })
+  }
+
+  const onRestoreVersion = async (v: KodVersion): Promise<void> => {
+    if (!activeId) return
+    const cur = activeContent()
+    if (cur !== v.content) await pushVersion(activeId, cur, 'avant restauration')
+    const n = nodes.find((x) => x.id === activeId)
+    if (n) await saveNode({ ...n, content: v.content })
+    setBufs((prev) => ({ ...prev, [activeId]: { content: v.content, dirty: false } }))
+    setNodes((prev) => prev.map((x) => (x.id === activeId ? { ...x, content: v.content } : x)))
+    setExternal({ content: v.content, nonce: Date.now() })
+    setVersions(await listVersions(activeId))
+    setOverlay(null)
+    notify('Version restaurée — snapshot de l’état courant créé (garde-fou)')
+  }
+
+  const onCompareVersion = (v: KodVersion): void => {
+    setDiffView({ title: `version du ${fmtDate(v.createdAt)} → actuel`, a: v.content, b: activeContent() })
+  }
+
+  const commitFilesOf = (onlyId?: string): Record<string, { name: string; content: string }> => {
+    const out: Record<string, { name: string; content: string }> = {}
+    for (const n of nodes.filter((x) => !x.deleted && x.kind === 'file' && (!onlyId || x.id === onlyId))) {
+      out[n.id] = { name: pathOf(nodes, n.id), content: bufs[n.id]?.content ?? n.content }
+    }
+    return out
+  }
+
+  const onCommitProject = async (msg: string): Promise<void> => {
+    if (!projectId) return
+    const files = commitFilesOf()
+    await saveCommit({ id: uid(), projectId, branch, message: msg.trim() || 'commit projet', files, createdAt: Date.now() })
+    setCommits(await listCommits(projectId, branch))
+    notify(`Commit projet (${Object.keys(files).length} fichiers) 🌿`)
+  }
+
+  const onCommitFile = async (msg: string): Promise<void> => {
+    if (!projectId || !activeId) return
+    const files = commitFilesOf(activeId)
+    await saveCommit({ id: uid(), projectId, branch, message: msg.trim() || `commit ${nodes.find((n) => n.id === activeId)?.name ?? ''}`, files, createdAt: Date.now() })
+    setCommits(await listCommits(projectId, branch))
+    notify('Commit fichier 🌿')
+  }
+
+  const onNewBranch = async (name: string): Promise<void> => {
+    if (!projectId) return
+    await setBranch(projectId, name)
+    setBranchState(name)
+    setBranches(await listBranches(projectId))
+    setCommits(await listCommits(projectId, name))
+    notify(`Branche « ${name} » créée 🌿`)
+  }
+
+  const onSwitchBranch = async (name: string): Promise<void> => {
+    if (!projectId) return
+    await kv.saveKV(`branch:${projectId}`, name)
+    setBranchState(name)
+    setCommits(await listCommits(projectId, name))
+  }
+
+  const onDeleteBranch = async (id: string): Promise<void> => {
+    if (!projectId) return
+    const b = branches.find((x) => x.id === id)
+    await deleteBranch(id)
+    if (b && b.name === branch) {
+      await kv.saveKV(`branch:${projectId}`, 'main')
+      setBranchState('main')
+      setCommits(await listCommits(projectId, 'main'))
+    }
+    setBranches(await listBranches(projectId))
+    notify(`Branche « ${b?.name ?? ''} » supprimée`)
+  }
+
+  const onRestoreCommit = (c: KodCommit): void => {
+    setRestorePlan({ commit: c, plan: planRestore(c, gitFiles) })
+  }
+
+  const onConfirmRestore = async (): Promise<void> => {
+    if (!restorePlan || !projectId) return
+    const { commit, plan } = restorePlan
+    for (const ch of plan) {
+      if (ch.kind === 'ajouté') continue
+      const n = nodes.find((x) => x.id === ch.id)
+      if (!n) continue
+      const cur = bufs[n.id]?.content ?? n.content
+      const ref = commit.files[n.id]?.content ?? ''
+      if (cur !== ref) await pushVersion(n.id, cur, `avant restauration du commit ${commit.id.slice(0, 6)}`)
+    }
+    for (const [id, c] of Object.entries(commit.files)) {
+      const n = nodes.find((x) => x.id === id)
+      if (!n) continue
+      await saveNode({ ...n, content: c.content })
+      setBufs((prev) => (prev[id] ? { ...prev, [id]: { content: c.content, dirty: false } } : prev))
+      if (id === activeId) setExternal({ content: c.content, nonce: Date.now() })
+    }
+    const inCommit = new Set(Object.keys(commit.files))
+    const toTrash = nodes.filter((n) => !n.deleted && n.kind === 'file' && !inCommit.has(n.id))
+    if (toTrash.length) {
+      await db.table<KodNode, string>('nodes').bulkPut(toTrash.map((n) => ({ ...n, deleted: true })))
+    }
+    setRestorePlan(null)
+    setOverlay(null)
+    await reload()
+    notify(`Commit « ${commit.message} » restauré (${plan.length} fichier(s) impacté(s), garde-fou créé)`)
   }
 
   const activeContent = (): string =>
@@ -557,6 +717,7 @@ export default function KodApp() {
       onMoveNode={onMoveNode}
       onOpenFile={onOpenFile}
       onImportFiles={(files) => void onImportFiles(files)}
+      gitDirty={gitDirty}
     />
   ) : (
     <p className="kd-side-label">Projets</p>
@@ -584,6 +745,8 @@ export default function KodApp() {
           onGoBookmark={onGoBookmark}
           probsCount={probs.length}
           onShowProblems={() => setOverlay({ kind: 'probs' })}
+          onShowHist={onShowHist}
+          onShowGit={onShowGit}
         />
       )}
       {overlay?.kind === 'find' && activeNode && (
@@ -638,6 +801,28 @@ export default function KodApp() {
             ))}
           </ul>
         </div>
+      )}
+      {overlay?.kind === 'hist' && activeNode && (
+        <HistoryPanel versions={versions} onClose={() => setOverlay(null)} onRestore={(v) => void onRestoreVersion(v)} onCompare={onCompareVersion} />
+      )}
+      {overlay?.kind === 'git' && (
+        <GitPanel
+          branch={branch}
+          branches={branches}
+          commits={commits}
+          activeName={activeNode?.name ?? null}
+          onClose={() => setOverlay(null)}
+          onCommitProject={(m) => void onCommitProject(m)}
+          onCommitFile={(m) => void onCommitFile(m)}
+          onNewBranch={(n) => void onNewBranch(n)}
+          onSwitchBranch={(n) => void onSwitchBranch(n)}
+          onDeleteBranch={(id) => void onDeleteBranch(id)}
+          onRestoreCommit={onRestoreCommit}
+        />
+      )}
+      {diffView && <DiffView title={diffView.title} a={diffView.a} b={diffView.b} onClose={() => setDiffView(null)} />}
+      {restorePlan && (
+        <RestoreConfirm commit={restorePlan.commit} plan={restorePlan.plan} onConfirm={() => void onConfirmRestore()} onClose={() => setRestorePlan(null)} />
       )}
       {overlay && (overlay.kind === 'files' || overlay.kind === 'symbols' || overlay.kind === 'commands' || overlay.kind === 'goto') && (
         <QuickOpen

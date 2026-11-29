@@ -23,6 +23,8 @@ interface Props {
   onGoBookmark: (nodeId: string, line: number) => void
   probsCount: number
   onShowProblems: () => void
+  onShowHist: () => void
+  onShowGit: () => void
 }
 
 export default function TabsBar(props: Props): JSX.Element {
@@ -108,6 +110,12 @@ export default function TabsBar(props: Props): JSX.Element {
         onClick={() => props.onShowProblems()}
       >
         ⚠{props.probsCount || ''}
+      </button>
+      <button type="button" className="kd-mini" aria-label="Historique des versions du fichier actif" onClick={() => props.onShowHist()}>
+        🕘
+      </button>
+      <button type="button" className="kd-mini" aria-label="Git local (commits et branches)" onClick={() => props.onShowGit()}>
+       ⑂
       </button>
       {ctxId && (
         <div className="kd-pop" data-pop="kodtabctx" role="menu">

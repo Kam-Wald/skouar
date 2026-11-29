@@ -23,10 +23,11 @@ interface Props {
   onMoveNode: (id: string, targetDirId: string | null) => void
   onOpenFile: (id: string) => void
   onImportFiles: (files: File[]) => void
+  gitDirty: Set<string>
 }
 
 export default function Sidebar(props: Props): JSX.Element {
-  const { projects, projectId, tree, expanded, trash, allNodes } = props
+  const { projects, projectId, tree, expanded, trash, allNodes, gitDirty } = props
   const [newProject, setNewProject] = useState('')
   const [projectErr, setProjectErr] = useState('')
   const [renamingProject, setRenamingProject] = useState<string | null>(null)
@@ -116,6 +117,7 @@ export default function Sidebar(props: Props): JSX.Element {
           ) : (
             <button type="button" className="kd-tree-btn" aria-label={`Fichier ${node.name}`} onClick={() => props.onOpenFile(node.id)}>
               {fileGlyph(node.name)} {node.name}
+              {gitDirty.has(node.id) && <span className="kd-git-dot" aria-label="modifié depuis le dernier commit">●</span>}
             </button>
           )}
           <span className="kd-tree-actions">
