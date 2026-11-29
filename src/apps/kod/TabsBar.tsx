@@ -21,6 +21,8 @@ interface Props {
   closedCount: number
   onNewFile: (ext: string) => void
   onGoBookmark: (nodeId: string, line: number) => void
+  probsCount: number
+  onShowProblems: () => void
 }
 
 export default function TabsBar(props: Props): JSX.Element {
@@ -98,6 +100,15 @@ export default function TabsBar(props: Props): JSX.Element {
           ↺
         </button>
       )}
+      <button
+        type="button"
+        className={`kd-mini${props.probsCount ? ' kd-warn' : ''}`}
+        aria-label={`Problèmes (${props.probsCount})`}
+        aria-pressed={false}
+        onClick={() => props.onShowProblems()}
+      >
+        ⚠{props.probsCount || ''}
+      </button>
       {ctxId && (
         <div className="kd-pop" data-pop="kodtabctx" role="menu">
           <button

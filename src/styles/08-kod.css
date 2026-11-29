@@ -684,3 +684,7 @@ select[aria-label='Projet actif']:focus-visible {
   background: var(--bg);
   color: var(--text);
 }
+
+.kd-mini.kd-warn {
+  color: #e5b567;
+}
