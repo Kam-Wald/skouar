@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
 import { KOD_TEMPLATES, templateGroups, type KodTemplate } from './templates'
 import type { KodSnippet } from './snippets'
+import type { ProjectStats } from './stats'
 import { useDismiss } from '../../shared/useDismiss'
 import { findAll, fuzzyRank, type FindOpts, type Match } from './search'
 import { pathOf, type TreeNode } from './tree'
@@ -377,6 +378,30 @@ export function TemplatesPanel({ onClose, onPick }: TemplatesPanelProps): JSX.El
                 </li>
               ))}
             </ul>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+export function StatsPanel({ stats, onClose }: { stats: ProjectStats; onClose: () => void }): JSX.Element {
+  useDismiss('kodstats', true, onClose)
+  const langs = Object.entries(stats.byLang).sort((a, b) => b[1] - a[1])
+  return (
+    <div className="kd-overlay kd-quick" data-pop="kodstats" role="dialog" aria-label="Statistiques du projet">
+      <div className="kd-find-row">
+        <strong>📊 Statistiques du projet</strong>
+        <button type="button" className="kd-mini" aria-label="Fermer les statistiques" onClick={onClose}>
+          ✕
+        </button>
+      </div>
+      <ul className="kd-quick-list">
+        <li>{stats.files} fichier(s), {stats.dirs} dossier(s)</li>
+        <li>{stats.lines} lignes, {stats.chars} caractères</li>
+        {langs.map(([lang, n]) => (
+          <li key={lang}>
+            {lang} : {n} fichier(s)
           </li>
         ))}
       </ul>

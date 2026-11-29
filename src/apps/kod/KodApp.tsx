@@ -16,6 +16,11 @@ import { snapshotBeforeImport } from '../../shared/backup'
 import { exportProjectZip, importZipPlan, filesToNodes, buildZipEntries } from './zipio'
 import { mergeSnippets, parseSnippets, serializeSnippets, type KodSnippet } from './snippets'
 import { expandTemplate, type KodTemplate } from './templates'
+import { comboOf, DEFAULT_KEYMAP, kmOf } from './keymap'
+import SettingsPanel from './SettingsPanel'
+import { previewKindOf, renderMd, renderPreview } from './preview'
+import { projectStats } from './stats'
+import { StatsPanel } from './Overlays'
 import { applyRepl, replaceIn, symbolIndex, type FindOpts, type Match } from './search'
 import { pathOf } from './tree'
 import { langOf } from './highlight'
@@ -63,7 +68,7 @@ export default function KodApp() {
   const [toast, setToast] = useState('')
   const [bufs, setBufs] = useState<Record<string, { content: string; dirty: boolean }>>({})
   const [goto, setGoto] = useState<{ nodeId: string; line: number; nonce: number } | null>(null)
-  const [overlay, setOverlay] = useState<null | { kind: 'find' | 'gfind' | 'files' | 'symbols' | 'commands' | 'goto' | 'probs' | 'hist' | 'git' | 'snips' | 'templates'; replace?: boolean }>(null)
+  const [overlay, setOverlay] = useState<null | { kind: 'find' | 'gfind' | 'files' | 'symbols' | 'commands' | 'goto' | 'probs' | 'hist' | 'git' | 'snips' | 'templates' | 'stats'; replace?: boolean }>(null)
   const [synIssues, setSynIssues] = useState<KodIssue[]>([])
   const [versions, setVersions] = useState<KodVersion[]>([])
   const [commits, setCommits] = useState<KodCommit[]>([])
@@ -72,6 +77,7 @@ export default function KodApp() {
   const [diffView, setDiffView] = useState<{ title: string; a: string; b: string } | null>(null)
   const [restorePlan, setRestorePlan] = useState<{ commit: KodCommit; plan: RestoreChange[] } | null>(null)
   const [snips, setSnips] = useState<KodSnippet[]>([])
+  const [keys, setKeys] = useState<Record<string, string>>({ ...DEFAULT_KEYMAP })
   const [pendingSel, setPendingSel] = useState<{ start: number; end: number; nonce: number } | null>(null)
   const [external, setExternal] = useState<{ content: string; nonce: number } | null>(null)
   const [cmd, setCmd] = useState<{ id: string; nonce: number; body?: string } | null>(null)
@@ -80,6 +86,9 @@ export default function KodApp() {
   const openTabs = ui ? ui.openTabs.filter((t) => nodes.some((n) => n.id === t && !n.deleted)) : []
   const activeId = ui?.activeTab && nodes.some((n) => n.id === ui.activeTab && !n.deleted) ? ui.activeTab : openTabs[openTabs.length - 1] ?? null
   const activeNode = activeId ? nodes.find((n) => n.id === activeId && !n.deleted) : undefined
+  const activeContent = (): string =>
+    activeId ? bufs[activeId]?.content ?? nodes.find((n) => n.id === activeId)?.content ?? '' : ''
+  const contentOf = (id: string): string => bufs[id]?.content ?? nodes.find((n) => n.id === id)?.content ?? ''
 
   const reload = async (): Promise<void> => {
     let ps = await listProjects()
@@ -96,6 +105,7 @@ export default function KodApp() {
     setBranches(await listBranches(pid))
     setCommits(await listCommits(pid, br))
     setSnips(((await kv.loadKV('snippets')) as KodSnippet[] | undefined) ?? [])
+    setKeys(kmOf((await kv.loadKV('keymap')) as Record<string, string> | undefined))
   }
 
   useEffect(() => {
@@ -322,57 +332,56 @@ export default function KodApp() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
-      const mod = e.ctrlKey || e.metaKey
-      if (!mod) return
-      const k = e.key.toLowerCase()
-      if (e.shiftKey && k === 't') {
+      const c = comboOf(e)
+      if (c === keys.reopenTab) {
         e.preventDefault()
         onReopenTab()
         return
       }
-      if (e.shiftKey && k === 'f') {
+      if (c === keys.gfind) {
         e.preventDefault()
         setOverlay({ kind: 'gfind' })
         return
       }
-      if (e.shiftKey && k === 'o') {
-        e.preventDefault()
-        setOverlay({ kind: 'symbols' })
-        return
-      }
-      if (k === 'f') {
-        e.preventDefault()
-        setOverlay({ kind: 'find' })
-        return
-      }
-      if (k === 'h') {
-        e.preventDefault()
-        setOverlay({ kind: 'find', replace: true })
-        return
-      }
-      if (k === 'p') {
+      if (c === keys.quickopen) {
         e.preventDefault()
         setOverlay({ kind: 'files' })
         return
       }
-      if (k === 'g') {
+      if (c === keys.palette) {
+        e.preventDefault()
+        setOverlay({ kind: 'commands' })
+        return
+      }
+      if (c === keys.goto) {
         e.preventDefault()
         setOverlay({ kind: 'goto' })
         return
       }
-      if (k === 'k') {
+      if (c === keys.find) {
         e.preventDefault()
-        setOverlay({ kind: 'commands' })
+        setOverlay({ kind: 'find' })
+        return
+      }
+      if (c === keys.replace) {
+        e.preventDefault()
+        setOverlay({ kind: 'find', replace: true })
+        return
+      }
+      if (c === 'C-S-O') {
+        e.preventDefault()
+        setOverlay({ kind: 'symbols' })
       }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ui])
+  }, [ui, keys])
 
-  const onSaveNode = async (nodeId: string, content: string): Promise<void> => {
+  const onSaveNode = async (nodeId: string, rawContent: string): Promise<void> => {
     const n = nodes.find((x) => x.id === nodeId)
     if (!n) return
+    const content = ui?.cleanTrailing ? rawContent.replace(/[ \t]+$/gm, '') : rawContent
     const changed = n.content !== content
     await saveNode({ ...n, content })
     if (changed) {
@@ -381,8 +390,11 @@ export default function KodApp() {
     }
     setNodes((prev) => prev.map((x) => (x.id === nodeId ? { ...x, content } : x)))
     setBufs((prev) => (prev[nodeId] ? { ...prev, [nodeId]: { content, dirty: false } } : prev))
+    if (content !== rawContent) setExternal({ content, nonce: Date.now() })
     notify(`« ${n.name} » enregistré`)
   }
+
+  const pkind = activeNode ? previewKindOf(activeNode.name, activeContent()) : null
 
   const gitFiles: GitFile[] = nodes
     .filter((n) => n.kind === 'file')
@@ -503,8 +515,6 @@ export default function KodApp() {
     notify(`Commit « ${commit.message} » restauré (${plan.length} fichier(s) impacté(s), garde-fou créé)`)
   }
 
-  const activeContent = (): string =>
-    activeId ? bufs[activeId]?.content ?? nodes.find((n) => n.id === activeId)?.content ?? '' : ''
 
   const onFindSelect = (m: Match): void => setPendingSel({ start: m.start, end: m.end, nonce: Date.now() })
 
@@ -550,7 +560,6 @@ export default function KodApp() {
     return { count: 0, files: 0 }
   }
 
-  const contentOf = (id: string): string => bufs[id]?.content ?? nodes.find((n) => n.id === id)?.content ?? ''
 
   const downloadBlob = (blob: Blob, filename: string): void => {
     if (typeof URL.createObjectURL !== 'function') {
@@ -667,6 +676,7 @@ export default function KodApp() {
     { id: 'lower', label: 'minuscules' },
     { id: 'cap', label: 'Première lettre en capitale' },
     { id: 'reopen', label: 'Rouvrir le dernier onglet fermé (Ctrl+Shift+T)' },
+    { id: 'focus', label: 'Mode focus (éditeur plein écran)' },
     ...HL_THEMES.map((t) => ({ id: `hl:${t.id}`, label: `Thème de coloration : ${t.label}` })),
     ...snips.map((sn) => ({ id: `snip:${sn.id}`, label: `✂️ ${sn.label} (${sn.lang})` }))
   ]
@@ -696,6 +706,7 @@ export default function KodApp() {
     if (overlay.kind !== 'commands') return
     if (id === 'save' && activeId) void onSaveNode(activeId, activeContent())
     else if (id === 'reopen') onReopenTab()
+    else if (id === 'focus' && ui) void patchUi({ focus: !ui.focus })
     else if (id.startsWith('hl:')) void patchUi({ hlTheme: id.slice(3) })
     else if (id.startsWith('snip:')) {
       const sn = snips.find((x) => `snip:${x.id}` === id)
@@ -841,7 +852,27 @@ export default function KodApp() {
   )
 
   return (
-    <AppShell appId="kod" appName="Kod" logo={app.logo!} sidebar={sidebar} mainClass="blocs-main kd-main">
+    <AppShell
+      appId="kod"
+      appName="Kod"
+      logo={app.logo!}
+      hideChrome={!!ui?.focus}
+      sidebar={ui?.focus ? undefined : sidebar}
+      mainClass="blocs-main kd-main"
+      settingsPanel={
+        ui ? (
+          <SettingsPanel
+            ui={ui}
+            keymap={keys}
+            onPatchUi={(p) => void patchUi(p)}
+            onSaveKeymap={(km) => {
+              void kv.saveKV('keymap', km)
+              setKeys(kmOf(km))
+            }}
+          />
+        ) : undefined
+      }
+    >
       {ui && openTabs.length > 0 && (
         <TabsBar
           nodes={nodes.filter((n) => !n.deleted)}
@@ -866,6 +897,7 @@ export default function KodApp() {
           onShowGit={onShowGit}
           onShowSnips={() => void onShowSnips()}
           onShowTemplates={onShowTemplates}
+          onShowStats={() => setOverlay({ kind: 'stats' })}
         />
       )}
       {overlay?.kind === 'find' && activeNode && (
@@ -955,6 +987,7 @@ export default function KodApp() {
         />
       )}
       {overlay?.kind === 'templates' && <TemplatesPanel onClose={() => setOverlay(null)} onPick={onCreateFromTemplate} />}
+      {overlay?.kind === 'stats' && <StatsPanel stats={projectStats(nodes, contentOf)} onClose={() => setOverlay(null)} />}
       {overlay && (overlay.kind === 'files' || overlay.kind === 'symbols' || overlay.kind === 'commands' || overlay.kind === 'goto') && (
         <QuickOpen
           mode={overlay.kind}
@@ -966,9 +999,12 @@ export default function KodApp() {
         />
       )}
       {ui && activeNode ? (
+        <div className="kd-editor-row">
+          <div className="kd-editor-col">
         <Editor
           node={activeNode}
           ui={ui}
+          keys={keys}
           initialContent={bufs[activeNode.id]?.content ?? activeNode.content}
           initialDirty={bufs[activeNode.id]?.dirty ?? false}
           bookmarks={ui.bookmarks[activeNode.id] ?? []}
@@ -981,6 +1017,40 @@ export default function KodApp() {
           onToggleBookmark={onToggleBookmark}
           onGotoDef={onGotoDef}
         />
+          </div>
+          {ui.showPreview && pkind && (
+            <div className="kd-preview" aria-label={`Aperçu de ${activeNode.name}`}>
+              {pkind === 'md' && <div className="kd-md" dangerouslySetInnerHTML={{ __html: renderMd(activeContent()) }} />}
+              {pkind === 'html' && <iframe title={`Aperçu ${activeNode.name}`} sandbox="" srcDoc={activeContent()} />}
+              {pkind === 'svg' && <div className="kd-md" dangerouslySetInnerHTML={{ __html: renderPreview(activeContent(), 'svg') }} />}
+              {pkind === 'img' && <img alt={activeNode.name} src={activeContent()} />}
+            </div>
+          )}
+          {(ui.showMinimap || ui.showPlan) && !ui.focus && (
+            <div className="kd-sidepanel">
+              {ui.showMinimap && (
+                <div className="kd-minimap" aria-label="Minimap">
+                  {activeContent().split('\n').map((l, i) => (
+                    <button key={i} type="button" className="kd-mm-line" aria-label={`Minimap ligne ${i + 1}`} onClick={() => setGoto({ nodeId: activeNode.id, line: i, nonce: Date.now() })}>
+                      {l.slice(0, 60)}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {ui.showPlan && (
+                <ul className="kd-plan">
+                  {symbolIndex(activeContent(), langOf(activeNode.name)).map((sym) => (
+                    <li key={`${sym.line}:${sym.name}`}>
+                      <button type="button" aria-label={`Plan ${sym.name} ligne ${sym.line + 1}`} onClick={() => setGoto({ nodeId: activeNode.id, line: sym.line, nonce: Date.now() })}>
+                        {sym.kind} {sym.name} — L{sym.line + 1}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+        </div>
       ) : (
         <section className="kd-view">
           <h2>{projects.find((p) => p.id === projectId)?.name ?? 'Kod'}</h2>

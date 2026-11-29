@@ -27,6 +27,7 @@ interface Props {
   onShowGit: () => void
   onShowSnips: () => void
   onShowTemplates: () => void
+  onShowStats: () => void
 }
 
 export default function TabsBar(props: Props): JSX.Element {
@@ -118,6 +119,9 @@ export default function TabsBar(props: Props): JSX.Element {
       </button>
       <button type="button" className="kd-mini" aria-label="Git local (commits et branches)" onClick={() => props.onShowGit()}>
        ⑂
+      </button>
+      <button type="button" className="kd-mini" aria-label="Statistiques du projet" onClick={() => props.onShowStats()}>
+        📊
       </button>
       <button type="button" className="kd-mini" aria-label="Extraits (snippets)" onClick={() => props.onShowSnips()}>
         ✂️
