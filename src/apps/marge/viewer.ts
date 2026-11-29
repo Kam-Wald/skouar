@@ -3,6 +3,7 @@ import type { PDFDocumentProxy } from 'pdfjs-dist'
 import { PDFDocument } from 'pdf-lib'
 import { loadDoc } from './pdf'
 import { applyFieldValue, detectFields, saveFilledForm, type FormFieldInfo } from './forms'
+import { buildReadingList } from './reading'
 import { clampPage, clampScale, fitWidthScale } from './logic'
 import { annotsMatching, cacheFromItems, findMatches, notesMatching, type SearchMatch, type TItem, type TextCache } from './search'
 import { COLORS, SIGN_SIZES, TOOLS, type HistAction, type Tool } from './annot'
@@ -207,6 +208,23 @@ export function useDocViewer(doc: MargeDoc | null) {
       return null
     }
   }, [])
+
+  const readingList = useCallback(async (): Promise<string> => {
+    const d = docRef.current
+    if (!d || !doc) return ''
+    const texts = new Map<number, TextCache>()
+    for (let p = 1; p <= d.numPages; p++) {
+      let c = textCacheRef.current.get(p)
+      if (!c) {
+        const pg = await d.getPage(p)
+        const tc = await pg.getTextContent()
+        c = cacheFromItems(tc.items as unknown as TItem[])
+        textCacheRef.current.set(p, c)
+      }
+      texts.set(p, c)
+    }
+    return buildReadingList(doc.title, annots, pageNotes, texts)
+  }, [doc, annots, pageNotes])
 
   useEffect(() => {
     if (!hint) return
@@ -542,6 +560,7 @@ export function useDocViewer(doc: MargeDoc | null) {
     formFields,
     setFormField,
     saveForm,
+    readingList,
     hint,
     setHint
   }
