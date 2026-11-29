@@ -29,6 +29,7 @@ import {
 } from './edit'
 import { stepIn } from './tabs'
 import { wordAtOffset } from './definitions'
+import { comboOf } from './keymap'
 import { snippetStops } from './snippets'
 import { plainInsert } from './edit'
 
@@ -46,9 +47,10 @@ interface Props {
   onSave: (nodeId: string, content: string) => void
   onToggleBookmark: (nodeId: string, line: number) => void
   onGotoDef: (word: string, offset: number) => void
+  keys: Record<string, string>
 }
 
-export default function Editor({ node, ui, initialContent, initialDirty, bookmarks, goto, pendingSel, external, cmd, onEdit, onSave, onToggleBookmark, onGotoDef }: Props): JSX.Element {
+export default function Editor({ node, ui, initialContent, initialDirty, bookmarks, goto, pendingSel, external, cmd, onEdit, onSave, onToggleBookmark, onGotoDef, keys }: Props): JSX.Element {
   const [content, setContent] = useState(initialContent)
   const [folds, setFolds] = useState<Fold[]>([])
   const [dirty, setDirty] = useState(initialDirty)
@@ -234,7 +236,7 @@ export default function Editor({ node, ui, initialContent, initialDirty, bookmar
     const cur: Sel = { content: ta.value, selStart: ta.selectionStart, selEnd: ta.selectionEnd }
     const mod = e.ctrlKey || e.metaKey
     const k = e.key.toLowerCase()
-    if (mod && e.key === 'F12') {
+    if (comboOf(e) === keys.gotoDef) {
       e.preventDefault()
       const w = wordAtOffset(cur.content, cur.selStart).w
       if (w) onGotoDef(w, cur.selStart)
@@ -247,7 +249,7 @@ export default function Editor({ node, ui, initialContent, initialDirty, bookmar
       if (next !== null) jumpToLine(next)
       return
     }
-    if (mod && k === 's') {
+    if (comboOf(e) === keys.save) {
       e.preventDefault()
       save()
       return
@@ -272,24 +274,24 @@ export default function Editor({ node, ui, initialContent, initialDirty, bookmar
       }
       return
     }
-    if (mod && e.key === '/') {
+    if (comboOf(e) === keys.comment) {
       e.preventDefault()
       const ct = commentTokenFor(node.name)
       if (ct) apply(toggleComment(cur, ct.tok, ct.close))
       return
     }
-    if (mod && e.shiftKey && k === 'd') {
+    if (comboOf(e) === keys.dupLine) {
       e.preventDefault()
       apply(duplicateLine(cur))
       return
     }
-    if (e.altKey && e.key === 'ArrowUp') {
+    if (comboOf(e) === keys.moveUp) {
       e.preventDefault()
       const r = moveLine(cur, -1)
       if (r) apply(r)
       return
     }
-    if (e.altKey && e.key === 'ArrowDown') {
+    if (comboOf(e) === keys.moveDown) {
       e.preventDefault()
       const r = moveLine(cur, 1)
       if (r) apply(r)

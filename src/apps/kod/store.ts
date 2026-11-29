@@ -56,6 +56,10 @@ export interface UiState {
   hlTheme: string
   cleanTrailing: boolean
   bookmarks: Record<string, number[]>
+  focus: boolean
+  showMinimap: boolean
+  showPlan: boolean
+  showPreview: boolean
   updatedAt: number
 }
 
@@ -73,6 +77,10 @@ export const DEFAULT_UI = (): UiState => ({
   hlTheme: 'default',
   cleanTrailing: false,
   bookmarks: {},
+  focus: false,
+  showMinimap: true,
+  showPlan: false,
+  showPreview: false,
   updatedAt: 0
 })
 
