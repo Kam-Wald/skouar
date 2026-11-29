@@ -919,3 +919,47 @@ select[aria-label='Projet actif']:focus-visible {
   background: var(--warn-bg, rgba(245, 158, 11, 0.12));
   font-size: 12px;
 }
+
+.kd-splits {
+  display: flex;
+  gap: 6px;
+  height: 100%;
+  min-height: 0;
+}
+.kd-splits.v {
+  flex-direction: row;
+}
+.kd-splits.h {
+  flex-direction: column;
+}
+.kd-split-pane {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.kd-split-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 6px;
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+}
+.kd-sticky {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  padding: 2px 10px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface, var(--bg));
+  color: var(--muted);
+  font-size: 0.92em;
+  white-space: pre;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

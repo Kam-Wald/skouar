@@ -34,6 +34,7 @@ import { snippetStops } from './snippets'
 import { plainInsert } from './edit'
 import { addOccurrence, allOccurrences, applyMultiEdit, columnEdit, columnRanges, type Range } from './multisel'
 import { EMMET_CURSOR, emmetLangOf, emmetPrefix, expandEmmet } from './emmet'
+import { firstVisibleLine, stickyLine, typewriterScrollTop } from './sticky'
 
 interface Props {
   node: KodNode
@@ -71,6 +72,7 @@ export default function Editor({ node, ui, initialContent, initialDirty, bookmar
 
   const pendingPos = useRef<number | null>(null)
   const [multi, setMulti] = useState<Range[]>([])
+  const [scrollTop, setScrollTop] = useState(0)
   const [rectAnchor, setRectAnchor] = useState<number | null>(null)
   const secRef = useRef<HTMLElement>(null)
 
@@ -116,6 +118,15 @@ export default function Editor({ node, ui, initialContent, initialDirty, bookmar
     return () => el.removeEventListener('wheel', h)
   }, [onZoom])
 
+  const keepCaret = (): void => {
+    if (!ui.typewriter) return
+    const ta = taRef.current
+    if (!ta) return
+    const caretLine = lnColOf(ta.value, ta.selectionStart).ln - 1
+    const target = typewriterScrollTop(caretLine, ui.fontSize, ta.clientHeight)
+    if (Math.abs(target - ta.scrollTop) > 2) ta.scrollTop = target
+  }
+
   const jumpToLine = (line: number): void => {
     const ta = taRef.current
     if (!ta) return
@@ -127,6 +138,7 @@ export default function Editor({ node, ui, initialContent, initialDirty, bookmar
     ta.setSelectionRange(pos, pos)
     setLnCol(lnColOf(c, pos))
     setSelLen(0)
+    keepCaret()
   }
 
   useEffect(() => {
@@ -222,6 +234,7 @@ export default function Editor({ node, ui, initialContent, initialDirty, bookmar
       ta.value = next.content
       ta.setSelectionRange(next.selStart, next.selEnd)
     }
+    keepCaret()
   }
 
   const setView = (r: { content: string; folds: Fold[] }): void => {
@@ -441,6 +454,8 @@ export default function Editor({ node, ui, initialContent, initialDirty, bookmar
     if (!ta) return
     if (hlRef.current) hlRef.current.style.transform = `translate(${-ta.scrollLeft}px, ${-ta.scrollTop}px)`
     if (gutRef.current) gutRef.current.scrollTop = ta.scrollTop
+    setScrollTop(ta.scrollTop)
+    keepCaret()
   }
 
   const onSelect = (): void => {
@@ -448,10 +463,13 @@ export default function Editor({ node, ui, initialContent, initialDirty, bookmar
     if (!ta) return
     setLnCol(lnColOf(ta.value, ta.selectionStart))
     setSelLen(ta.selectionEnd - ta.selectionStart)
+    keepCaret()
   }
 
   const lines = content.split('\n')
   const foldable = foldableLines(lines)
+  const fv = firstVisibleLine(scrollTop, ui.fontSize)
+  const stickyIdx = ui.sticky ? stickyLine(lines, fv) : null
   const foldedStarts = new Set(folds.map((f) => f.start))
   const words = wordCount(content)
 
@@ -512,6 +530,11 @@ export default function Editor({ node, ui, initialContent, initialDirty, bookmar
           ))}
         </div>
         <div className="kd-editor-wrap">
+          {stickyIdx !== null && stickyIdx < fv && (
+            <div className="kd-sticky" aria-hidden="true">
+              {lines[stickyIdx]}
+            </div>
+          )}
           <pre className="kd-hl" ref={hlRef} aria-hidden="true">
             <code
               dangerouslySetInnerHTML={{

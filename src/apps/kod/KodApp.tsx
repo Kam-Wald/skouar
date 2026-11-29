@@ -945,6 +945,7 @@ export default function KodApp() {
     { id: 'cap', label: 'Première lettre en capitale' },
     { id: 'reopen', label: 'Rouvrir le dernier onglet fermé (Ctrl+Shift+T)' },
     { id: 'focus', label: 'Mode focus (éditeur plein écran)' },
+    { id: 'typewriter', label: 'Mode machine à écrire' },
     ...HL_THEMES.map((t) => ({ id: `hl:${t.id}`, label: `Thème de coloration : ${t.label}` })),
     ...snips.map((sn) => ({ id: `snip:${sn.id}`, label: `✂️ ${sn.label} (${sn.lang})` }))
   ]
@@ -975,6 +976,7 @@ export default function KodApp() {
     if (id === 'save' && activeId) void onSaveNode(activeId, activeContent())
     else if (id === 'reopen') onReopenTab()
     else if (id === 'focus' && ui) void patchUi({ focus: !ui.focus })
+    else if (id === 'typewriter' && ui) void patchUi({ typewriter: !ui.typewriter })
     else if (id.startsWith('hl:')) void patchUi({ hlTheme: id.slice(3) })
     else if (id.startsWith('snip:')) {
       const sn = snips.find((x) => `snip:${x.id}` === id)
@@ -1089,6 +1091,37 @@ export default function KodApp() {
   const dirtyMap: Record<string, boolean> = {}
   for (const [id, b] of Object.entries(bufs)) if (b.dirty) dirtyMap[id] = true
   const tabNodes = [...nodes.filter((n) => !n.deleted), ...diskFiles.map((f) => diskPseudoNode(f.key)), ...Object.keys(loose).map((k) => diskPseudoNode(k))]
+  const splitNode = ui && ui.split !== 'none' && ui.splitTab ? tabNodes.find((n) => n.id === ui.splitTab) : undefined
+  const onZoom = (d: number): void => {
+    if (!ui) return
+    void patchUi({ fontSize: Math.min(24, Math.max(10, ui.fontSize + d)) })
+  }
+  const onSplitTab = (id: string, dir: 'v' | 'h'): void => {
+    if (!ui) return
+    ensureBuf(id)
+    void patchUi({ split: dir, splitTab: id })
+    notify(dir === 'v' ? 'Volet vertical ouvert à droite' : 'Volet horizontal ouvert en bas')
+  }
+  const mainEditor = ui && activeNode ? (
+    <Editor
+      node={activeNode}
+      ui={ui}
+      keys={keys}
+      initialContent={bufs[activeNode.id]?.content ?? activeNode.content}
+      initialDirty={bufs[activeNode.id]?.dirty ?? false}
+      bookmarks={ui.bookmarks[activeNode.id] ?? []}
+      goto={goto && goto.nodeId === activeNode.id ? { line: goto.line, nonce: goto.nonce } : null}
+      pendingSel={pendingSel}
+      external={external}
+      cmd={cmd}
+      onEdit={onEditBuf}
+      onSave={(id, c) => void onSaveNode(id, c)}
+      onToggleBookmark={onToggleBookmark}
+      onGotoDef={onGotoDef}
+      onZoom={onZoom}
+      readOnly={new Blob([activeContent()]).size > BIG_FILE_BYTES}
+    />
+  ) : null
 
   const sidebar = ui ? (
     <>
@@ -1183,6 +1216,7 @@ export default function KodApp() {
           onShowStats={() => setOverlay({ kind: 'stats' })}
           canSaveAs={!!activeId?.startsWith('real:')}
           onSaveAs={() => void onSaveAs()}
+          onSplit={onSplitTab}
         />
       )}
       {overlay?.kind === 'find' && activeNode && (
@@ -1293,26 +1327,38 @@ export default function KodApp() {
         />
       )}
       {ui && activeNode ? (
+        splitNode ? (
+          <div className={`kd-splits ${ui.split}`}>
+            <div className="kd-split-pane">{mainEditor}</div>
+            <div className="kd-split-pane">
+              <div className="kd-split-head">
+                <span className="kd-split-name">{splitNode.name}</span>
+                <button type="button" className="kd-mini" aria-label="Fermer le volet" onClick={() => void patchUi({ split: 'none', splitTab: null })}>✕</button>
+              </div>
+              <Editor
+                node={splitNode}
+                ui={ui}
+                keys={keys}
+                initialContent={contentOf(splitNode.id)}
+                initialDirty={bufs[splitNode.id]?.dirty ?? false}
+                bookmarks={ui.bookmarks[splitNode.id] ?? []}
+                goto={null}
+                pendingSel={null}
+                external={null}
+                cmd={null}
+                onEdit={onEditBuf}
+                onSave={(id, c) => void onSaveNode(id, c)}
+                onToggleBookmark={onToggleBookmark}
+                onGotoDef={onGotoDef}
+                onZoom={onZoom}
+                readOnly={new Blob([contentOf(splitNode.id)]).size > BIG_FILE_BYTES}
+              />
+            </div>
+          </div>
+        ) : (
         <div className="kd-editor-row">
           <div className="kd-editor-col">
-        <Editor
-          node={activeNode}
-          ui={ui}
-          keys={keys}
-          initialContent={bufs[activeNode.id]?.content ?? activeNode.content}
-          initialDirty={bufs[activeNode.id]?.dirty ?? false}
-          bookmarks={ui.bookmarks[activeNode.id] ?? []}
-          goto={goto && goto.nodeId === activeNode.id ? { line: goto.line, nonce: goto.nonce } : null}
-          pendingSel={pendingSel}
-          external={external}
-          cmd={cmd}
-          onEdit={onEditBuf}
-          onSave={(id, c) => void onSaveNode(id, c)}
-          onToggleBookmark={onToggleBookmark}
-          onGotoDef={onGotoDef}
-          onZoom={(d) => void patchUi({ fontSize: Math.min(24, Math.max(10, (ui.fontSize ?? 13) + d)) })}
-          readOnly={activeNode ? new Blob([activeContent()]).size > BIG_FILE_BYTES : false}
-        />
+        {mainEditor}
           </div>
           {ui.showPreview && pkind && (
             <div className="kd-preview" aria-label={`Aperçu de ${activeNode.name}`}>
@@ -1347,6 +1393,7 @@ export default function KodApp() {
             </div>
           )}
         </div>
+        )
       ) : (
         <section className="kd-view">
           <h2>{projects.find((p) => p.id === projectId)?.name ?? 'Kod'}</h2>
