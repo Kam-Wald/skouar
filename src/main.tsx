@@ -12,6 +12,7 @@ import './styles/05-fichorama.css'
 import './styles/06-racine.css'
 import './styles/07-marge.css'
 import './styles/08-kod.css'
+import './styles/09-taol.css'
 
 applyTheme(getTheme())
 

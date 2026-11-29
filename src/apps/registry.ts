@@ -88,7 +88,8 @@ export const apps: AppMeta[] = [
     description: 'Tableur local : formules (SOMME, MOYENNE, SI…), multi-feuilles, export CSV, impression.',
     tag: 'tableur',
     icon: '🧮',
-    logo: `${import.meta.env.BASE_URL}app-icons/taol.svg`
+    logo: `${import.meta.env.BASE_URL}app-icons/taol.svg`,
+    component: lazy(() => import('./taol/TaolApp'))
   },
   {
     id: 'fichorama',
