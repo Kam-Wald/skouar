@@ -59,7 +59,8 @@ export const apps: AppMeta[] = [
     description: 'Éditeur de code léger : coloration, onglets, arbre de fichiers, recherche.',
     tag: 'éditeur de code',
     icon: '💻',
-    logo: `${import.meta.env.BASE_URL}app-icons/kod.svg`
+    logo: `${import.meta.env.BASE_URL}app-icons/kod.svg`,
+    component: lazy(() => import('./kod/KodApp'))
   },
   {
     id: 'cockpit',

@@ -11,6 +11,7 @@ import './styles/04-unvez.css'
 import './styles/05-fichorama.css'
 import './styles/06-racine.css'
 import './styles/07-marge.css'
+import './styles/08-kod.css'
 
 applyTheme(getTheme())
 

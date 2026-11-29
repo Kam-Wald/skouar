@@ -1,4 +1,4 @@
-import Dexie from 'dexie'
+import Dexie, { type Transaction } from 'dexie'
 
 export const uid = (): string => Math.random().toString(36).slice(2) + Date.now().toString(36)
 
@@ -22,9 +22,15 @@ export function kvOf(db: Dexie): {
   }
 }
 
-export function createAppDb(name: string, versions: { version: number; stores: Record<string, string> }[]): Dexie {
+export function createAppDb(
+  name: string,
+  versions: { version: number; stores: Record<string, string>; upgrade?: (tx: Transaction) => void | Promise<void> }[]
+): Dexie {
   const db = new Dexie(name)
-  for (const v of versions) db.version(v.version).stores(v.stores)
+  for (const v of versions) {
+    const ver = db.version(v.version).stores(v.stores)
+    if (v.upgrade) ver.upgrade(v.upgrade)
+  }
   registerDb(db)
   return db
 }
