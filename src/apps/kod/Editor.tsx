@@ -3,6 +3,10 @@ import { highlight, langOf } from './highlight'
 import { notify } from '../../shared/notify'
 import type { KodNode, UiState } from './store'
 import {
+  cmdCase,
+  cmdSortLines,
+  cmdTabsSpaces,
+  cmdUniqLines,
   commentTokenFor,
   duplicateLine,
   enterIndent,
@@ -32,12 +36,15 @@ interface Props {
   initialDirty: boolean
   bookmarks: number[]
   goto: { line: number; nonce: number } | null
+  pendingSel: { start: number; end: number; nonce: number } | null
+  external: { content: string; nonce: number } | null
+  cmd: { id: string; nonce: number } | null
   onEdit: (nodeId: string, content: string) => void
   onSave: (nodeId: string, content: string) => void
   onToggleBookmark: (nodeId: string, line: number) => void
 }
 
-export default function Editor({ node, ui, initialContent, initialDirty, bookmarks, goto, onEdit, onSave, onToggleBookmark }: Props): JSX.Element {
+export default function Editor({ node, ui, initialContent, initialDirty, bookmarks, goto, pendingSel, external, cmd, onEdit, onSave, onToggleBookmark }: Props): JSX.Element {
   const [content, setContent] = useState(initialContent)
   const [folds, setFolds] = useState<Fold[]>([])
   const [dirty, setDirty] = useState(initialDirty)
@@ -50,6 +57,8 @@ export default function Editor({ node, ui, initialContent, initialDirty, bookmar
   const futureRef = useRef<Sel[]>([])
   const stateRef = useRef<Sel>({ content: initialContent, selStart: 0, selEnd: 0 })
 
+  const pendingPos = useRef<number | null>(null)
+
   useEffect(() => {
     setContent(initialContent)
     stateRef.current = { content: initialContent, selStart: 0, selEnd: 0 }
@@ -59,25 +68,86 @@ export default function Editor({ node, ui, initialContent, initialDirty, bookmar
     setDirty(initialDirty)
     setLnCol({ ln: 1, col: 1 })
     setSelLen(0)
+    if (goto) {
+      const ls = initialContent.split('\n')
+      const l = Math.min(Math.max(goto.line, 0), ls.length - 1)
+      const pos = ls.slice(0, l).reduce((a, x) => a + x.length + 1, 0)
+      pendingPos.current = pos
+      setLnCol(lnColOf(initialContent, pos))
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [node.id])
+
+  useEffect(() => {
+    if (pendingPos.current !== null && taRef.current) {
+      taRef.current.focus()
+      taRef.current.setSelectionRange(pendingPos.current, pendingPos.current)
+      pendingPos.current = null
+    }
+  })
 
   const jumpToLine = (line: number): void => {
     const ta = taRef.current
     if (!ta) return
-    const lines = content.split('\n')
+    const c = ta.value
+    const lines = c.split('\n')
     const l = Math.min(Math.max(line, 0), lines.length - 1)
     const pos = lines.slice(0, l).reduce((a, x) => a + x.length + 1, 0)
     ta.focus()
     ta.setSelectionRange(pos, pos)
-    setLnCol(lnColOf(content, pos))
+    setLnCol(lnColOf(c, pos))
     setSelLen(0)
   }
 
   useEffect(() => {
-    if (goto) jumpToLine(goto.line)
+    if (!goto) return
+    const ls = initialContent.split('\n')
+    const l = Math.min(Math.max(goto.line, 0), ls.length - 1)
+    const pos = ls.slice(0, l).reduce((a, x) => a + x.length + 1, 0)
+    pendingPos.current = pos
+    setLnCol(lnColOf(initialContent, pos))
+    setSelLen(0)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [goto?.nonce])
+
+  useEffect(() => {
+    if (!pendingSel) return
+    const ta = taRef.current
+    if (!ta) return
+    ta.focus()
+    ta.setSelectionRange(pendingSel.start, pendingSel.end)
+    setLnCol(lnColOf(ta.value, pendingSel.start))
+    setSelLen(pendingSel.end - pendingSel.start)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingSel?.nonce])
+
+  useEffect(() => {
+    if (!external) return
+    apply({ content: external.content, selStart: 0, selEnd: 0 })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [external?.nonce])
+
+  useEffect(() => {
+    if (!cmd) return
+    const ta = taRef.current
+    const cur: Sel = ta ? { content: ta.value, selStart: ta.selectionStart, selEnd: ta.selectionEnd } : stateRef.current
+    if (cmd.id === 'foldAll') {
+      const r = foldAll(cur.content, folds)
+      if (r.folds.length !== folds.length) setView(r)
+    } else if (cmd.id === 'unfoldAll') {
+      setView(unfoldAll(cur.content, folds))
+    } else if (cmd.id === 'save') {
+      save()
+    } else if (cmd.id === 'sortAZ') apply(cmdSortLines(cur, 1))
+    else if (cmd.id === 'sortZA') apply(cmdSortLines(cur, -1))
+    else if (cmd.id === 'uniq') apply(cmdUniqLines(cur))
+    else if (cmd.id === 'tabs2sp') apply(cmdTabsSpaces(cur, ui.tabSize, false))
+    else if (cmd.id === 'sp2tabs') apply(cmdTabsSpaces(cur, ui.tabSize, true))
+    else if (cmd.id === 'upper') apply(cmdCase(cur, 'upper'))
+    else if (cmd.id === 'lower') apply(cmdCase(cur, 'lower'))
+    else if (cmd.id === 'cap') apply(cmdCase(cur, 'capitalize'))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cmd?.nonce])
 
   const lang = langOf(node.name)
 

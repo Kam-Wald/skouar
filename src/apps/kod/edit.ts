@@ -236,3 +236,43 @@ export function unfoldAll(content: string, folds: Fold[]): { content: string; fo
   }
   return { content: nv, folds: fs }
 }
+
+const selOrAll = (s: Sel): { from: number; to: number } => (s.selEnd > s.selStart ? { from: s.selStart, to: s.selEnd } : { from: 0, to: s.content.length })
+
+export function cmdSortLines(s: Sel, dir: 1 | -1): Sel {
+  const { from, to } = selOrAll(s)
+  const before = s.content.slice(0, from)
+  const seg = s.content.slice(from, to)
+  const after = s.content.slice(to)
+  const lines = seg.split('\n').sort((a, b) => (dir === 1 ? a.localeCompare(b, 'fr') : b.localeCompare(a, 'fr')))
+  const next = lines.join('\n')
+  return { content: before + next + after, selStart: from, selEnd: from + next.length }
+}
+
+export function cmdUniqLines(s: Sel): Sel {
+  const { from, to } = selOrAll(s)
+  const before = s.content.slice(0, from)
+  const seg = s.content.slice(from, to)
+  const after = s.content.slice(to)
+  const seen = new Set<string>()
+  const next = seg.split('\n').filter((l) => (seen.has(l) ? false : (seen.add(l), true))).join('\n')
+  return { content: before + next + after, selStart: from, selEnd: from + next.length }
+}
+
+export function cmdTabsSpaces(s: Sel, tabSize: number, toTabs: boolean): Sel {
+  const { from, to } = selOrAll(s)
+  const before = s.content.slice(0, from)
+  const seg = s.content.slice(from, to)
+  const after = s.content.slice(to)
+  const sp = ' '.repeat(tabSize)
+  const next = toTabs ? seg.replace(new RegExp(`^ {${tabSize}}`, 'gm'), '\t') : seg.replace(/\t/g, sp)
+  return { content: before + next + after, selStart: from, selEnd: from + next.length }
+}
+
+export function cmdCase(s: Sel, mode: 'upper' | 'lower' | 'capitalize'): Sel {
+  const { from, to } = selOrAll(s)
+  const seg = s.content.slice(from, to)
+  const next =
+    mode === 'upper' ? seg.toUpperCase() : mode === 'lower' ? seg.toLowerCase() : seg.replace(/(^|\s)([a-zà-ÿ])/g, (m, p, c) => p + c.toUpperCase())
+  return { content: s.content.slice(0, from) + next + s.content.slice(to), selStart: from, selEnd: from + next.length }
+}
