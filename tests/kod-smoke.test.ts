@@ -29,23 +29,30 @@ async function renderApp() {
   await React.act(async () => {
     root.render(React.createElement(MemoryRouter, { initialEntries: ['/app/kod'] }, React.createElement(KodApp)))
   })
-  await flush(React, 60)
-  const sideBtn = (t: string) => Array.from(div.querySelectorAll('.blocs-sidebar button')).find((b) => b.textContent?.trim() === t) as HTMLButtonElement
-  return { React, root, div, sideBtn }
+  await flush(React, 80)
+  return { React, root, div }
 }
 
 describe('Kod — squelette (smoke jsdom, vrais clics)', () => {
-  it('rend le shell AppShell : sidebar « Projets » + « Mon projet » créé à la volée, vue d’accueil, toast skouar:toast', async () => {
-    const { React, root, div, sideBtn } = await renderApp()
-    expect(div.querySelector('.kd-view h2')?.textContent).toContain('Kod')
-    expect(sideBtn('Mon projet')).toBeTruthy()
-    expect(div.querySelector('.kd-view')?.textContent).toContain('1 projet')
+  it('rend le shell AppShell : projet « Mon projet » créé à la volée, sélecteur + arbre vide, toast skouar:toast', async () => {
+    const { React, root, div } = await renderApp()
+    const sel = div.querySelector('select[aria-label="Projet actif"]') as HTMLSelectElement
+    expect(sel).toBeTruthy()
+    expect(sel.options.length).toBe(1)
+    expect(sel.options[0].textContent).toBe('Mon projet')
+    expect(div.querySelector('.kd-view h2')?.textContent).toContain('Mon projet')
+    expect(div.textContent).toContain('Aucun fichier.')
+    expect(div.querySelector('button[aria-label="Nouveau fichier"]')).toBeTruthy()
+    expect(div.querySelector('button[aria-label="Nouveau dossier"]')).toBeTruthy()
+    expect(div.querySelector('button[aria-label="Corbeille"]')).toBeTruthy()
     await React.act(async () => {
       window.dispatchEvent(new CustomEvent('skouar:toast', { detail: 'Test toast kod' }))
     })
     await flush(React, 30)
     expect(div.querySelector('.toast')?.textContent).toContain('Test toast kod')
-    root.unmount()
+    await React.act(async () => {
+      root.unmount()
+    })
     div.remove()
   })
 })
