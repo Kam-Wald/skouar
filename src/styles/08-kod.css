@@ -688,3 +688,48 @@ select[aria-label='Projet actif']:focus-visible {
 .kd-mini.kd-warn {
   color: #e5b567;
 }
+
+.kd-git-dot {
+  color: var(--accent);
+  font-size: 10px;
+  margin-left: 4px;
+}
+
+.kd-hist-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  min-height: 36px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.kd-diff-rows {
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.kd-diff-rows li {
+  display: flex;
+  gap: 8px;
+  padding: 0 8px;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+.kd-diff-ln {
+  flex: 0 0 3ch;
+  text-align: right;
+  color: var(--muted);
+}
+
+.kd-diff-add {
+  background: rgba(46, 160, 67, 0.18);
+}
+
+.kd-diff-del {
+  background: rgba(248, 81, 73, 0.16);
+  text-decoration: line-through;
+}

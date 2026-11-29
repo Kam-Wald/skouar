@@ -162,3 +162,56 @@ export async function deleteProjectCascade(projectId: string): Promise<void> {
   await db.table<KodBranch, string>('branches').where('projectId').equals(projectId).delete()
   await db.table<KodProject, string>('projects').delete(projectId)
 }
+
+export async function listVersions(nodeId: string): Promise<KodVersion[]> {
+  return (await db.table<KodVersion, string>('versions').toArray())
+    .filter((v) => v.nodeId === nodeId)
+    .sort((a, b) => b.createdAt - a.createdAt)
+}
+
+export async function pushVersion(nodeId: string, content: string, label?: string): Promise<void> {
+  const last = (await listVersions(nodeId))[0]?.createdAt ?? 0
+  const createdAt = Math.max(Date.now(), last + 1)
+  await db.table<KodVersion, string>('versions').put({ id: uid(), nodeId, content, createdAt, label })
+  const all = await listVersions(nodeId)
+  if (all.length > 50) {
+    const keep = new Set(all.slice(0, 50).map((v) => v.id))
+    await db.table<KodVersion, string>('versions').bulkDelete(all.filter((v) => !keep.has(v.id)).map((v) => v.id))
+  }
+}
+
+export async function listCommits(projectId: string, branch?: string): Promise<KodCommit[]> {
+  return (await db.table<KodCommit, string>('commits').toArray())
+    .filter((c) => c.projectId === projectId && (!branch || c.branch === branch))
+    .sort((a, b) => b.createdAt - a.createdAt)
+}
+
+export async function saveCommit(c: KodCommit): Promise<void> {
+  await db.table<KodCommit, string>('commits').put(c)
+}
+
+export async function listBranches(projectId: string): Promise<KodBranch[]> {
+  return (await db.table<KodBranch, string>('branches').toArray())
+    .filter((b) => b.projectId === projectId)
+    .sort((a, b) => a.createdAt - b.createdAt)
+}
+
+export async function saveBranch(b: KodBranch): Promise<void> {
+  await db.table<KodBranch, string>('branches').put(b)
+}
+
+export async function deleteBranch(id: string): Promise<void> {
+  await db.table<KodBranch, string>('branches').delete(id)
+}
+
+export async function getBranch(projectId: string): Promise<string> {
+  return (await kv.loadKV(`branch:${projectId}`)) ?? 'main'
+}
+
+export async function setBranch(projectId: string, name: string): Promise<void> {
+  await kv.saveKV(`branch:${projectId}`, name)
+  const bs = await listBranches(projectId)
+  if (!bs.some((b) => b.name === name)) {
+    await saveBranch({ id: uid(), projectId, name, createdAt: Date.now() })
+  }
+}
