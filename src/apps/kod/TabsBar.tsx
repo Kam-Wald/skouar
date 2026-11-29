@@ -28,6 +28,8 @@ interface Props {
   onShowSnips: () => void
   onShowTemplates: () => void
   onShowStats: () => void
+  canSaveAs: boolean
+  onSaveAs: () => void
 }
 
 export default function TabsBar(props: Props): JSX.Element {
@@ -120,6 +122,11 @@ export default function TabsBar(props: Props): JSX.Element {
       <button type="button" className="kd-mini" aria-label="Git local (commits et branches)" onClick={() => props.onShowGit()}>
        ⑂
       </button>
+      {props.canSaveAs && (
+        <button type="button" className="kd-mini" aria-label="Enregistrer sous…" title="Enregistrer sous… sur le disque (File System Access)" onClick={() => props.onSaveAs()}>
+          💾
+        </button>
+      )}
       <button type="button" className="kd-mini" aria-label="Statistiques du projet" onClick={() => props.onShowStats()}>
         📊
       </button>

@@ -7,10 +7,10 @@ import Sidebar from './Sidebar'
 import Editor from './Editor'
 import TabsBar from './TabsBar'
 import { buildTree, canMove, makeNode, nameError, trashIds, type TreeNode } from './tree'
-import { fileToDataURL, fileToText, safeFileName } from './lib'
-import { planImports, dedupeName } from './importFiles'
+import { fileToDataURL, fileToText, isImageName, safeFileName } from './lib'
+import { IMPORT_MAX_BYTES, planImports, dedupeName } from './importFiles'
 import { addTab, closeOthers, closeRight, closeTab, moveTab, reopenTab, toggleBookmark, togglePin } from './tabs'
-import { FindBar, ProjectFind, QuickOpen, SnippetsPanel, TemplatesPanel, type QuickItem } from './Overlays'
+import { ConflictDialog, FindBar, ProjectFind, QuickOpen, SnippetsPanel, TemplatesPanel, type QuickItem } from './Overlays'
 import { useDismiss } from '../../shared/useDismiss'
 import { snapshotBeforeImport } from '../../shared/backup'
 import { exportProjectZip, importZipPlan, filesToNodes, buildZipEntries } from './zipio'
@@ -21,6 +21,8 @@ import SettingsPanel from './SettingsPanel'
 import { previewKindOf, renderMd, renderPreview } from './preview'
 import { projectStats } from './stats'
 import { StatsPanel } from './Overlays'
+import DiskPanel from './DiskPanel'
+import { diskBaseName, flattenDisk, planExternal, readHandleText, scanDir, writeHandle, type DirHandleLike, type DiskEntry, type FileHandleLike } from './disk'
 import { applyRepl, replaceIn, symbolIndex, type FindOpts, type Match } from './search'
 import { pathOf } from './tree'
 import { langOf } from './highlight'
@@ -66,7 +68,7 @@ export default function KodApp() {
   const [nodes, setNodes] = useState<KodNode[]>([])
   const [ui, setUi] = useState<UiState | null>(null)
   const [toast, setToast] = useState('')
-  const [bufs, setBufs] = useState<Record<string, { content: string; dirty: boolean }>>({})
+  const [bufs, setBufs] = useState<Record<string, { content: string; dirty: boolean; real?: FileHandleLike }>>({})
   const [goto, setGoto] = useState<{ nodeId: string; line: number; nonce: number } | null>(null)
   const [overlay, setOverlay] = useState<null | { kind: 'find' | 'gfind' | 'files' | 'symbols' | 'commands' | 'goto' | 'probs' | 'hist' | 'git' | 'snips' | 'templates' | 'stats'; replace?: boolean }>(null)
   const [synIssues, setSynIssues] = useState<KodIssue[]>([])
@@ -81,19 +83,62 @@ export default function KodApp() {
   const [pendingSel, setPendingSel] = useState<{ start: number; end: number; nonce: number } | null>(null)
   const [external, setExternal] = useState<{ content: string; nonce: number } | null>(null)
   const [cmd, setCmd] = useState<{ id: string; nonce: number; body?: string } | null>(null)
+  const [dirHandle, setDirHandle] = useState<FileSystemDirectoryHandle | null>(null)
+  const [diskTree, setDiskTree] = useState<DiskEntry[]>([])
+  const [loose, setLoose] = useState<Record<string, { name: string; handle: FileHandleLike }>>({})
+  const [extChanged, setExtChanged] = useState<string[]>([])
+  const [conflict, setConflict] = useState<{ key: string; name: string; diskContent: string } | null>(null)
+  const mtimesRef = useRef<Record<string, number>>({})
+  const diskTreeRef = useRef<DiskEntry[]>([])
+  const looseRef = useRef<Record<string, { name: string; handle: FileHandleLike }>>({})
+  const bufsRef = useRef(bufs)
+  const conflictQueueRef = useRef<{ key: string; name: string; diskContent: string }[]>([])
+  const conflictRef = useRef<{ key: string; name: string; diskContent: string } | null>(null)
 
   const projectId = ui?.projectId ?? projects[0]?.id ?? null
-  const openTabs = ui ? ui.openTabs.filter((t) => nodes.some((n) => n.id === t && !n.deleted)) : []
-  const activeId = ui?.activeTab && nodes.some((n) => n.id === ui.activeTab && !n.deleted) ? ui.activeTab : openTabs[openTabs.length - 1] ?? null
-  const activeNode = activeId ? nodes.find((n) => n.id === activeId && !n.deleted) : undefined
+  const diskFiles = flattenDisk(diskTree)
+  const diskHandleOf = (key: string): FileHandleLike | undefined => diskFiles.find((f) => f.key === key)?.handle ?? loose[key]?.handle
+  const diskNameOf = (key: string): string => {
+    const f = diskFiles.find((x) => x.key === key)
+    return f ? diskBaseName(f.path) : loose[key]?.name ?? key
+  }
+  const diskPseudoNode = (key: string): KodNode => ({
+    id: key,
+    parentId: null,
+    projectId: projectId ?? '',
+    name: diskNameOf(key),
+    kind: 'file',
+    content: bufs[key]?.content ?? '',
+    updatedAt: 0
+  })
+  const openTabs = ui ? ui.openTabs.filter((t) => nodes.some((n) => n.id === t && !n.deleted) || (t.startsWith('real:') && (bufs[t] !== undefined || diskFiles.some((f) => f.key === t)))) : []
+  const activeTabOk = ui?.activeTab && (nodes.some((n) => n.id === ui.activeTab && !n.deleted) || (ui.activeTab.startsWith('real:') && (bufs[ui.activeTab] !== undefined || diskFiles.some((f) => f.key === ui.activeTab))))
+  const activeId = activeTabOk ? ui!.activeTab! : openTabs[openTabs.length - 1] ?? null
+  const activeNode = activeId ? (activeId.startsWith('real:') ? diskPseudoNode(activeId) : nodes.find((n) => n.id === activeId && !n.deleted)) : undefined
   const activeContent = (): string =>
     activeId ? bufs[activeId]?.content ?? nodes.find((n) => n.id === activeId)?.content ?? '' : ''
   const contentOf = (id: string): string => bufs[id]?.content ?? nodes.find((n) => n.id === id)?.content ?? ''
+  const activeIdRef = useRef<string | null>(null)
+  activeIdRef.current = activeId
+  bufsRef.current = bufs
+  looseRef.current = loose
+  diskTreeRef.current = diskTree
+  conflictRef.current = conflict
 
   const reload = async (): Promise<void> => {
     let ps = await listProjects()
     if (!ps.length) ps = [await ensureDefaultProject()]
     const u0 = await getUi()
+    const cleanOpen = u0.openTabs.filter((t) => !t.startsWith('real:'))
+    const cleanClosed = u0.closedTabs.filter((t) => !t.startsWith('real:'))
+    let cleanActive = u0.activeTab
+    if (cleanActive?.startsWith('real:')) cleanActive = cleanOpen[cleanOpen.length - 1] ?? null
+    if (cleanOpen.length !== u0.openTabs.length || cleanClosed.length !== u0.closedTabs.length || cleanActive !== u0.activeTab) {
+      u0.openTabs = cleanOpen
+      u0.closedTabs = cleanClosed
+      u0.activeTab = cleanActive
+      await saveUi(u0)
+    }
     const pid = u0.projectId && ps.some((p) => p.id === u0.projectId) ? u0.projectId : ps[0].id
     const ns = await listNodes(pid, true)
     setProjects(ps)
@@ -259,7 +304,10 @@ export default function KodApp() {
   }
 
   const ensureBuf = (id: string): void => {
-    setBufs((prev) => (prev[id] ? prev : { ...prev, [id]: { content: nodes.find((x) => x.id === id)?.content ?? '', dirty: false } }))
+    setBufs((prev) => {
+      if (prev[id] || id.startsWith('real:')) return prev
+      return { ...prev, [id]: { content: nodes.find((x) => x.id === id)?.content ?? '', dirty: false } }
+    })
   }
 
   const onOpenFile = (id: string): void => {
@@ -317,7 +365,196 @@ export default function KodApp() {
   }
 
   const onEditBuf = (nodeId: string, content: string): void => {
-    setBufs((prev) => ({ ...prev, [nodeId]: { content, dirty: true } }))
+    setBufs((prev) => ({ ...prev, [nodeId]: { ...prev[nodeId], content, dirty: true } }))
+  }
+
+  const onOpenDiskDir = async (): Promise<void> => {
+    if (!window.showDirectoryPicker) {
+      notify('Ouvrir un dossier réel non supporté par ce navigateur — projet local uniquement')
+      return
+    }
+    try {
+      const h = await window.showDirectoryPicker({ id: 'skouar-kod', mode: 'readwrite' })
+      const req = h as unknown as { requestPermission?: (o: { mode: string }) => Promise<string> }
+      if (req.requestPermission) {
+        try {
+          await req.requestPermission({ mode: 'readwrite' })
+        } catch {
+          /* permission refusée : lecture seule possible */
+        }
+      }
+      const t = await scanDir(h as unknown as DirHandleLike, '')
+      setDiskTree(t)
+      const mt: Record<string, number> = {}
+      for (const e of flattenDisk(t)) if (e.mtime) mt[e.key] = e.mtime
+      mtimesRef.current = mt
+      setExtChanged([])
+      setDirHandle(h)
+      notify(`Dossier « ${h.name} » ouvert`)
+    } catch {
+      /* annulé */
+    }
+  }
+
+  const onOpenDiskFiles = async (): Promise<void> => {
+    if (!window.showOpenFilePicker) {
+      notify('Ouvrir un fichier non supporté par ce navigateur')
+      return
+    }
+    try {
+      const hs = await window.showOpenFilePicker({ multiple: true })
+      let opened = 0
+      for (const h of hs) {
+        const f = await h.getFile()
+        if (f.size > IMPORT_MAX_BYTES) {
+          notify(`« ${h.name} » trop gros (max 8 Mo) — ignoré`)
+          continue
+        }
+        const key = `real:file:${h.name}:${uid()}`
+        const text = isImageName(h.name) ? await fileToDataURL(f) : await fileToText(f)
+        setLoose((prev) => ({ ...prev, [key]: { name: h.name, handle: h as unknown as FileHandleLike } }))
+        mtimesRef.current[key] = f.lastModified
+        setBufs((prev) => ({ ...prev, [key]: { content: text, dirty: false, real: h as unknown as FileHandleLike } }))
+        if (ui) await patchUi({ openTabs: addTab(ui.openTabs, key), activeTab: key })
+        opened++
+      }
+      if (opened) notify(`${opened} fichier(s) ouvert(s)`)
+    } catch {
+      /* annulé */
+    }
+  }
+
+  const onOpenDiskFile = async (key: string): Promise<void> => {
+    const handle = diskHandleOf(key)
+    if (!handle || !ui) return
+    try {
+      const text = await readHandleText(handle, diskNameOf(key))
+      mtimesRef.current[key] = (await handle.getFile()).lastModified
+      setBufs((prev) => ({ ...prev, [key]: { content: text, dirty: false, real: handle } }))
+      void patchUi({ openTabs: addTab(ui.openTabs, key), activeTab: key })
+    } catch {
+      notify(`Lecture de « ${diskNameOf(key)} » impossible`)
+    }
+  }
+
+  const onRescanDisk = async (): Promise<void> => {
+    if (!dirHandle) return
+    const t = await scanDir(dirHandle as unknown as DirHandleLike, '')
+    setDiskTree(t)
+    const mt: Record<string, number> = {}
+    for (const e of flattenDisk(t)) if (e.mtime) mt[e.key] = e.mtime
+    mtimesRef.current = mt
+    setExtChanged([])
+    notify('Dossier actualisé ⟳')
+  }
+
+  const onReloadExternal = async (): Promise<void> => {
+    let n = 0
+    let skipped = 0
+    for (const key of extChanged) {
+      const handle = diskHandleOf(key)
+      if (!handle) continue
+      const b = bufsRef.current[key]
+      if (b?.dirty) {
+        skipped++
+        continue
+      }
+      try {
+        const f = await handle.getFile()
+        mtimesRef.current[key] = f.lastModified
+        const text = isImageName(diskNameOf(key)) ? await fileToDataURL(f) : await fileToText(f)
+        setBufs((prev) => (prev[key] ? { ...prev, [key]: { ...prev[key], content: text, dirty: false } } : prev))
+        if (key === activeIdRef.current) setExternal({ content: text, nonce: Date.now() })
+        n++
+      } catch {
+        /* ignoré */
+      }
+    }
+    setExtChanged([])
+    if (n) notify(`${n} fichier(s) rechargé(s) depuis le disque ⟳`)
+    if (skipped) notify(`${skipped} fichier(s) non rechargé(s) : modifiés localement en même temps`)
+  }
+
+  const pumpConflict = (): void => {
+    setConflict(conflictQueueRef.current.shift() ?? null)
+  }
+
+  const pollExternal = async (): Promise<void> => {
+    const entries: { key: string; name: string; handle: FileHandleLike }[] = [
+      ...flattenDisk(diskTreeRef.current).map((e) => ({ key: e.key, name: e.name, handle: e.handle! })),
+      ...Object.entries(looseRef.current).map(([key, v]) => ({ key, name: v.name, handle: v.handle }))
+    ]
+    const changed: string[] = []
+    const mt: Record<string, number> = { ...mtimesRef.current }
+    for (const e of entries) {
+      try {
+        const m = (await e.handle.getFile()).lastModified
+        mt[e.key] = m
+        const prev = mtimesRef.current[e.key]
+        if (prev !== undefined && m !== prev && !changed.includes(e.key) && !conflictQueueRef.current.some((c) => c.key === e.key) && conflictRef.current?.key !== e.key) changed.push(e.key)
+      } catch {
+        /* ignoré */
+      }
+    }
+    mtimesRef.current = mt
+    if (!changed.length) return
+    const nextExt = new Set(extChanged)
+    for (const key of changed) {
+      const handle = diskHandleOf(key)
+      if (!handle) continue
+      const b = bufsRef.current[key]
+      if (!b) {
+        nextExt.add(key)
+        continue
+      }
+      const plan = planExternal(b.dirty, true)
+      try {
+        const diskContent = await readHandleText(handle, diskNameOf(key))
+        if (plan === 'reload') {
+          setBufs((prev) => (prev[key] ? { ...prev, [key]: { ...prev[key], content: diskContent, dirty: false } } : prev))
+          if (key === activeIdRef.current) setExternal({ content: diskContent, nonce: Date.now() })
+        } else {
+          conflictQueueRef.current.push({ key, name: diskNameOf(key), diskContent })
+        }
+        nextExt.add(key)
+      } catch {
+        /* ignoré */
+      }
+    }
+    setExtChanged([...nextExt])
+    if (conflictQueueRef.current.length && !conflictRef.current) pumpConflict()
+  }
+
+  const resolveConflict = (action: 'keep' | 'take' | 'compare'): void => {
+    const c = conflictRef.current
+    if (!c) return
+    if (action === 'take') {
+      setBufs((prev) => (prev[c.key] ? { ...prev, [c.key]: { ...prev[c.key], content: c.diskContent, dirty: false } } : prev))
+      if (c.key === activeIdRef.current) setExternal({ content: c.diskContent, nonce: Date.now() })
+      notify(`« ${c.name} » rechargé depuis le disque`)
+    } else if (action === 'compare') {
+      setDiffView({ title: `${c.name} — disque → local`, a: c.diskContent, b: bufsRef.current[c.key]?.content ?? '' })
+      notify('Comparaison ouverte — la version locale est conservée')
+    } else {
+      notify('Version locale conservée')
+    }
+    setExtChanged((prev) => prev.filter((k) => k !== c.key))
+    conflictRef.current = null
+    setConflict(null)
+    if (conflictQueueRef.current.length) pumpConflict()
+  }
+
+  const onSaveAs = async (): Promise<void> => {
+    if (!activeId?.startsWith('real:') || !bufs[activeId] || !window.showSaveFilePicker) return
+    try {
+      const h = await window.showSaveFilePicker({ suggestedName: activeNode?.name || 'nouveau.txt' })
+      await writeHandle(h as unknown as FileHandleLike, bufs[activeId].content)
+      setBufs((prev) => ({ ...prev, [activeId]: { ...prev[activeId], dirty: false, real: h as unknown as FileHandleLike } }))
+      mtimesRef.current[activeId] = Date.now()
+      notify('Enregistré sous… 💾')
+    } catch {
+      /* annulé */
+    }
   }
 
   const onToggleBookmark = (nodeId: string, line: number): void => {
@@ -378,7 +615,38 @@ export default function KodApp() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ui, keys])
 
+  useEffect(() => {
+    if (!dirHandle && Object.keys(loose).length === 0) return
+    void pollExternal()
+    const iv = setInterval(() => void pollExternal(), 4000)
+    const onFocus = (): void => void pollExternal()
+    const onPoll = (): void => void pollExternal()
+    window.addEventListener('focus', onFocus)
+    window.addEventListener('kod:poll', onPoll)
+    return () => {
+      clearInterval(iv)
+      window.removeEventListener('focus', onFocus)
+      window.removeEventListener('kod:poll', onPoll)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dirHandle, diskTree, loose])
+
   const onSaveNode = async (nodeId: string, rawContent: string): Promise<void> => {
+    if (nodeId.startsWith('real:')) {
+      const handle = bufs[nodeId]?.real ?? diskHandleOf(nodeId)
+      if (!handle) return
+      const content = ui?.cleanTrailing ? rawContent.replace(/[ \t]+$/gm, '') : rawContent
+      try {
+        await writeHandle(handle, content)
+        mtimesRef.current[nodeId] = Date.now()
+        setBufs((prev) => (prev[nodeId] ? { ...prev, [nodeId]: { ...prev[nodeId], content, dirty: false } } : prev))
+        if (content !== rawContent) setExternal({ content, nonce: Date.now() })
+        notify('Enregistré sur le disque 💾')
+      } catch {
+        notify('Écriture impossible (permission refusée ?)')
+      }
+      return
+    }
     const n = nodes.find((x) => x.id === nodeId)
     if (!n) return
     const content = ui?.cleanTrailing ? rawContent.replace(/[ \t]+$/gm, '') : rawContent
@@ -820,8 +1088,10 @@ export default function KodApp() {
   const trash = nodes.filter((n) => n.deleted)
   const dirtyMap: Record<string, boolean> = {}
   for (const [id, b] of Object.entries(bufs)) if (b.dirty) dirtyMap[id] = true
+  const tabNodes = [...nodes.filter((n) => !n.deleted), ...diskFiles.map((f) => diskPseudoNode(f.key)), ...Object.keys(loose).map((k) => diskPseudoNode(k))]
 
   const sidebar = ui ? (
+    <>
     <Sidebar
       projects={projects}
       projectId={projectId}
@@ -847,6 +1117,19 @@ export default function KodApp() {
       onImportZip={(files) => void onImportZip(files)}
       onCompareFiles={onCompareFiles}
     />
+    <DiskPanel
+      dirName={dirHandle?.name ?? null}
+      tree={diskTree}
+      expanded={ui.expanded}
+      extChanged={extChanged}
+      onOpenDir={() => void onOpenDiskDir()}
+      onOpenFiles={() => void onOpenDiskFiles()}
+      onRescan={() => void onRescanDisk()}
+      onToggleDir={(k) => void patchUi({ expanded: ui.expanded.includes(k) ? ui.expanded.filter((x) => x !== k) : [...ui.expanded, k] })}
+      onOpenFile={(k) => void onOpenDiskFile(k)}
+      onReloadExternal={() => void onReloadExternal()}
+    />
+    </>
   ) : (
     <p className="kd-side-label">Projets</p>
   )
@@ -875,7 +1158,7 @@ export default function KodApp() {
     >
       {ui && openTabs.length > 0 && (
         <TabsBar
-          nodes={nodes.filter((n) => !n.deleted)}
+          nodes={tabNodes}
           openTabs={openTabs}
           activeTab={activeId}
           pinned={ui.pinned}
@@ -898,6 +1181,8 @@ export default function KodApp() {
           onShowSnips={() => void onShowSnips()}
           onShowTemplates={onShowTemplates}
           onShowStats={() => setOverlay({ kind: 'stats' })}
+          canSaveAs={!!activeId?.startsWith('real:')}
+          onSaveAs={() => void onSaveAs()}
         />
       )}
       {overlay?.kind === 'find' && activeNode && (
@@ -972,6 +1257,15 @@ export default function KodApp() {
         />
       )}
       {diffView && <DiffView title={diffView.title} a={diffView.a} b={diffView.b} onClose={() => setDiffView(null)} />}
+      {conflict && (
+        <ConflictDialog
+          name={conflict.name}
+          onKeep={() => resolveConflict('keep')}
+          onTake={() => resolveConflict('take')}
+          onCompare={() => resolveConflict('compare')}
+          onClose={() => resolveConflict('keep')}
+        />
+      )}
       {restorePlan && (
         <RestoreConfirm commit={restorePlan.commit} plan={restorePlan.plan} onConfirm={() => void onConfirmRestore()} onClose={() => setRestorePlan(null)} />
       )}

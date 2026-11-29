@@ -873,3 +873,42 @@ select[aria-label='Projet actif']:focus-visible {
   border-radius: 6px;
   padding: 6px;
 }
+
+.kd-disk {
+  margin-top: 10px;
+  border-top: 1px solid var(--border);
+  padding-top: 8px;
+}
+.kd-disk-name {
+  margin: 6px 8px 4px;
+  font-size: 12px;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kd-extwarn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin: 4px 8px;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--warn-bg, rgba(245, 158, 11, 0.12));
+  font-size: 12px;
+}
+.kd-disk-tree {
+  max-height: 40vh;
+  overflow-y: auto;
+}
+.kd-conflict {
+  max-width: 460px;
+}
+.kd-conflict-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}

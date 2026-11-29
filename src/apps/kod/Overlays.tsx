@@ -408,3 +408,29 @@ export function StatsPanel({ stats, onClose }: { stats: ProjectStats; onClose: (
     </div>
   )
 }
+
+export function ConflictDialog(props: { name: string; onKeep(): void; onTake(): void; onCompare(): void; onClose(): void }): JSX.Element {
+  useDismiss('kodconflict', true, props.onClose)
+  return (
+    <div className="kd-overlay kd-quick kd-conflict" data-pop="kodconflict" role="alertdialog" aria-label={`Conflit disque — ${props.name}`}>
+      <div className="kd-find-row">
+        <strong>⚠ « {props.name} » a changé sur le disque</strong>
+        <button type="button" className="kd-mini" aria-label="Fermer le conflit" onClick={props.onClose}>
+          ✕
+        </button>
+      </div>
+      <p className="kd-muted">Le fichier a été modifié sur le disque et contient aussi des modifications locales non enregistrées.</p>
+      <div className="kd-conflict-actions">
+        <button type="button" className="db-btn" aria-label="Garder le mien" onClick={props.onKeep}>
+          Garder le mien
+        </button>
+        <button type="button" className="db-btn" aria-label="Prendre le disque" onClick={props.onTake}>
+          Prendre le disque
+        </button>
+        <button type="button" className="db-btn" aria-label="Comparer avec le disque" onClick={props.onCompare}>
+          Comparer
+        </button>
+      </div>
+    </div>
+  )
+}

@@ -131,7 +131,17 @@ export default function Editor({ node, ui, initialContent, initialDirty, bookmar
 
   useEffect(() => {
     if (!external) return
-    apply({ content: external.content, selStart: 0, selEnd: 0 })
+    const next: Sel = { content: external.content, selStart: 0, selEnd: 0 }
+    stateRef.current = next
+    setContent(next.content)
+    setDirty(false)
+    setLnCol(lnColOf(next.content, 0))
+    setSelLen(0)
+    const ta = taRef.current
+    if (ta) {
+      ta.value = next.content
+      ta.setSelectionRange(0, 0)
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [external?.nonce])
 
