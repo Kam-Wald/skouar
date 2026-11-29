@@ -131,3 +131,191 @@
 .tok-p {
   color: inherit;
 }
+
+.kd-project-actions {
+  margin: 0 10px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.kd-tree-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 6px 10px;
+}
+
+.kd-tree-head .kd-side-label {
+  margin: 0;
+}
+
+.kd-tree-actions {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.kd-tree {
+  margin: 0 6px;
+  padding: 4px;
+  border-radius: 8px;
+  min-height: 80px;
+}
+
+.kd-tree-empty {
+  padding: 8px 10px;
+  font-size: 13px;
+}
+
+.kd-tree-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  border-radius: 6px;
+  min-height: 32px;
+}
+
+.kd-tree-row:hover {
+  background: var(--panel-2);
+}
+
+.kd-tree-row.dir.droppable {
+  outline: 1px dashed var(--accent);
+}
+
+.kd-tree-btn {
+  flex: 1;
+  text-align: left;
+  background: transparent;
+  border: none;
+  color: var(--text);
+  font-size: 13px;
+  cursor: pointer;
+  padding: 6px 4px;
+  border-radius: 6px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kd-tree-btn:focus-visible {
+  outline: 2px solid var(--accent);
+}
+
+.kd-tree-actions {
+  display: none;
+  gap: 2px;
+}
+
+.kd-tree-row:hover .kd-tree-actions,
+.kd-tree-row:focus-within .kd-tree-actions {
+  display: inline-flex;
+}
+
+.kd-mini {
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--muted);
+  border-radius: 6px;
+  min-width: 28px;
+  min-height: 28px;
+  font-size: 11px;
+  cursor: pointer;
+  padding: 2px 6px;
+}
+
+.kd-mini:hover {
+  color: var(--text);
+  border-color: var(--accent);
+}
+
+.kd-mini.active {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.kd-mini.armed {
+  color: #dc2626;
+  border-color: #dc2626;
+}
+
+.kd-tree-input-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 0;
+  flex-wrap: wrap;
+}
+
+.kd-tree-input-row input {
+  flex: 1;
+  min-width: 100px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-radius: 6px;
+  padding: 6px 8px;
+  font-size: 13px;
+  outline: none;
+}
+
+.kd-tree-input-row input:focus-visible {
+  border-color: var(--accent);
+}
+
+.kd-err {
+  color: #dc2626;
+  font-size: 12px;
+}
+
+.kd-trash {
+  margin: 0 10px;
+  padding: 8px;
+  border: 1px dashed var(--border);
+  border-radius: 8px;
+}
+
+.kd-trash ul {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0;
+}
+
+.kd-trash li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 4px 0;
+  font-size: 12px;
+  font-family: var(--font-mono);
+}
+
+.kd-side-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 14px 10px 6px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+select[aria-label='Projet actif'] {
+  margin: 0 10px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 14px;
+  width: calc(100% - 20px);
+  outline: none;
+}
+
+select[aria-label='Projet actif']:focus-visible {
+  border-color: var(--accent);
+}

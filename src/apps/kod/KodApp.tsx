@@ -1,28 +1,50 @@
 import { useEffect, useState } from 'react'
 import AppShell from '../../shared/AppShell'
 import { notify } from '../../shared/notify'
+import { uid } from '../../shared/db'
 import { apps } from '../registry'
-import { ensureDefaultProject, listProjects, type KodProject } from './store'
+import Sidebar from './Sidebar'
+import { buildTree, canMove, makeNode, nameError, trashIds, type TreeNode } from './tree'
+import { safeFileName } from './lib'
+import {
+  db,
+  deleteProjectCascade,
+  ensureDefaultProject,
+  getUi,
+  listNodes,
+  listProjects,
+  saveNode,
+  saveProject,
+  saveUi,
+  type KodNode,
+  type KodProject,
+  type UiState
+} from './store'
 
 const app = apps.find((a) => a.id === 'kod')!
 
 export default function KodApp() {
   const [projects, setProjects] = useState<KodProject[]>([])
+  const [nodes, setNodes] = useState<KodNode[]>([])
+  const [ui, setUi] = useState<UiState | null>(null)
   const [toast, setToast] = useState('')
 
+  const projectId = ui?.projectId ?? projects[0]?.id ?? null
+
+  const reload = async (): Promise<void> => {
+    let ps = await listProjects()
+    if (!ps.length) ps = [await ensureDefaultProject()]
+    const u0 = await getUi()
+    const pid = u0.projectId && ps.some((p) => p.id === u0.projectId) ? u0.projectId : ps[0].id
+    const ns = await listNodes(pid, true)
+    setProjects(ps)
+    setNodes(ns)
+    setUi({ ...u0, projectId: pid })
+  }
+
   useEffect(() => {
-    let alive = true
-    void ensureDefaultProject()
-      .then(() => listProjects())
-      .then((ps) => {
-        if (alive) setProjects(ps)
-      })
-      .catch(() => {
-        if (alive) notify('Lecture impossible — état vide en mémoire, rien n’est écrit')
-      })
-    return () => {
-      alive = false
-    }
+    void reload().catch(() => notify('Lecture impossible — état vide en mémoire, rien n’est écrit'))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   useEffect(() => {
@@ -37,24 +59,170 @@ export default function KodApp() {
     return () => clearTimeout(t)
   }, [toast])
 
-  const sidebar = (
-    <>
-      <p className="kd-side-label">Projets</p>
-      {projects.map((p) => (
-        <button key={p.id} type="button" className="kd-side-btn">
-          {p.name}
-        </button>
-      ))}
-    </>
+  const patchUi = async (patch: Partial<UiState>): Promise<void> => {
+    if (!ui) return
+    const next = { ...ui, ...patch }
+    setUi(next)
+    await saveUi(next)
+  }
+
+  const onSelectProject = async (id: string): Promise<void> => {
+    await patchUi({ projectId: id })
+    setNodes(await listNodes(id, true))
+  }
+
+  const onAddProject = (name: string): string | null => {
+    const n = safeFileName(name)
+    if (!name.trim()) return 'Nom requis'
+    if (projects.some((p) => p.name.toLowerCase() === n.toLowerCase())) return 'Ce projet existe déjà'
+    void (async () => {
+      const p: KodProject = { id: uid(), name: n, createdAt: Date.now() }
+      await saveProject(p)
+      await reload()
+      await patchUi({ projectId: p.id })
+      setNodes(await listNodes(p.id, true))
+      notify(`Projet « ${n} » créé`)
+    })()
+    return null
+  }
+
+  const onRenameProject = (id: string, name: string): string | null => {
+    const n = safeFileName(name)
+    if (!name.trim()) return 'Nom requis'
+    if (projects.some((p) => p.id !== id && p.name.toLowerCase() === n.toLowerCase())) return 'Ce projet existe déjà'
+    void (async () => {
+      const p = projects.find((x) => x.id === id)
+      if (p) await saveProject({ ...p, name: n })
+      await reload()
+      notify('Projet renommé')
+    })()
+    return null
+  }
+
+  const onDeleteProject = (id: string): void => {
+    void (async () => {
+      const name = projects.find((p) => p.id === id)?.name ?? ''
+      await deleteProjectCascade(id)
+      await reload()
+      notify(`Projet « ${name} » supprimé (fichiers et commits emportés)`)
+    })()
+  }
+
+  const onToggleExpand = (id: string): void => {
+    if (!ui) return
+    const expanded = ui.expanded.includes(id) ? ui.expanded.filter((x) => x !== id) : [...ui.expanded, id]
+    void patchUi({ expanded })
+  }
+
+  const onCreateNode = (parentId: string | null, kind: 'file' | 'dir', name: string): string | null => {
+    if (!projectId) return 'Aucun projet'
+    const err = nameError(nodes, parentId, name)
+    if (err) return err
+    void (async () => {
+      const n = makeNode(projectId, parentId, kind, name)
+      await saveNode(n)
+      if (parentId && !ui?.expanded.includes(parentId)) await patchUi({ expanded: [...(ui?.expanded ?? []), parentId] })
+      await reload()
+      notify(`${kind === 'dir' ? 'Dossier' : 'Fichier'} « ${n.name} » créé`)
+    })()
+    return null
+  }
+
+  const onRenameNode = (id: string, name: string): string | null => {
+    const n = nodes.find((x) => x.id === id)
+    if (!n) return 'Introuvable'
+    const err = nameError(nodes, n.parentId ?? null, name, id)
+    if (err) return err
+    void (async () => {
+      await saveNode({ ...n, name: safeFileName(name) })
+      await reload()
+      notify('Renommé')
+    })()
+    return null
+  }
+
+  const onTrashNode = (id: string): void => {
+    void (async () => {
+      const ids = trashIds(nodes, id)
+      const all = await db.table<KodNode, string>('nodes').toArray()
+      await db.table<KodNode, string>('nodes').bulkPut(all.filter((n) => ids.includes(n.id)).map((n) => ({ ...n, deleted: true })))
+      await reload()
+      notify('Envoyé dans la corbeille (restaurable)')
+    })()
+  }
+
+  const onRestoreNode = (id: string): void => {
+    void (async () => {
+      const ids = trashIds(nodes, id)
+      const all = await db.table<KodNode, string>('nodes').toArray()
+      await db.table<KodNode, string>('nodes').bulkPut(all.filter((n) => ids.includes(n.id)).map((n) => ({ ...n, deleted: false })))
+      await reload()
+      notify('Restauré depuis la corbeille')
+    })()
+  }
+
+  const onPurgeTrash = (): void => {
+    void (async () => {
+      const ids = trashIds2(nodes)
+      if (ids.length) await db.table<KodNode, string>('nodes').bulkDelete(ids)
+      await reload()
+      notify('Corbeille vidée (suppression définitive)')
+    })()
+  }
+
+  const onMoveNode = (id: string, targetDirId: string | null): void => {
+    if (!canMove(nodes, id, targetDirId)) {
+      notify('Déplacement impossible (dossier dans lui-même ?)')
+      return
+    }
+    void (async () => {
+      const n = nodes.find((x) => x.id === id)
+      if (!n) return
+      await saveNode({ ...n, parentId: targetDirId })
+      await reload()
+      notify('Déplacé')
+    })()
+  }
+
+  const onOpenFile = (id: string): void => {
+    const n = nodes.find((x) => x.id === id)
+    if (n) notify(`Ouverture de « ${n.name} » — éditeur en 6.4`)
+  }
+
+  const tree: TreeNode[] = buildTree(nodes.filter((n) => !n.deleted))
+  const trash = nodes.filter((n) => n.deleted)
+
+  const sidebar = ui ? (
+    <Sidebar
+      projects={projects}
+      projectId={projectId}
+      tree={tree}
+      expanded={ui.expanded}
+      trash={trash}
+      allNodes={nodes}
+      onSelectProject={(id) => void onSelectProject(id)}
+      onAddProject={onAddProject}
+      onRenameProject={onRenameProject}
+      onDeleteProject={onDeleteProject}
+      onToggleExpand={onToggleExpand}
+      onCreateNode={onCreateNode}
+      onRenameNode={onRenameNode}
+      onTrashNode={onTrashNode}
+      onRestoreNode={onRestoreNode}
+      onPurgeTrash={onPurgeTrash}
+      onMoveNode={onMoveNode}
+      onOpenFile={onOpenFile}
+    />
+  ) : (
+    <p className="kd-side-label">Projets</p>
   )
 
   return (
     <AppShell appId="kod" appName="Kod" logo={app.logo!} sidebar={sidebar}>
       <section className="kd-view">
-        <h2>Kod</h2>
+        <h2>{projects.find((p) => p.id === projectId)?.name ?? 'Kod'}</h2>
         <p className="kd-muted">
-          {projects.length} projet(s) — « {projects[0]?.name ?? 'Mon projet'} ».
-          L’arbre de fichiers, l’éditeur et les onglets arrivent par sous-parties (6.2+).
+          {tree.filter((n) => n.kind === 'file').length} fichier(s) à la racine du projet. L’éditeur et les onglets arrivent en 6.4/6.5 — ouvre un fichier dans l’arbre pour le moment.
         </p>
       </section>
       {toast && (
@@ -64,4 +232,8 @@ export default function KodApp() {
       )}
     </AppShell>
   )
+}
+
+function trashIds2(nodes: KodNode[]): string[] {
+  return nodes.filter((n) => n.deleted).map((n) => n.id)
 }

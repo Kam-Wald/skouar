@@ -93,7 +93,8 @@ export async function attachNodesToDefaultProject(tx: Transaction): Promise<void
 export const db = createAppDb('skouar-kod', [
   { version: 1, stores: { nodes: 'id', ui: 'id', kv: 'id', versions: 'id' } },
   { version: 2, stores: { projects: 'id' }, upgrade: (tx) => attachNodesToDefaultProject(tx) },
-  { version: 3, stores: { commits: 'id', branches: 'id' } }
+  { version: 3, stores: { commits: 'id', branches: 'id' } },
+  { version: 4, stores: { commits: 'id, projectId', branches: 'id, projectId' } }
 ])
 
 export const kv = kvOf(db)
@@ -144,4 +145,17 @@ export async function saveUi(u: UiState): Promise<void> {
 
 export function dbName(): string {
   return db.name
+}
+
+export async function deleteProjectCascade(projectId: string): Promise<void> {
+  const allNodes = await db.table<KodNode, string>('nodes').toArray()
+  const nodeIds = new Set(allNodes.filter((n) => n.projectId === projectId).map((n) => n.id))
+  if (nodeIds.size) {
+    await db.table<KodNode, string>('nodes').bulkDelete([...nodeIds])
+    const versions = await db.table<KodVersion, string>('versions').toArray()
+    await db.table<KodVersion, string>('versions').bulkDelete(versions.filter((v) => nodeIds.has(v.nodeId)).map((v) => v.id))
+  }
+  await db.table<KodCommit, string>('commits').where('projectId').equals(projectId).delete()
+  await db.table<KodBranch, string>('branches').where('projectId').equals(projectId).delete()
+  await db.table<KodProject, string>('projects').delete(projectId)
 }
