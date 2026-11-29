@@ -1,4 +1,4 @@
-import type { DragEvent as ReactDragEvent, KeyboardEvent as ReactKeyboardEvent } from 'react'
+import type { CSSProperties, DragEvent as ReactDragEvent, KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { Link } from 'react-router-dom'
 import type { AppMeta } from '../apps/registry'
 
@@ -66,12 +66,13 @@ export default function AppTile({ app, idx, ...dnd }: { app: AppMeta; idx: strin
     </>
   )
   const disabled = !!app.soon || !app.component
+  const tileStyle = { '--app-c': app.color } as CSSProperties
   return disabled ? (
-    <div className={cls} aria-disabled="true" data-app-id={app.id} {...dndHandlers}>
+    <div className={cls} aria-disabled="true" data-app-id={app.id} style={tileStyle} {...dndHandlers}>
       {inner}
     </div>
   ) : (
-    <Link to={`/app/${app.id}`} className={cls} data-app-id={app.id} {...dndHandlers}>
+    <Link to={`/app/${app.id}`} className={cls} data-app-id={app.id} style={tileStyle} {...dndHandlers}>
       {inner}
     </Link>
   )

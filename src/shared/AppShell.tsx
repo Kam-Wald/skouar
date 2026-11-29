@@ -1,5 +1,6 @@
 import { type CSSProperties, type HTMLAttributes, type ReactNode, type Ref } from 'react'
 import { Link } from 'react-router-dom'
+import { apps } from '../apps/registry'
 import ThemeButton from './ThemeButton'
 import SettingsButton from './Settings'
 import { SidebarResizer, useSidebarWidth } from './useSidebarWidth'
@@ -50,10 +51,14 @@ export default function AppShell({
   ...rest
 }: AppShellProps) {
   const { sideW, setSideW } = useSidebarWidth()
+  const appColor = apps.find((a) => a.id === appId)?.color
+  const accentStyle = appColor
+    ? ({ '--side-w': `${sideW}px`, '--accent': appColor, '--accent-soft': `${appColor}2e`, ...style } as CSSProperties)
+    : ({ '--side-w': `${sideW}px`, ...style } as CSSProperties)
   return (
     <div
       className={`blocs-app${className ? ` ${className}` : ''}`}
-      style={{ '--side-w': `${sideW}px`, ...style } as CSSProperties}
+      style={accentStyle}
       {...rest}
     >
       {!hideChrome && (
