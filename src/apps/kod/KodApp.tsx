@@ -10,6 +10,11 @@ import { buildTree, canMove, makeNode, nameError, trashIds, type TreeNode } from
 import { fileToDataURL, fileToText, safeFileName } from './lib'
 import { planImports, dedupeName } from './importFiles'
 import { addTab, closeOthers, closeRight, closeTab, moveTab, reopenTab, toggleBookmark, togglePin } from './tabs'
+import { FindBar, ProjectFind, QuickOpen, type QuickItem } from './Overlays'
+import { applyRepl, replaceIn, symbolIndex, type FindOpts, type Match } from './search'
+import { pathOf } from './tree'
+import { langOf } from './highlight'
+import { HL_THEMES } from './themes'
 import {
   db,
   deleteProjectCascade,
@@ -34,6 +39,10 @@ export default function KodApp() {
   const [toast, setToast] = useState('')
   const [bufs, setBufs] = useState<Record<string, { content: string; dirty: boolean }>>({})
   const [goto, setGoto] = useState<{ nodeId: string; line: number; nonce: number } | null>(null)
+  const [overlay, setOverlay] = useState<null | { kind: 'find' | 'gfind' | 'files' | 'symbols' | 'commands' | 'goto'; replace?: boolean }>(null)
+  const [pendingSel, setPendingSel] = useState<{ start: number; end: number; nonce: number } | null>(null)
+  const [external, setExternal] = useState<{ content: string; nonce: number } | null>(null)
+  const [cmd, setCmd] = useState<{ id: string; nonce: number } | null>(null)
 
   const projectId = ui?.projectId ?? projects[0]?.id ?? null
 
@@ -264,9 +273,47 @@ export default function KodApp() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
-      if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 't') {
+      const mod = e.ctrlKey || e.metaKey
+      if (!mod) return
+      const k = e.key.toLowerCase()
+      if (e.shiftKey && k === 't') {
         e.preventDefault()
         onReopenTab()
+        return
+      }
+      if (e.shiftKey && k === 'f') {
+        e.preventDefault()
+        setOverlay({ kind: 'gfind' })
+        return
+      }
+      if (e.shiftKey && k === 'o') {
+        e.preventDefault()
+        setOverlay({ kind: 'symbols' })
+        return
+      }
+      if (k === 'f') {
+        e.preventDefault()
+        setOverlay({ kind: 'find' })
+        return
+      }
+      if (k === 'h') {
+        e.preventDefault()
+        setOverlay({ kind: 'find', replace: true })
+        return
+      }
+      if (k === 'p') {
+        e.preventDefault()
+        setOverlay({ kind: 'files' })
+        return
+      }
+      if (k === 'g') {
+        e.preventDefault()
+        setOverlay({ kind: 'goto' })
+        return
+      }
+      if (k === 'k') {
+        e.preventDefault()
+        setOverlay({ kind: 'commands' })
       }
     }
     window.addEventListener('keydown', onKey)
@@ -281,6 +328,103 @@ export default function KodApp() {
     setNodes((prev) => prev.map((x) => (x.id === nodeId ? { ...x, content } : x)))
     setBufs((prev) => (prev[nodeId] ? { ...prev, [nodeId]: { content, dirty: false } } : prev))
     notify(`« ${n.name} » enregistré`)
+  }
+
+  const activeContent = (): string =>
+    activeId ? bufs[activeId]?.content ?? nodes.find((n) => n.id === activeId)?.content ?? '' : ''
+
+  const onFindSelect = (m: Match): void => setPendingSel({ start: m.start, end: m.end, nonce: Date.now() })
+
+  const onReplaceOne = (m: Match, repl: string, q: string, opts: FindOpts): void => {
+    if (!activeId) return
+    const c = activeContent()
+    const rep = applyRepl(repl, c.slice(m.start, m.end), q, opts.regex)
+    const nc = c.slice(0, m.start) + rep + c.slice(m.end)
+    setBufs((prev) => ({ ...prev, [activeId]: { content: nc, dirty: true } }))
+    setExternal({ content: nc, nonce: Date.now() })
+  }
+
+  const onReplaceAllFile = (q: string, repl: string, opts: FindOpts): number => {
+    if (!activeId || !q) return 0
+    const r = replaceIn(activeContent(), q, repl, opts)
+    if (r.count) {
+      setBufs((prev) => ({ ...prev, [activeId]: { content: r.content, dirty: true } }))
+      setExternal({ content: r.content, nonce: Date.now() })
+      notify(`${r.count} remplacement(s) dans le fichier`)
+    }
+    return r.count
+  }
+
+  const onReplaceProject = (q: string, repl: string, opts: FindOpts): { count: number; files: number } => {
+    if (!projectId || !q) return { count: 0, files: 0 }
+    void (async () => {
+      let count = 0
+      let filesN = 0
+      for (const n of nodes.filter((x) => !x.deleted && x.kind === 'file')) {
+        const c = bufs[n.id]?.content ?? n.content
+        const r = replaceIn(c, q, repl, opts)
+        if (r.count) {
+          count += r.count
+          filesN++
+          await saveNode({ ...n, content: r.content })
+          setBufs((prev) => ({ ...prev, [n.id]: { content: r.content, dirty: prev[n.id]?.dirty ?? false } }))
+          if (n.id === activeId) setExternal({ content: r.content, nonce: Date.now() })
+        }
+      }
+      setNodes(await listNodes(projectId, true))
+      notify(`${count} remplacement(s) dans ${filesN} fichier(s)`)
+    })()
+    return { count: 0, files: 0 }
+  }
+
+  const COMMANDS: QuickItem[] = [
+    { id: 'save', label: 'Enregistrer le fichier actif (Ctrl+S)' },
+    { id: 'foldAll', label: 'Replier tous les blocs' },
+    { id: 'unfoldAll', label: 'Déplier tous les blocs' },
+    { id: 'sortAZ', label: 'Trier les lignes (A → Z)' },
+    { id: 'sortZA', label: 'Trier les lignes (Z → A)' },
+    { id: 'uniq', label: 'Supprimer les lignes en double' },
+    { id: 'tabs2sp', label: 'Tabulations → espaces' },
+    { id: 'sp2tabs', label: 'Espaces → tabulations' },
+    { id: 'upper', label: 'MAJUSCULES' },
+    { id: 'lower', label: 'minuscules' },
+    { id: 'cap', label: 'Première lettre en capitale' },
+    { id: 'reopen', label: 'Rouvrir le dernier onglet fermé (Ctrl+Shift+T)' },
+    ...HL_THEMES.map((t) => ({ id: `hl:${t.id}`, label: `Thème de coloration : ${t.label}` }))
+  ]
+
+  const quickItems = (): QuickItem[] => {
+    if (!overlay) return []
+    if (overlay.kind === 'files') return nodes.filter((n) => !n.deleted && n.kind === 'file').map((n) => ({ id: n.id, label: n.name, hint: pathOf(nodes, n.id) }))
+    if (overlay.kind === 'symbols' && activeId) {
+      const name = nodes.find((n) => n.id === activeId)?.name ?? ''
+      return symbolIndex(activeContent(), langOf(name)).map((s) => ({ id: `sym:${s.line}`, label: `${s.name} — ligne ${s.line + 1}`, hint: s.kind }))
+    }
+    if (overlay.kind === 'commands') return COMMANDS
+    return []
+  }
+
+  const onQuickPick = (id: string): void => {
+    if (!overlay) return
+    setOverlay(null)
+    if (overlay.kind === 'files') {
+      onOpenFile(id)
+      return
+    }
+    if (overlay.kind === 'symbols' && id.startsWith('sym:') && activeId) {
+      setGoto({ nodeId: activeId, line: Number(id.slice(4)), nonce: Date.now() })
+      return
+    }
+    if (overlay.kind !== 'commands') return
+    if (id === 'save' && activeId) void onSaveNode(activeId, activeContent())
+    else if (id === 'reopen') onReopenTab()
+    else if (id.startsWith('hl:')) void patchUi({ hlTheme: id.slice(3) })
+    else setCmd({ id, nonce: Date.now() })
+  }
+
+  const onGotoLine = (line: number): void => {
+    setOverlay(null)
+    if (activeId) setGoto({ nodeId: activeId, line: line - 1, nonce: Date.now() })
   }
 
   const onImportFiles = async (files: File[]): Promise<void> => {
@@ -390,6 +534,40 @@ export default function KodApp() {
           onGoBookmark={onGoBookmark}
         />
       )}
+      {overlay?.kind === 'find' && activeNode && (
+        <FindBar
+          content={activeContent()}
+          initialReplace={!!overlay.replace}
+          onClose={() => setOverlay(null)}
+          onSelect={onFindSelect}
+          onReplaceOne={onReplaceOne}
+          onReplaceAll={onReplaceAllFile}
+        />
+      )}
+      {overlay?.kind === 'gfind' && (
+        <ProjectFind
+          nodes={nodes.filter((n) => !n.deleted)}
+          tree={tree}
+          getContent={(id) => bufs[id]?.content ?? nodes.find((n) => n.id === id)?.content ?? ''}
+          onClose={() => setOverlay(null)}
+          onOpenAt={(id, line) => {
+            onOpenFile(id)
+            setGoto({ nodeId: id, line, nonce: Date.now() })
+            setOverlay(null)
+          }}
+          onReplaceAll={onReplaceProject}
+        />
+      )}
+      {overlay && (overlay.kind === 'files' || overlay.kind === 'symbols' || overlay.kind === 'commands' || overlay.kind === 'goto') && (
+        <QuickOpen
+          mode={overlay.kind}
+          items={quickItems()}
+          title={overlay.kind === 'files' ? 'Aller au fichier (Ctrl+P)' : overlay.kind === 'symbols' ? 'Aller au symbole (Ctrl+Shift+O)' : overlay.kind === 'commands' ? 'Palette de commandes (Ctrl+K)' : 'Aller à la ligne (Ctrl+G)'}
+          onPick={onQuickPick}
+          onGotoLine={onGotoLine}
+          onClose={() => setOverlay(null)}
+        />
+      )}
       {ui && activeNode ? (
         <Editor
           node={activeNode}
@@ -398,6 +576,9 @@ export default function KodApp() {
           initialDirty={bufs[activeNode.id]?.dirty ?? false}
           bookmarks={ui.bookmarks[activeNode.id] ?? []}
           goto={goto && goto.nodeId === activeNode.id ? { line: goto.line, nonce: goto.nonce } : null}
+          pendingSel={pendingSel}
+          external={external}
+          cmd={cmd}
           onEdit={onEditBuf}
           onSave={(id, c) => void onSaveNode(id, c)}
           onToggleBookmark={onToggleBookmark}
