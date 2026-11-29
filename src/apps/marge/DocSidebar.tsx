@@ -11,9 +11,10 @@ interface Props {
   v: DocViewer
   onClose: () => void
   onSaveForm: (bytes: Uint8Array) => void
+  onOpenPages: () => void
 }
 
-export default function DocSidebar({ doc, v, onClose, onSaveForm }: Props) {
+export default function DocSidebar({ doc, v, onClose, onSaveForm, onOpenPages }: Props) {
   return (
     <>
       <div className="marge-side">
@@ -154,6 +155,9 @@ export default function DocSidebar({ doc, v, onClose, onSaveForm }: Props) {
           </button>
           <button className="db-btn" title="Rechercher (Ctrl+F)" onClick={() => v.setSearchOpen(true)}>
             🔍 rechercher
+          </button>
+          <button className="db-btn" title="Gérer les pages : réordonner, extraire, insérer, page blanche, rotation définitive (nouveau document)" onClick={onOpenPages}>
+            🗒 pages
           </button>
         </div>
         <div className="marge-side-label">Note de page {v.page}</div>
