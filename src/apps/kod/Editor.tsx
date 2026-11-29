@@ -23,17 +23,24 @@ import {
   type Fold,
   type Sel
 } from './edit'
+import { stepIn } from './tabs'
 
 interface Props {
   node: KodNode
   ui: UiState
+  initialContent: string
+  initialDirty: boolean
+  bookmarks: number[]
+  goto: { line: number; nonce: number } | null
+  onEdit: (nodeId: string, content: string) => void
   onSave: (nodeId: string, content: string) => void
+  onToggleBookmark: (nodeId: string, line: number) => void
 }
 
-export default function Editor({ node, ui, onSave }: Props): JSX.Element {
-  const [content, setContent] = useState(node.content)
+export default function Editor({ node, ui, initialContent, initialDirty, bookmarks, goto, onEdit, onSave, onToggleBookmark }: Props): JSX.Element {
+  const [content, setContent] = useState(initialContent)
   const [folds, setFolds] = useState<Fold[]>([])
-  const [dirty, setDirty] = useState(false)
+  const [dirty, setDirty] = useState(initialDirty)
   const [lnCol, setLnCol] = useState({ ln: 1, col: 1 })
   const [selLen, setSelLen] = useState(0)
   const taRef = useRef<HTMLTextAreaElement>(null)
@@ -41,19 +48,36 @@ export default function Editor({ node, ui, onSave }: Props): JSX.Element {
   const gutRef = useRef<HTMLDivElement>(null)
   const histRef = useRef<Sel[]>([])
   const futureRef = useRef<Sel[]>([])
-  const stateRef = useRef<Sel>({ content: node.content, selStart: 0, selEnd: 0 })
+  const stateRef = useRef<Sel>({ content: initialContent, selStart: 0, selEnd: 0 })
 
   useEffect(() => {
-    setContent(node.content)
-    stateRef.current = { content: node.content, selStart: 0, selEnd: 0 }
+    setContent(initialContent)
+    stateRef.current = { content: initialContent, selStart: 0, selEnd: 0 }
     setFolds([])
     histRef.current = []
     futureRef.current = []
-    setDirty(false)
+    setDirty(initialDirty)
     setLnCol({ ln: 1, col: 1 })
     setSelLen(0)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [node.id])
+
+  const jumpToLine = (line: number): void => {
+    const ta = taRef.current
+    if (!ta) return
+    const lines = content.split('\n')
+    const l = Math.min(Math.max(line, 0), lines.length - 1)
+    const pos = lines.slice(0, l).reduce((a, x) => a + x.length + 1, 0)
+    ta.focus()
+    ta.setSelectionRange(pos, pos)
+    setLnCol(lnColOf(content, pos))
+    setSelLen(0)
+  }
+
+  useEffect(() => {
+    if (goto) jumpToLine(goto.line)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [goto?.nonce])
 
   const lang = langOf(node.name)
 
@@ -65,6 +89,7 @@ export default function Editor({ node, ui, onSave }: Props): JSX.Element {
     stateRef.current = next
     setContent(next.content)
     setDirty(true)
+    onEdit(node.id, next.content)
     setLnCol(lnColOf(next.content, next.selStart))
     setSelLen(next.selEnd - next.selStart)
     const ta = taRef.current
@@ -94,6 +119,11 @@ export default function Editor({ node, ui, onSave }: Props): JSX.Element {
     if (r) setView(r)
   }
 
+  const onGutterClick = (i: number): void => {
+    if (foldableLines(content.split('\n')).has(i)) toggleFold(i)
+    else onToggleBookmark(node.id, i)
+  }
+
   const onChange = (e: React.ChangeEvent<HTMLTextAreaElement>): void => {
     const ta = e.target
     histRef.current = pushHist(histRef.current, stateRef.current)
@@ -102,6 +132,7 @@ export default function Editor({ node, ui, onSave }: Props): JSX.Element {
     stateRef.current = next
     setContent(ta.value)
     setDirty(true)
+    onEdit(node.id, ta.value)
     setLnCol(lnColOf(ta.value, ta.selectionStart))
     setSelLen(ta.selectionEnd - ta.selectionStart)
   }
@@ -111,6 +142,13 @@ export default function Editor({ node, ui, onSave }: Props): JSX.Element {
     const cur: Sel = { content: ta.value, selStart: ta.selectionStart, selEnd: ta.selectionEnd }
     const mod = e.ctrlKey || e.metaKey
     const k = e.key.toLowerCase()
+    if (e.key === 'F2') {
+      e.preventDefault()
+      const line = lnColOf(cur.content, cur.selStart).ln - 1
+      const next = stepIn(bookmarks, line, e.shiftKey ? -1 : 1)
+      if (next !== null) jumpToLine(next)
+      return
+    }
     if (mod && k === 's') {
       e.preventDefault()
       save()
@@ -243,11 +281,11 @@ export default function Editor({ node, ui, onSave }: Props): JSX.Element {
               type="button"
               tabIndex={-1}
               className={`kd-gline${foldable.has(i) ? ' foldable' : ''}${foldedStarts.has(i) ? ' folded' : ''}`}
-              onClick={() => toggleFold(i)}
-              aria-label={`Ligne ${i + 1}${foldable.has(i) ? (foldedStarts.has(i) ? ' — bloc replié, cliquer pour déplier' : ' — cliquer pour replier le bloc') : ''}`}
+              onClick={() => onGutterClick(i)}
+              aria-label={`Ligne ${i + 1}${foldable.has(i) ? (foldedStarts.has(i) ? ' — bloc replié, cliquer pour déplier' : ' — cliquer pour replier le bloc') : bookmarks.includes(i) ? ' — signet posé, cliquer pour retirer' : ' — cliquer pour poser un signet'}`}
             >
-              <span className="kd-garrow">{foldedStarts.has(i) ? '▸' : foldable.has(i) ? '▾' : ''}</span>
-              <span className="kd-gnum">{l.trim() === '' && !foldable.has(i) ? '' : i + 1}</span>
+              <span className="kd-garrow">{bookmarks.includes(i) ? '🔖' : foldedStarts.has(i) ? '▸' : foldable.has(i) ? '▾' : ''}</span>
+              <span className="kd-gnum">{l.trim() === '' && !foldable.has(i) && !bookmarks.includes(i) ? '' : i + 1}</span>
             </button>
           ))}
         </div>

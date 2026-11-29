@@ -55,6 +55,7 @@ export interface UiState {
   wrap: boolean
   hlTheme: string
   cleanTrailing: boolean
+  bookmarks: Record<string, number[]>
   updatedAt: number
 }
 
@@ -71,6 +72,7 @@ export const DEFAULT_UI = (): UiState => ({
   wrap: false,
   hlTheme: 'default',
   cleanTrailing: false,
+  bookmarks: {},
   updatedAt: 0
 })
 
@@ -136,7 +138,8 @@ export async function saveNode(n: KodNode): Promise<void> {
 }
 
 export async function getUi(): Promise<UiState> {
-  return (await db.table<UiState, string>('ui').get('ui')) ?? DEFAULT_UI()
+  const stored = await db.table<UiState, string>('ui').get('ui')
+  return stored ? { ...DEFAULT_UI(), ...stored, id: 'ui' } : DEFAULT_UI()
 }
 
 export async function saveUi(u: UiState): Promise<void> {

@@ -5,9 +5,11 @@ import { uid } from '../../shared/db'
 import { apps } from '../registry'
 import Sidebar from './Sidebar'
 import Editor from './Editor'
+import TabsBar from './TabsBar'
 import { buildTree, canMove, makeNode, nameError, trashIds, type TreeNode } from './tree'
 import { fileToDataURL, fileToText, safeFileName } from './lib'
-import { planImports } from './importFiles'
+import { planImports, dedupeName } from './importFiles'
+import { addTab, closeOthers, closeRight, closeTab, moveTab, reopenTab, toggleBookmark, togglePin } from './tabs'
 import {
   db,
   deleteProjectCascade,
@@ -30,6 +32,8 @@ export default function KodApp() {
   const [nodes, setNodes] = useState<KodNode[]>([])
   const [ui, setUi] = useState<UiState | null>(null)
   const [toast, setToast] = useState('')
+  const [bufs, setBufs] = useState<Record<string, { content: string; dirty: boolean }>>({})
+  const [goto, setGoto] = useState<{ nodeId: string; line: number; nonce: number } | null>(null)
 
   const projectId = ui?.projectId ?? projects[0]?.id ?? null
 
@@ -186,16 +190,96 @@ export default function KodApp() {
     })()
   }
 
+  const ensureBuf = (id: string): void => {
+    setBufs((prev) => (prev[id] ? prev : { ...prev, [id]: { content: nodes.find((x) => x.id === id)?.content ?? '', dirty: false } }))
+  }
+
   const onOpenFile = (id: string): void => {
     if (!ui) return
-    void patchUi({ activeTab: id })
+    ensureBuf(id)
+    void patchUi({ openTabs: addTab(ui.openTabs, id), activeTab: id })
   }
+
+  const onCloseTab = (id: string): void => {
+    if (!ui) return
+    const r = closeTab(ui.openTabs, ui.activeTab, ui.closedTabs, id)
+    void patchUi({ openTabs: r.openTabs, activeTab: r.activeTab, closedTabs: r.closedTabs })
+  }
+
+  const onReopenTab = (): void => {
+    if (!ui) return
+    const r = reopenTab(ui.openTabs, ui.activeTab, ui.closedTabs)
+    if (r.activeTab) ensureBuf(r.activeTab)
+    void patchUi({ openTabs: r.openTabs, activeTab: r.activeTab, closedTabs: r.closedTabs })
+  }
+
+  const onPinTab = (id: string): void => {
+    if (!ui) return
+    void patchUi({ pinned: togglePin(ui.pinned, id) })
+  }
+
+  const onMoveTab = (id: string, targetId: string | null): void => {
+    if (!ui) return
+    void patchUi({ openTabs: moveTab(ui.openTabs, id, targetId) })
+  }
+
+  const onCloseOthers = (id: string): void => {
+    if (!ui) return
+    void patchUi({ openTabs: closeOthers(ui.openTabs, id), activeTab: ui.activeTab && ui.openTabs.includes(ui.activeTab) ? ui.activeTab : id })
+  }
+
+  const onCloseRight = (id: string): void => {
+    if (!ui) return
+    const next = closeRight(ui.openTabs, id)
+    void patchUi({ openTabs: next, activeTab: ui.activeTab && next.includes(ui.activeTab) ? ui.activeTab : id })
+  }
+
+  const onNewFile = (ext: string): void => {
+    if (!projectId) return
+    const taken = new Set(nodes.filter((n) => !n.deleted && (n.parentId ?? null) === null).map((n) => n.name.toLowerCase()))
+    const name = dedupeName(taken, `nouveau${ext}`)
+    void (async () => {
+      const n = makeNode(projectId, null, 'file', name)
+      await saveNode(n)
+      await reload()
+      ensureBuf(n.id)
+      if (ui) await patchUi({ openTabs: addTab(ui.openTabs, n.id), activeTab: n.id })
+      notify(`Fichier « ${name} » créé`)
+    })()
+  }
+
+  const onEditBuf = (nodeId: string, content: string): void => {
+    setBufs((prev) => ({ ...prev, [nodeId]: { content, dirty: true } }))
+  }
+
+  const onToggleBookmark = (nodeId: string, line: number): void => {
+    if (!ui) return
+    void patchUi({ bookmarks: toggleBookmark(ui.bookmarks, nodeId, line) })
+  }
+
+  const onGoBookmark = (nodeId: string, line: number): void => {
+    onOpenFile(nodeId)
+    setGoto({ nodeId, line, nonce: Date.now() })
+  }
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 't') {
+        e.preventDefault()
+        onReopenTab()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ui])
 
   const onSaveNode = async (nodeId: string, content: string): Promise<void> => {
     const n = nodes.find((x) => x.id === nodeId)
     if (!n) return
     await saveNode({ ...n, content })
     setNodes((prev) => prev.map((x) => (x.id === nodeId ? { ...x, content } : x)))
+    setBufs((prev) => (prev[nodeId] ? { ...prev, [nodeId]: { content, dirty: false } } : prev))
     notify(`« ${n.name} » enregistré`)
   }
 
@@ -252,8 +336,11 @@ export default function KodApp() {
 
   const tree: TreeNode[] = buildTree(nodes.filter((n) => !n.deleted))
   const trash = nodes.filter((n) => n.deleted)
-  const activeId = ui?.activeTab && nodes.some((n) => n.id === ui.activeTab && !n.deleted) ? ui.activeTab : null
+  const openTabs = ui ? ui.openTabs.filter((t) => nodes.some((n) => n.id === t && !n.deleted)) : []
+  const activeId = ui?.activeTab && nodes.some((n) => n.id === ui.activeTab && !n.deleted) ? ui.activeTab : openTabs[openTabs.length - 1] ?? null
   const activeNode = activeId ? nodes.find((n) => n.id === activeId && !n.deleted) : undefined
+  const dirtyMap: Record<string, boolean> = {}
+  for (const [id, b] of Object.entries(bufs)) if (b.dirty) dirtyMap[id] = true
 
   const sidebar = ui ? (
     <Sidebar
@@ -283,8 +370,38 @@ export default function KodApp() {
 
   return (
     <AppShell appId="kod" appName="Kod" logo={app.logo!} sidebar={sidebar} mainClass="blocs-main kd-main">
+      {ui && openTabs.length > 0 && (
+        <TabsBar
+          nodes={nodes.filter((n) => !n.deleted)}
+          openTabs={openTabs}
+          activeTab={activeId}
+          pinned={ui.pinned}
+          dirty={dirtyMap}
+          bookmarks={ui.bookmarks}
+          onActivate={(id) => onOpenFile(id)}
+          onClose={onCloseTab}
+          onPin={onPinTab}
+          onMoveTab={onMoveTab}
+          onCloseOthers={onCloseOthers}
+          onCloseRight={onCloseRight}
+          onReopen={onReopenTab}
+          closedCount={ui.closedTabs.length}
+          onNewFile={onNewFile}
+          onGoBookmark={onGoBookmark}
+        />
+      )}
       {ui && activeNode ? (
-        <Editor node={activeNode} ui={ui} onSave={(id, c) => void onSaveNode(id, c)} />
+        <Editor
+          node={activeNode}
+          ui={ui}
+          initialContent={bufs[activeNode.id]?.content ?? activeNode.content}
+          initialDirty={bufs[activeNode.id]?.dirty ?? false}
+          bookmarks={ui.bookmarks[activeNode.id] ?? []}
+          goto={goto && goto.nodeId === activeNode.id ? { line: goto.line, nonce: goto.nonce } : null}
+          onEdit={onEditBuf}
+          onSave={(id, c) => void onSaveNode(id, c)}
+          onToggleBookmark={onToggleBookmark}
+        />
       ) : (
         <section className="kd-view">
           <h2>{projects.find((p) => p.id === projectId)?.name ?? 'Kod'}</h2>
