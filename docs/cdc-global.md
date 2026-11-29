@@ -5,7 +5,8 @@ L'historique v1 est conservé sur la branche `archive/v1`. `AGENTS.md` fait foi 
 conventions de session ; ce document fixe le **quoi** et le **pourquoi**.
 
 État : étape 1 (fondations) mergée (#94) — infra `src/shared/`, launcher, registry 14 apps,
-polices, styles de base, squelette de tests.
+polices, styles de base, squelette de tests ; rework fonds du launcher + couleur d'identité
+par app mergé (#130, #131).
 
 ## 2.1 Vision et contraintes absolues
 
@@ -51,7 +52,8 @@ polices, styles de base, squelette de tests.
 - Composants transverses validés : AppShell (sidebar redimensionnable 180–440 px persistée
   `skouar:sidebarW`, header logo+nom, footer ⚙/thème), AppTile, `notify()` via événement
   `skouar:toast` (les listeners vivent dans les apps, pas sur le launcher → statut inline là-bas),
-  ColorSwatches, bouton thème avec thème système (`matchMedia`).
+  ColorSwatches (couleurs d'entités dans les apps), bouton thème clair / sombre / système
+  (`matchMedia`).
 
 ## 2.3 Lineup d'apps (validé)
 
@@ -68,14 +70,32 @@ compression), **Klevet** 🎤 (audio), **Arc'hant** 💰 (budget).
 - Marque Skouar : lapin teal (PNG embarqué), titre du launcher en Alegreya 900 `#faf6ed` avec
   point final en accent `#155B60`, sous-titre « Plein d'applications. Une seule place. »
 - Launcher : tuiles uniformes à bordure fine 1 px, numérotées 01, 02… en mono (coin haut droit),
-  logo en haut à gauche, tag « · … » après le nom, 4 tuiles max par ligne, fond personnalisable
-  (presets + scrim), recherche (focus auto sur `/`, Échap vide), compteur de résultats,
+  logo en haut à gauche, tag « · … » après le nom, 4 tuiles max par ligne, recherche (focus auto sur `/`,
+  Échap vide), compteur de résultats,
   réordonnancement par drag'n'drop (persistance `skouar:launcher:order`, un seul bouton
   « Réorganiser / Terminé », poignée ⋮⋮ sous le numéro, Alt+←/→ au clavier, « Réinitialiser l'ordre »,
   Échap quitte).
-- 13+ logos d'apps en duotone, une couleur propre par app.
+- Fonds du launcher (rework #130/#131) : 17 presets de fond — 10 statiques (5 unis, 3 dégradés,
+  2 motifs), chacun avec une vraie version claire ET une version sombre (les claires sont
+  volontairement assez saturées pour rester visibles) ; + 7 « lively » = vidéos WebM en boucle
+  (`public/launcher-bg/lively/lively-0N.webm`, 1–3 Mo chacune, ~15,6 Mo au total). Sélection en
+  un clic via des pastilles discrètes en bas de la page launcher, persistée `skouar:launcherBg`
+  (id du preset ; l'ancien format objet retombe sur le preset par défaut « Encre »). Une seule
+  vidéo est chargée à la fois (uniquement le preset actif, muted + loop + playsInline) et les vidéos
+  restent hors du précache PWA (servies à la demande) ; la vidéo s'arrête automatiquement à
+  l'ouverture d'une app (le launcher se démonte) ; `prefers-reduced-motion: reduce` → repli
+  statique sans vidéo. Chaque preset lively a un mode natif (clair/moyen/sombre) : si le mode
+  actif diffère, un voile CSS `brightness()` de ±20–30 % est appliqué à la vidéo, rien d'autre.
+  Scrim de lisibilité (`--launcher-scrim`) toujours appliqué par-dessus. Plus de personnalisation
+  couleur libre : le sélecteur d'accent du bouton thème et les options de fond (type/couleur/angle)
+  des Réglages n'existent plus. Boutons Réorganiser / Thème / Réglages en haut à droite du launcher.
+- 13+ logos d'apps en duotone ; la couleur propre de chaque app (champ `color` du registry) est
+  sa couleur d'identité : accent secondaire de l'app (`--accent`/`--accent-soft` posés par
+  AppShell) et teinte de sa tuile (`--app-c`, hover subtil en `color-mix`, contraste jamais
+  compromis).
 - Design visé (benchmark Raycast/Linear/Arc) : canvas sombre, niveaux de surface, bordures
-  hairline 1 px, une seule couleur d'accent (dérivés auto pour hover/sélection), grille d'espacement
+  hairline 1 px, la couleur d'accent suit l'app ouverte (son identité), dérivés auto
+  (`--accent-soft`) pour hover/sélection ; accent du launcher fixé à `#155b60`, grille d'espacement
   8 px, radius 4–16 px, labels/badges en mono, hovers par opacité, dark-first + `color-scheme`.
 
 ## 2.5 Règles de données — NON NÉGOCIABLES, posées avant tout code
@@ -140,7 +160,9 @@ compression), **Klevet** 🎤 (audio), **Arc'hant** 💰 (budget).
   guards pour `e.dataTransfer` et `URL.createObjectURL` ; DnD via
   `new Event('dragstart'/'drop', {bubbles:true, cancelable:true})`.
 - Suites en place : logique + smoke par app, `data-safety.test.ts` (`APP_DB_MAP` + régression
-  `kvOf`), `launcher-smoke` (14 tuiles), `launcher-order` + `launcher-reorder-smoke`.
+  `kvOf`), `launcher-smoke` (14 tuiles), `launcher-order` + `launcher-reorder-smoke`, `launcher-bg-logic`
+  + `launcher-bg-smoke` (17 presets, vidéos lively présentes 1–3 Mo et hors précache, sélecteur,
+  voile, repli reduced-motion).
 
 ## 2.8 Pièges connus
 
@@ -157,7 +179,7 @@ compression), **Klevet** 🎤 (audio), **Arc'hant** 💰 (budget).
   `zip.ts` (extrait de `apps/kod/zip`), `launcherOrder.ts`, `AppShell.tsx` + `useSidebarWidth.tsx`,
   `AppTile.tsx`, `notify.ts`, `ColorSwatches.tsx`, `ThemeButton.tsx` (thème système), `Settings.tsx`
   (réglages globaux + ZIP), `launcherBg.ts`, `fonts.ts`, `useDismiss.ts`.
-- Le launcher complet : recherche, tuiles numérotées + tags, fonds personnalisables,
+- Le launcher complet : recherche, tuiles numérotées + tags, fonds en presets (statiques + vidéos lively),
   réordonnancement DnD, tuiles « Bientôt », desktopOnly.
 - PWA + CI/CD : `vite.config.ts` (`base` `/skouar/` en CI), manifest/icônes, `scripts/gen-icons.mjs`,
   `.github/workflows/ci.yml` + `pages.yml` (présents dès le 1er commit).
