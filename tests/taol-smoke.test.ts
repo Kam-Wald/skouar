@@ -59,7 +59,7 @@ describe('Taol — fondations (smoke jsdom, CDC §1/§4.C/§12.A)', () => {
     expect(btn(div, 'Feuille Feuil 1')).toBeTruthy()
     expect(btn(div, 'Cellule A2')?.textContent).toBe('Ana')
     expect(btn(div, 'Cellule B2')?.textContent).toBe('15')
-    expect(btn(div, 'Cellule B4')?.textContent).toBe('=MOYENNE(B2:B3)')
+    expect(btn(div, 'Cellule B4')?.textContent).toBe('13.5')
 
     await click(React, btn(div, 'Cellule B2')!)
     await flush(React, 40)
