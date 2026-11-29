@@ -30,7 +30,7 @@ if (typeof Blob !== 'undefined' && !(Blob.prototype as unknown as { stream?: unk
 }
 import { zipFiles, unzipFiles, entryText } from '../src/shared/zip'
 import { exportBackup, importBackup } from '../src/shared/backup'
-import { BG_PRESETS, launcherBgCss, saveLauncherBg, loadLauncherBg } from '../src/shared/launcherBg'
+import { BG_PRESETS, getPreset, launcherBgCss, loadLauncherBgId, saveLauncherBgId } from '../src/shared/launcherBg'
 
 describe('zip roundtrip', () => {
   it('zipFiles/unzipFiles : aller-retour fidèle', async () => {
@@ -88,30 +88,36 @@ describe('backup global', () => {
 })
 
 describe('launcherBg', () => {
-  it('save/load + css des 4 types', () => {
-    saveLauncherBg(null)
-    expect(loadLauncherBg()).toBeNull()
-    expect(launcherBgCss(null)).toBeUndefined()
-    saveLauncherBg({ type: 'solid', c1: '#123456', c2: '#000000', angle: 135 })
-    expect(loadLauncherBg()?.type).toBe('solid')
-    expect(launcherBgCss(loadLauncherBg())).toBe('linear-gradient(var(--launcher-scrim), var(--launcher-scrim)), #123456')
-    saveLauncherBg({ type: 'gradient', c1: '#111111', c2: '#155b60', angle: 90 })
-    expect(launcherBgCss(loadLauncherBg())).toBe('linear-gradient(var(--launcher-scrim), var(--launcher-scrim)), linear-gradient(90deg, #111111, #155b60)')
-    saveLauncherBg({ type: 'dots', c1: '#ffffff', c2: '#0b0f19', angle: 0 })
-    expect(launcherBgCss(loadLauncherBg())).toContain('radial-gradient')
-    saveLauncherBg({ type: 'grid', c1: '#ffffff', c2: '#0b0f19', angle: 0 })
-    expect(launcherBgCss(loadLauncherBg())).toContain('linear-gradient')
-    saveLauncherBg({ type: 'waves', c1: '#ffffff', c2: '#0b0f19', angle: 0 })
-    expect(launcherBgCss(loadLauncherBg())).toContain('repeating-linear-gradient')
-    saveLauncherBg({ type: 'rings', c1: '#ffffff', c2: '#0b0f19', angle: 0 })
-    expect(launcherBgCss(loadLauncherBg())).toContain('repeating-radial-gradient')
-    saveLauncherBg(null)
+  it('save/load id + css statique par mode (scrim inclus)', () => {
+    saveLauncherBgId(null)
+    expect(loadLauncherBgId()).toBe(BG_PRESETS[0].id)
+    saveLauncherBgId('encre')
+    expect(loadLauncherBgId()).toBe('encre')
+    const encreDark = launcherBgCss(loadLauncherBgId(), 'dark')
+    expect(encreDark).toContain('var(--launcher-scrim)')
+    expect(encreDark).toContain('#0b0f19')
+    saveLauncherBgId('aube')
+    expect(launcherBgCss(loadLauncherBgId(), 'light')).toContain('linear-gradient(135deg, #e0e7ff, #fdf2f8)')
+    saveLauncherBgId('points')
+    expect(launcherBgCss(loadLauncherBgId(), 'dark')).toContain('radial-gradient')
+    saveLauncherBgId('grille')
+    expect(launcherBgCss(loadLauncherBgId(), 'light')).toContain('#f8fafc')
+    saveLauncherBgId('id-inconnu')
+    expect(loadLauncherBgId()).toBe(BG_PRESETS[0].id)
   })
 
-  it('BG_PRESETS : 16 presets, tous avec voile de lisibilité', () => {
-    expect(BG_PRESETS.length).toBe(16)
+  it('BG_PRESETS : 17 presets (10 statiques + 7 lively), css toujours avec voile de lisibilité', () => {
+    expect(BG_PRESETS.length).toBe(17)
+    expect(BG_PRESETS.filter((p) => p.kind === 'static').length).toBe(10)
+    expect(BG_PRESETS.filter((p) => p.kind === 'lively').length).toBe(7)
     for (const p of BG_PRESETS) {
-      expect(launcherBgCss(p.bg)).toContain('var(--launcher-scrim)')
+      expect(launcherBgCss(p.id, 'light')).toContain('var(--launcher-scrim)')
+      expect(launcherBgCss(p.id, 'dark')).toContain('var(--launcher-scrim)')
+      if (p.kind === 'lively') expect(p.src.endsWith('.webm')).toBe(true)
+      else {
+        expect(p.light).not.toBe(p.dark)
+        expect(getPreset(p.id).id).toBe(p.id)
+      }
     }
   })
 })

@@ -3,6 +3,7 @@ import { lazy, type ComponentType, type LazyExoticComponent } from 'react'
 export interface AppMeta {
   id: string
   name: string
+  color: string
   description: string
   tag: string
   icon: string
@@ -15,6 +16,7 @@ export interface AppMeta {
 export const apps: AppMeta[] = [
   {
     id: 'karneto',
+    color: '#0284c7',
     name: 'Karneto',
     description: 'Pages et bases de données type Notion : blocs riches, vues de BDD, graphe de liens, rappels, templates, import/export.',
     tag: 'notes & bdd',
@@ -23,6 +25,7 @@ export const apps: AppMeta[] = [
   },
   {
     id: 'skrid',
+    color: '#d97706',
     name: 'Skrid',
     description: 'Traitement de texte léger, pensé pour écrire un livre (chapitres, compteurs, export PDF).',
     tag: 'écriture',
@@ -31,6 +34,7 @@ export const apps: AppMeta[] = [
   },
   {
     id: 'marge',
+    color: '#dc2626',
     name: 'Marge',
     description:
       'Visionneuse et annotatrice de PDF : lecture, recherche, surlignage, signature, fusion et gestion des pages.',
@@ -41,6 +45,7 @@ export const apps: AppMeta[] = [
   },
   {
     id: 'skeud',
+    color: '#059669',
     name: 'Skeud',
     description: 'Visionneuse + retouche d’images (recadrage, filtres, cadres, traitement par lot).',
     tag: 'photos',
@@ -49,6 +54,7 @@ export const apps: AppMeta[] = [
   },
   {
     id: 'kod',
+    color: '#1e293b',
     name: 'Kod',
     description: 'Éditeur de code léger : coloration, onglets, arbre de fichiers, recherche.',
     tag: 'éditeur de code',
@@ -57,6 +63,7 @@ export const apps: AppMeta[] = [
   },
   {
     id: 'cockpit',
+    color: '#ea580c',
     name: 'Cockpit',
     description: 'Pilotage de ta journée : minuteurs Pomodoro, suivi du temps, kanban, matrice urgent/important, rituels.',
     tag: 'productivité & focus',
@@ -65,6 +72,7 @@ export const apps: AppMeta[] = [
   },
   {
     id: 'unvez',
+    color: '#0891b2',
     name: 'Unvez',
     description: 'Calculatrices et convertisseur d’unités, avec mémos enregistrés classables en dossiers.',
     tag: 'unités & calcul',
@@ -74,6 +82,7 @@ export const apps: AppMeta[] = [
   },
   {
     id: 'taol',
+    color: '#7c3aed',
     name: 'Taol',
     description: 'Tableur local : formules (SOMME, MOYENNE, SI…), multi-feuilles, export CSV, impression.',
     tag: 'tableur',
@@ -82,6 +91,7 @@ export const apps: AppMeta[] = [
   },
   {
     id: 'fichorama',
+    color: '#eab308',
     name: 'Fichorama',
     description: 'Fiches de notation personnalisables pour tout ce que tu aimes : films, livres, restos, jeux…',
     tag: 'fiches & notation',
@@ -91,6 +101,7 @@ export const apps: AppMeta[] = [
   },
   {
     id: 'racine',
+    color: '#14b8a6',
     name: 'Racine',
     description: 'Journal de suivi santé et humeur, 100 % local.',
     tag: 'santé & humeur',
@@ -101,6 +112,7 @@ export const apps: AppMeta[] = [
   },
   {
     id: 'tres',
+    color: '#db2777',
     name: 'Tres',
     description: 'Dessin & présentations : formes, flèches, diapos, export SVG/PNG.',
     tag: 'dessin & vectoriel',
@@ -110,6 +122,7 @@ export const apps: AppMeta[] = [
   },
   {
     id: 'kemm',
+    color: '#0d9488',
     name: 'Kemm',
     description: 'Convertisseur multiformat + compression de fichiers (images, audio, documents, ZIP…).',
     tag: 'fichiers & zip',
@@ -119,6 +132,7 @@ export const apps: AppMeta[] = [
   },
   {
     id: 'klevet',
+    color: '#4338ca',
     name: 'Klevet',
     description: 'Édition audio (façon Audacity-lite) : enregistrer au micro, couper, gain, fondus, export WAV.',
     tag: 'audio',
@@ -128,6 +142,7 @@ export const apps: AppMeta[] = [
   },
   {
     id: 'archant',
+    color: '#16a34a',
     name: "Arc'hant",
     description: 'Budget perso : comptes, catégories, graphiques mensuels, export CSV.',
     tag: 'budget',

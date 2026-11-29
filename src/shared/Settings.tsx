@@ -1,11 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import ColorSwatches from './ColorSwatches'
-import { BG_PRESETS, launcherBgCss, loadLauncherBg, saveLauncherBg, type LauncherBg } from './launcherBg'
 import { exportBackup, importBackup, snapshotBeforeImport } from './backup'
 import { APP_DB_MAP, deleteDatabaseSafe } from './db'
 import { notify } from './notify'
 import { useDismiss } from './useDismiss'
-import { ACCENTS, applyTheme, getAccent, getTheme, type ThemeChoice } from './ThemeButton'
+import { applyTheme, getTheme, type ThemeChoice } from './ThemeButton'
 
 export const SETTINGS_EVENT = 'skouar:settings'
 const KEY = 'skouar:settings'
@@ -45,17 +43,12 @@ interface Props {
 export default function SettingsButton({ appId, appName, panel }: Props) {
   const [open, setOpen] = useState(false)
   const [theme, setTheme] = useState(getTheme())
-  const [accent, setAccent] = useState(getAccent())
   const [sideW, setSideW] = useState(() => {
     const v = Number(localStorage.getItem('skouar:sidebarW'))
     return Number.isFinite(v) && v >= 180 && v <= 440 ? v : 240
   })
   const [armed, setArmed] = useState(false)
   const [tab, setTab] = useState<'global' | 'app'>('global')
-  const [bgType, setBgType] = useState<'none' | LauncherBg['type']>('none')
-  const [bgC1, setBgC1] = useState('#0b0f19')
-  const [bgC2, setBgC2] = useState('#155b60')
-  const [bgAngle, setBgAngle] = useState(135)
   const [armedBackup, setArmedBackup] = useState(false)
   const backupRef = useRef<HTMLInputElement>(null)
 
@@ -64,21 +57,14 @@ export default function SettingsButton({ appId, appName, panel }: Props) {
   useEffect(() => {
     if (!open) return
     setTheme(getTheme())
-    setAccent(getAccent())
     setArmed(false)
     setTab('global')
-    const bg = loadLauncherBg()
-    setBgType(bg ? bg.type : 'none')
-    setBgC1(bg?.c1 ?? '#0b0f19')
-    setBgC2(bg?.c2 ?? '#155b60')
-    setBgAngle(bg?.angle ?? 135)
     setArmedBackup(false)
   }, [open, appId])
 
-  const choose = (t: ThemeChoice, a: string): void => {
-    applyTheme(t, a)
+  const choose = (t: ThemeChoice): void => {
+    applyTheme(t)
     setTheme(t)
-    setAccent(a)
   }
 
   const wipeApp = async (): Promise<void> => {
@@ -97,14 +83,6 @@ export default function SettingsButton({ appId, appName, panel }: Props) {
       if (k && k.startsWith(`skouar:${appId}`)) localStorage.removeItem(k)
     }
     location.reload()
-  }
-
-  const applyBg = (type: 'none' | LauncherBg['type'], c1 = bgC1, c2 = bgC2, angle = bgAngle): void => {
-    setBgType(type)
-    setBgC1(c1)
-    setBgC2(c2)
-    setBgAngle(angle)
-    saveLauncherBg(type === 'none' ? null : { type, c1, c2, angle })
   }
 
   const doExport = async (): Promise<void> => {
@@ -166,27 +144,15 @@ export default function SettingsButton({ appId, appName, panel }: Props) {
             <section>
               <h3>🌐 Général — tout Skouar</h3>
               <div className="theme-row">
-                <button className={`db-btn${theme === 'system' ? ' active' : ''}`} onClick={() => choose('system', accent)}>
+                <button className={`db-btn${theme === 'system' ? ' active' : ''}`} onClick={() => choose('system')}>
                   🖥️ Système
                 </button>
-                <button className={`db-btn${theme === 'light' ? ' active' : ''}`} onClick={() => choose('light', accent)}>
+                <button className={`db-btn${theme === 'light' ? ' active' : ''}`} onClick={() => choose('light')}>
                   ☀️ Clair
                 </button>
-                <button className={`db-btn${theme === 'dark' ? ' active' : ''}`} onClick={() => choose('dark', accent)}>
+                <button className={`db-btn${theme === 'dark' ? ' active' : ''}`} onClick={() => choose('dark')}>
                   🌙 Sombre
                 </button>
-              </div>
-              <div className="emoji-colors">
-                {ACCENTS.map((a) => (
-                  <button
-                    key={a}
-                    className={`emoji-color${accent === a ? ' active' : ''}`}
-                    style={{ backgroundColor: a }}
-                    title={a}
-                    aria-label={`Accent ${a}`}
-                    onClick={() => choose(theme, a)}
-                  />
-                ))}
               </div>
               <label className="settings-field">
                 <span>Largeur de la barre latérale par défaut (px)</span>
@@ -202,68 +168,9 @@ export default function SettingsButton({ appId, appName, panel }: Props) {
                   }}
                 />
               </label>
-              <label className="settings-field">
-                <span>Fond du launcher</span>
-                <select
-                  value={bgType}
-                  onChange={(e) => applyBg(e.target.value as 'none' | LauncherBg['type'])}
-                >
-                  <option value="none">Thème (défaut)</option>
-                  <option value="solid">Couleur unie</option>
-                  <option value="gradient">Dégradé</option>
-                  <option value="dots">Points</option>
-                  <option value="grid">Grille</option>
-                  <option value="waves">Vagues</option>
-                  <option value="rings">Anneaux</option>
-                </select>
-              </label>
-              <div className="settings-field">
-                <span>Pré-réglages</span>
-                <div className="bg-presets">
-                  <button
-                    type="button"
-                    className={`bg-preset${bgType === 'none' ? ' active' : ''}`}
-                    onClick={() => applyBg('none')}
-                  >
-                    Aucun
-                  </button>
-                  {BG_PRESETS.map((p) => (
-                    <button
-                      key={p.name}
-                      type="button"
-                      className={`bg-preset${bgType === p.bg.type && bgC1 === p.bg.c1 && bgC2 === p.bg.c2 && bgAngle === p.bg.angle ? ' active' : ''}`}
-                      onClick={() => applyBg(p.bg.type, p.bg.c1, p.bg.c2, p.bg.angle)}
-                    >
-                      <span className="sw" style={{ background: launcherBgCss(p.bg) }} aria-hidden />
-                      {p.name}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              {bgType !== 'none' && (
-                <>
-                  <div className="settings-field">
-                    <span>{bgType === 'gradient' ? 'Couleur de départ' : bgType === 'solid' ? 'Couleur' : 'Couleur des motifs'}</span>
-                    <ColorSwatches value={bgC1} onChange={(c) => applyBg(bgType, c)} title="Couleur principale" />
-                  </div>
-                  {bgType !== 'solid' && (
-                    <div className="settings-field">
-                      <span>{bgType === 'gradient' ? 'Couleur d’arrivée' : 'Couleur de fond'}</span>
-                      <ColorSwatches value={bgC2} onChange={(c) => applyBg(bgType, bgC1, c)} title="Couleur de fond" />
-                    </div>
-                  )}
-                  {bgType === 'gradient' && (
-                    <label className="settings-field">
-                      <span>Angle du dégradé</span>
-                      <select value={bgAngle} onChange={(e) => applyBg(bgType, bgC1, bgC2, Number(e.target.value))}>
-                        {[0, 45, 90, 135, 180].map((a) => (
-                          <option key={a} value={a}>{a}°</option>
-                        ))}
-                      </select>
-                    </label>
-                  )}
-                </>
-              )}
+              <p className="settings-muted">
+                Fond du launcher : choisis parmi les 17 presets (statiques + vidéos) directement sur la page d'accueil, en bas — un clic, c'est enregistré.
+              </p>
               <div className="settings-sep" />
               <button className="db-btn" onClick={() => void doExport()}>
                 💾 Exporter toutes mes données (ZIP)

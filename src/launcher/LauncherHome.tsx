@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { Link } from 'react-router-dom'
 import AppTile from '../shared/AppTile'
-import { launcherBgCss, loadLauncherBg, type LauncherBg } from '../shared/launcherBg'
+import { BG_PRESETS, ensureLauncherBgPersisted, getPreset, launcherBgCss, livelyVeil, loadLauncherBgId, presetSwatch, saveLauncherBgId, type BgMode } from '../shared/launcherBg'
+import { getTheme, resolveTheme } from '../shared/ThemeButton'
 import { applyOrder, loadLauncherOrder, moveId, resetLauncherOrder, saveLauncherOrder } from '../shared/launcherOrder'
 import { apps, type AppMeta } from '../apps/registry'
 import ThemeButton from '../shared/ThemeButton'
@@ -17,7 +18,9 @@ function isHiddenOnMobile(a: AppMeta): boolean {
 
 export default function LauncherHome() {
   const [q, setQ] = useState('')
-  const [bg, setBg] = useState<LauncherBg | null>(() => loadLauncherBg())
+  const [bgId, setBgId] = useState<string>(() => loadLauncherBgId())
+  const [mode, setMode] = useState<BgMode>(() => resolveTheme(getTheme()))
+  const [reduced, setReduced] = useState<boolean>(() => !!window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)
   const [edit, setEdit] = useState(false)
   const [order, setOrder] = useState<string[]>(() => loadLauncherOrder())
   const [dragId, setDragId] = useState<string | null>(null)
@@ -32,9 +35,25 @@ export default function LauncherHome() {
     statusTimer.current = setTimeout(() => setStatus(''), 2500)
   }
   useEffect(() => {
-    const on = () => setBg(loadLauncherBg())
+    const on = () => {
+      setBgId(loadLauncherBgId())
+      setMode(resolveTheme(getTheme()))
+    }
     window.addEventListener('skouar:settings', on)
-    return () => window.removeEventListener('skouar:settings', on)
+    const mqTheme = window.matchMedia ? window.matchMedia('(prefers-color-scheme: light)') : null
+    const mqMotion = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null
+    const onTheme = () => setMode(resolveTheme(getTheme()))
+    const onMotion = () => setReduced(!!mqMotion?.matches)
+    if (mqTheme?.addEventListener) mqTheme.addEventListener('change', onTheme)
+    if (mqMotion?.addEventListener) mqMotion.addEventListener('change', onMotion)
+    return () => {
+      window.removeEventListener('skouar:settings', on)
+      if (mqTheme?.removeEventListener) mqTheme.removeEventListener('change', onTheme)
+      if (mqMotion?.removeEventListener) mqMotion.removeEventListener('change', onMotion)
+    }
+  }, [])
+  useEffect(() => {
+    ensureLauncherBgPersisted()
   }, [])
   useEffect(() => {
     let alive = true
@@ -98,8 +117,24 @@ export default function LauncherHome() {
     }
   }
 
+  const preset = getPreset(bgId)
+  const veil = preset.kind === 'lively' ? livelyVeil(preset, mode) : ''
+
   return (
-    <div className="launcher" style={bg ? { background: launcherBgCss(bg) } : undefined}>
+    <div className="launcher" style={{ background: launcherBgCss(bgId, mode) }}>
+      {preset.kind === 'lively' && !reduced && (
+        <video
+          className="launcher-video"
+          src={preset.src}
+          autoPlay
+          muted
+          loop
+          playsInline
+          preload="auto"
+          aria-hidden="true"
+          style={veil ? { filter: veil } : undefined}
+        />
+      )}
       <a className="skip-link" href="#launcher-main">
         Aller au contenu
       </a>
@@ -217,6 +252,25 @@ export default function LauncherHome() {
         ))}
         {visible.length === 0 && <p className="launcher-subtitle">Aucune app ne correspond à « {q} ».</p>}
       </main>
+      <div className="launcher-bg-picker" role="radiogroup" aria-label="Fond du launcher">
+        {BG_PRESETS.map((p) => (
+          <button
+            key={p.id}
+            type="button"
+            role="radio"
+            aria-checked={bgId === p.id}
+            className={`bg-dot${bgId === p.id ? ' on' : ''}${p.kind === 'lively' ? ' lively' : ''}`}
+            style={{ background: presetSwatch(p.id, mode) }}
+            title={p.name}
+            onClick={() => {
+              saveLauncherBgId(p.id)
+              setBgId(p.id)
+            }}
+          >
+            {p.kind === 'lively' && <span aria-hidden="true">▶</span>}
+          </button>
+        ))}
+      </div>
       <footer className="launcher-footer">
         Local-first : tes données restent sur cet appareil.
       </footer>

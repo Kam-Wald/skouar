@@ -1,60 +1,126 @@
-export interface LauncherBg {
-  type: 'solid' | 'gradient' | 'dots' | 'grid' | 'waves' | 'rings'
-  c1: string
-  c2: string
-  angle: number
-}
-
 const KEY = 'skouar:launcherBg'
+const BASE = import.meta.env.BASE_URL
 
-export function loadLauncherBg(): LauncherBg | null {
-  try {
-    const v = JSON.parse(localStorage.getItem(KEY) ?? 'null')
-    if (!v || typeof v !== 'object') return null
-    if (!['solid', 'gradient', 'dots', 'grid', 'waves', 'rings'].includes(v.type)) return null
-    return { type: v.type, c1: String(v.c1 ?? '#0b0f19'), c2: String(v.c2 ?? '#155b60'), angle: Number(v.angle ?? 135) }
-  } catch {
-    return null
-  }
+export type BgMode = 'light' | 'dark'
+export type LivelyNative = 'light' | 'medium' | 'dark'
+
+export interface StaticBgPreset {
+  kind: 'static'
+  id: string
+  name: string
+  /** fond CSS complet par mode (sans scrim) */
+  light: string
+  dark: string
 }
 
-export function saveLauncherBg(bg: LauncherBg | null): void {
-  if (bg) localStorage.setItem(KEY, JSON.stringify(bg))
-  else localStorage.removeItem(KEY)
+export interface LivelyBgPreset {
+  kind: 'lively'
+  id: string
+  name: string
+  src: string
+  native: LivelyNative
+  /** fond de repli (statique) derrière la vidéo */
+  fallback: { light: string; dark: string }
+}
+
+export type BgPreset = StaticBgPreset | LivelyBgPreset
+
+const solid = (dark: string, light: string): { light: string; dark: string } => ({ light, dark })
+
+/** 10 presets statiques : 5 unis, 3 dégradés, 2 motifs — chaque preset a sa version claire ET sombre */
+export const BG_PRESETS: BgPreset[] = [
+  { kind: 'static', id: 'encre', name: 'Encre', ...solid('#0b0f19', '#f6f8fb') },
+  { kind: 'static', id: 'ardoise', name: 'Ardoise', ...solid('#1e293b', '#eef2f7') },
+  { kind: 'static', id: 'foret', name: 'Forêt', ...solid('#052e16', '#ecfdf5') },
+  { kind: 'static', id: 'bordeaux', name: 'Bordeaux', ...solid('#4c0519', '#fdf2f6') },
+  { kind: 'static', id: 'sable', name: 'Sable', ...solid('#422006', '#fdf9ec') },
+  {
+    kind: 'static',
+    id: 'aube',
+    name: 'Aube',
+    light: 'linear-gradient(135deg, #e0e7ff, #fdf2f8)',
+    dark: 'linear-gradient(135deg, #1e1b4b, #0b0f19)'
+  },
+  {
+    kind: 'static',
+    id: 'sunset',
+    name: 'Coucher de soleil',
+    light: 'linear-gradient(135deg, #ffedd5, #fce7f3)',
+    dark: 'linear-gradient(135deg, #7c2d12, #831843)'
+  },
+  {
+    kind: 'static',
+    id: 'ocean',
+    name: 'Océan',
+    light: 'linear-gradient(140deg, #cffafe, #e0f2fe)',
+    dark: 'linear-gradient(140deg, #082f49, #164e63)'
+  },
+  {
+    kind: 'static',
+    id: 'points',
+    name: 'Points',
+    light: 'radial-gradient(circle, rgba(100,116,139,0.28) 1.5px, transparent 1.7px) 0 0 / 22px 22px, #f8fafc',
+    dark: 'radial-gradient(circle, rgba(148,163,184,0.35) 1.5px, transparent 1.7px) 0 0 / 22px 22px, #0b0f19'
+  },
+  {
+    kind: 'static',
+    id: 'grille',
+    name: 'Grille',
+    light:
+      'linear-gradient(rgba(15,23,42,0.07) 1px, transparent 1px) 0 0 / 28px 28px, linear-gradient(90deg, rgba(15,23,42,0.07) 1px, transparent 1px) 0 0 / 28px 28px, #f8fafc',
+    dark: 'linear-gradient(rgba(148,163,184,0.16) 1px, transparent 1px) 0 0 / 28px 28px, linear-gradient(90deg, rgba(148,163,184,0.16) 1px, transparent 1px) 0 0 / 28px 28px, #0b0f19'
+  },
+  // 7 presets « lively » : vidéos en boucle chargées à la demande (public/launcher-bg/lively/)
+  ...(['lively-01', 'lively-02', 'lively-03', 'lively-04', 'lively-05', 'lively-06', 'lively-07'] as const).map((id, i): LivelyBgPreset => ({
+    kind: 'lively',
+    id,
+    name: `Lively ${i + 1}`,
+    src: `${BASE}launcher-bg/lively/${id}.webm`,
+    native: 'medium',
+    fallback: solid('#111827', '#eef2f7')
+  }))
+]
+
+export function getPreset(id: string | null): BgPreset {
+  return BG_PRESETS.find((p) => p.id === id) ?? BG_PRESETS[0]
+}
+
+export function loadLauncherBgId(): string {
+  const v = localStorage.getItem(KEY)
+  if (v && BG_PRESETS.some((p) => p.id === v)) return v
+  return BG_PRESETS[0].id
+}
+
+export function saveLauncherBgId(id: string | null): void {
+  if (id && BG_PRESETS.some((p) => p.id === id)) localStorage.setItem(KEY, id)
+  else localStorage.setItem(KEY, BG_PRESETS[0].id)
   window.dispatchEvent(new CustomEvent('skouar:settings'))
 }
 
-export interface BgPreset {
-  name: string
-  bg: LauncherBg
+/** persiste le preset par défaut au premier lancement, pour que la sélection soit toujours persistée */
+export function ensureLauncherBgPersisted(): void {
+  if (!localStorage.getItem(KEY)) localStorage.setItem(KEY, BG_PRESETS[0].id)
 }
 
-export const BG_PRESETS: BgPreset[] = [
-  { name: 'Nuit teal', bg: { type: 'gradient', c1: '#0b0f19', c2: '#155b60', angle: 135 } },
-  { name: 'Brume', bg: { type: 'gradient', c1: '#1a2334', c2: '#0b0f19', angle: 160 } },
-  { name: 'Aube', bg: { type: 'gradient', c1: '#c7d2fe', c2: '#f4f6fb', angle: 120 } },
-  { name: 'Sunset', bg: { type: 'gradient', c1: '#3b0764', c2: '#9a3412', angle: 120 } },
-  { name: 'Forêt', bg: { type: 'gradient', c1: '#052e16', c2: '#14532d', angle: 140 } },
-  { name: 'Encre', bg: { type: 'solid', c1: '#0b0f19', c2: '#155b60', angle: 135 } },
-  { name: 'Points violets', bg: { type: 'dots', c1: '#a78bfa', c2: '#17101f', angle: 0 } },
-  { name: 'Grille ardoise', bg: { type: 'grid', c1: '#334155', c2: '#0f172a', angle: 0 } },
-  { name: 'Océan', bg: { type: 'gradient', c1: '#164e63', c2: '#0891b2', angle: 140 } },
-  { name: 'Minuit', bg: { type: 'gradient', c1: '#020617', c2: '#1e1b4b', angle: 160 } },
-  { name: 'Corail', bg: { type: 'gradient', c1: '#9f1239', c2: '#fb7185', angle: 120 } },
-  { name: 'Menthe', bg: { type: 'gradient', c1: '#d1fae5', c2: '#34d399', angle: 130 } },
-  { name: 'Vagues teal', bg: { type: 'waves', c1: '#2dd4bf', c2: '#042f2e', angle: 0 } },
-  { name: 'Vagues corail', bg: { type: 'waves', c1: '#fda4af', c2: '#4c0519', angle: 0 } },
-  { name: 'Anneaux violets', bg: { type: 'rings', c1: '#c4b5fd', c2: '#1e1b4b', angle: 0 } },
-  { name: 'Anneaux or', bg: { type: 'rings', c1: '#fde047', c2: '#422006', angle: 0 } }
-]
+const scrim = 'linear-gradient(var(--launcher-scrim), var(--launcher-scrim))'
 
-export function launcherBgCss(bg: LauncherBg | null): string | undefined {
-  if (!bg) return undefined
-  const scrim = 'linear-gradient(var(--launcher-scrim), var(--launcher-scrim))'
-  if (bg.type === 'solid') return `${scrim}, ${bg.c1}`
-  if (bg.type === 'gradient') return `${scrim}, linear-gradient(${bg.angle}deg, ${bg.c1}, ${bg.c2})`
-  if (bg.type === 'dots') return `${scrim}, radial-gradient(circle, ${bg.c1} 1.6px, transparent 1.8px) 0 0 / 22px 22px, ${bg.c2}`
-  if (bg.type === 'waves') return `${scrim}, repeating-linear-gradient(45deg, ${bg.c1} 0 14px, transparent 14px 30px), ${bg.c2}`
-  if (bg.type === 'rings') return `${scrim}, repeating-radial-gradient(circle at 32% 28%, ${bg.c1} 0 12px, transparent 12px 46px), ${bg.c2}`
-  return `${scrim}, linear-gradient(${bg.c1} 1px, transparent 1px) 0 0 / 28px 28px, linear-gradient(90deg, ${bg.c1} 1px, transparent 1px) 0 0 / 28px 28px, ${bg.c2}`
+/** CSS de fond d'un preset statique (scrim de lisibilité inclus) pour le mode donné */
+export function launcherBgCss(id: string | null, mode: BgMode): string {
+  const p = getPreset(id)
+  if (p.kind === 'lively') return `${scrim}, ${p.fallback[mode]}`
+  return `${scrim}, ${p[mode]}`
+}
+
+/** voile de luminosité (±20–30 %) à appliquer sur la vidéo quand le mode actif diffère du mode natif */
+export function livelyVeil(p: LivelyBgPreset, mode: BgMode): string {
+  if (p.native === mode) return ''
+  if (mode === 'dark') return p.native === 'light' ? 'brightness(0.72)' : 'brightness(0.8)'
+  return p.native === 'dark' ? 'brightness(1.28)' : 'brightness(1.2)'
+}
+
+/** aperçu (pastille) d'un preset dans le sélecteur */
+export function presetSwatch(id: string | null, mode: BgMode): string {
+  const p = getPreset(id)
+  if (p.kind === 'lively') return mode === 'dark' ? 'linear-gradient(135deg, #312e81, #6d28d9)' : 'linear-gradient(135deg, #c7d2fe, #a78bfa)'
+  return p[mode]
 }
