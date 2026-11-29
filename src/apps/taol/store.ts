@@ -1,5 +1,6 @@
 import { createAppDb, uid, kvOf } from '../../shared/db'
 import type { Sheet, Workbook } from './models'
+import { recalcWorkbook } from './logic'
 
 export { uid }
 
@@ -69,6 +70,7 @@ async function migrateV1(): Promise<void> {
         createdAt: Date.now(),
         updatedAt: Date.now()
       }
+      recalcWorkbook(wb)
       await kv.saveKV(wbKey(wb.id), wb)
       await kv.saveKV(ORDER_KEY, [wb.id])
       await kv.saveKV(ACTIVE_KEY, wb.id)
@@ -93,8 +95,10 @@ export async function loadState(): Promise<TaolState> {
   try {
     await migrateV1()
     const wbs = await listWorkbooks()
+    for (const w of wbs) recalcWorkbook(w)
     if (wbs.length === 0) {
       const wb = seedWorkbook()
+      recalcWorkbook(wb)
       await kv.saveKV(wbKey(wb.id), wb)
       await kv.saveKV(ORDER_KEY, [wb.id])
       await kv.saveKV(ACTIVE_KEY, wb.id)
