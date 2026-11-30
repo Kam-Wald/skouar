@@ -35,3 +35,12 @@ export async function fileToDataUrlResized(file: File, maxBytes = MAX_PHOTO_BYTE
     return raw
   }
 }
+
+export async function fileToDataUrlChecked(file: File, maxBytes = MAX_PHOTO_BYTES): Promise<string> {
+  if (file.type.startsWith('image/')) return fileToDataUrlResized(file, maxBytes)
+  if (file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')) {
+    if (file.size > maxBytes) throw new Error('Fichier trop volumineux (8 Mo maximum)')
+    return readAsDataUrl(file)
+  }
+  throw new Error('Seules les images et les PDF sont acceptés')
+}

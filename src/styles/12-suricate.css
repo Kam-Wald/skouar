@@ -611,3 +611,73 @@
   color: var(--muted);
   margin: 14px 0 4px;
 }
+
+/* SU4 — Santé */
+.sr-btn-alert {
+  border-color: #dc2626;
+  color: #dc2626;
+  font-weight: 600;
+}
+.sr-year {
+  margin-top: 10px;
+}
+.sr-event {
+  margin: 8px 0;
+  padding: 12px 14px;
+}
+.sr-event-head {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  flex-wrap: wrap;
+}
+.sr-chip-kind {
+  background: var(--accent);
+  color: #fff;
+  border-radius: 999px;
+  padding: 2px 10px;
+  font-size: 12px;
+}
+.sr-event-line {
+  margin: 4px 0;
+  font-size: 14px;
+}
+.sr-event-img {
+  max-width: 100%;
+  max-height: 280px;
+  margin-top: 8px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+}
+.sr-sched {
+  align-items: flex-start;
+}
+.sr-sched-actions {
+  display: flex;
+  gap: 6px;
+  margin-left: auto;
+  flex: none;
+}
+.sr-badge-ok {
+  background: #16a34a;
+  color: #fff;
+  border-radius: 999px;
+  padding: 2px 10px;
+  font-size: 12px;
+}
+.sr-sig {
+  display: flex;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+  align-items: flex-start;
+}
+.sr-sig:last-child {
+  border-bottom: none;
+}
+.sr-sig-delay {
+  color: #dc2626;
+  font-weight: 600;
+  margin: 2px 0;
+  font-size: 14px;
+}
