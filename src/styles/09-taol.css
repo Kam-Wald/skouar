@@ -105,3 +105,83 @@
 .tl-muted {
   color: var(--muted);
 }
+
+.tl-fbar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 2px 6px;
+}
+.tl-fx {
+  color: var(--muted);
+  font-style: italic;
+  font-size: 12px;
+}
+.tl-fkey {
+  min-width: 44px;
+  font-size: 12px;
+  color: var(--muted);
+  border-right: 1px solid var(--border);
+  padding-right: 6px;
+}
+.tl-fbar input {
+  flex: 1;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  min-height: 28px;
+}
+.tl-celledit {
+  width: 100%;
+  min-width: 72px;
+  min-height: 24px;
+  border: 0;
+  outline: 2px solid var(--accent);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  padding: 2px 6px;
+}
+.tl-cell.sel {
+  background: var(--accent-soft);
+}
+.tl-colhead.sel,
+.tl-rowhead.sel {
+  background: var(--accent-soft);
+  color: var(--text);
+  font-weight: 600;
+}
+.tl-pop {
+  position: absolute;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  min-width: 240px;
+}
+.tl-pop textarea {
+  width: 100%;
+  font: inherit;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.tl-statbtn {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  cursor: pointer;
+  padding: 0;
+}
+.tl-statbtn:hover {
+  color: var(--text);
+}
