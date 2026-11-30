@@ -53,7 +53,7 @@ describe('Launcher — réorganisation des tuiles (smoke jsdom)', () => {
     await React.act(async () => {
       btnByText(div, 'Réorganiser').click()
     })
-    expect(div.querySelectorAll('.app-tile-grip').length).toBe(13)
+    expect(div.querySelectorAll('.app-tile-grip').length).toBe(14)
     const btn = btnByText(div, 'Terminé')
     expect(btn.classList.contains('active')).toBe(true)
     expect(div.querySelector('.launcher-editbar')).toBeTruthy()
