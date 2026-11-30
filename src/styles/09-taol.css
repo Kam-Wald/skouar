@@ -442,3 +442,120 @@
   color: var(--muted);
   margin: 0 6px;
 }
+
+/* T6b : recherche/remplacement, graphiques SVG */
+.tl-search {
+  min-width: 420px;
+  max-width: 90vw;
+}
+.tl-search-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.tl-search-row input:not([type='checkbox']) {
+  flex: 1;
+  min-width: 120px;
+  font: inherit;
+  font-size: 13px;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  min-height: 30px;
+  padding: 0 6px;
+}
+.tl-search-row select {
+  font: inherit;
+  font-size: 12px;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  min-height: 30px;
+}
+.tl-grid-zone {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 200px;
+  min-width: 0;
+}
+.tl-grid-zoom {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+}
+.tl-grid-zoom .tl-grid-wrap {
+  flex: 1;
+}
+.tl-chart {
+  position: absolute;
+  z-index: 10;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18);
+  overflow: hidden;
+}
+.tl-chart-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 6px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface, var(--bg2, transparent));
+  cursor: grab;
+  user-select: none;
+}
+.tl-chart-head-title {
+  font-size: 12px;
+  font-weight: 600;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tl-chart-head select {
+  font-size: 11px;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+.tl-chart-body {
+  overflow: hidden;
+}
+.tl-chart-title {
+  margin: 4px 8px 0;
+  font-size: 12px;
+  font-weight: 600;
+}
+.tl-chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 2px 8px;
+  font-size: 11px;
+  color: var(--muted);
+}
+.tl-chart-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.tl-chart-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+}
+.tl-chart-tick {
+  font-size: 10px;
+  fill: var(--muted);
+}
+.tl-chart-modal {
+  min-width: 460px;
+  max-width: 92vw;
+}

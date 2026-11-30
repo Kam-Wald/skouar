@@ -17,7 +17,10 @@ import {
   insertRowsWb,
   mergeCells,
   parseInput,
+  chartData,
   recalcWorkbook,
+  replaceCells,
+  searchCells,
   setColWidth,
   toggleHidden,
   unhideAll,
@@ -26,6 +29,8 @@ import {
   viewRows,
   type BorderSpec,
   type Box,
+  type ChartObj,
+  type ChartType,
   type CfOp,
   type CfRule,
   type StylePatch,
@@ -66,7 +71,8 @@ import {
 import { CLEAR_PATCH, GRID_FONTS, QUICK_STYLES, loadGridFont, saveGridFont } from './format'
 import { insertRef } from './fnmeta'
 import { createWorkbook, loadState, saveWorkbookDebounced, setActiveWb, uid } from './store'
-import Grid from './parts/Grid'
+import Grid, { gridOffsets } from './parts/Grid'
+import ChartView from './parts/ChartView'
 import FormatBar from './parts/FormatBar'
 import FormulaBar from './parts/FormulaBar'
 import StatusBar, { type StatusMode } from './parts/StatusBar'
@@ -107,6 +113,10 @@ export default function TaolApp(): JSX.Element {
   const [gridFont, setGridFont] = useState<{ family: string; size: number }>(() => loadGridFont())
   const [valFor, setValFor] = useState<number | null>(null)
   const [valText, setValText] = useState('')
+  const [search, setSearch] = useState<{ q: string; rep: string; idx: number; showRep: boolean; scope: 'feuille' | 'classeur'; matches: { sheetId: string; col: number; row: number }[] } | null>(null)
+  const [chartOpen, setChartOpen] = useState(false)
+  const [chartDraft, setChartDraft] = useState<{ type: ChartType; title: string; header: boolean; firstColLabels: boolean; seriesInRows: boolean }>({ type: 'line', title: '', header: true, firstColLabels: true, seriesInRows: false })
+  const chartDrag = useRef<{ id: string; dx: number; dy: number } | null>(null)
   const L = colMenu !== null ? indexToCol(colMenu) : ''
   const anchorRef = useRef<Sel | null>(null)
   const pickRef = useRef<string | null>(null)
@@ -121,6 +131,8 @@ export default function TaolApp(): JSX.Element {
   useDismiss('taolquick', quickOpen, () => setQuickOpen(false))
   useDismiss('taolgridfont', gridFontOpen, () => setGridFontOpen(false))
   useDismiss('taolval', valFor !== null, () => setValFor(null))
+  useDismiss('taolsearch', search !== null, () => setSearch(null))
+  useDismiss('taolchart', chartOpen, () => setChartOpen(false))
 
   useEffect(() => {
     void loadState()
@@ -300,6 +312,129 @@ export default function TaolApp(): JSX.Element {
 
   const editPos = edit ? parseKey(edit.key) : null
   const valList = sheet && editPos ? sheet.validations?.[editPos.col] ?? columnValues(sheet, editPos.col).filter((v) => v !== '').slice(0, 50) : undefined
+
+  interface SearchState { q: string; rep: string; idx: number; showRep: boolean; scope: 'feuille' | 'classeur'; matches: { sheetId: string; col: number; row: number }[] }
+
+  const runSearch = (q: string, scope: 'feuille' | 'classeur', showRep: boolean, rep: string): void => {
+    if (!wb || !sheet) return
+    const matches: SearchState['matches'] =
+      scope === 'classeur'
+        ? wb.sheets.flatMap((sh) => searchCells(sh, q).map((m) => ({ sheetId: sh.id, col: m.col, row: m.row })))
+        : searchCells(sheet, q).map((m) => ({ sheetId: sheet.id, col: m.col, row: m.row }))
+    setSearch({ q, rep, idx: 0, showRep, scope, matches })
+  }
+
+  const openSearch = (rep: boolean): void => {
+    runSearch('', 'feuille', rep, '')
+  }
+
+  const jumpTo = (i: number): void => {
+    if (!search || !search.matches.length || !wb) return
+    const m = search.matches[i % search.matches.length]
+    const key = keyOf(m.col, m.row)
+    const b = boxOfKey(key)
+    if (m.sheetId !== wb.activeSheetId) {
+      commitWb({ ...wb, activeSheetId: m.sheetId, activeCell: key })
+    }
+    if (b) setSel(b)
+    commitWb({ ...wb, activeSheetId: m.sheetId, activeCell: key })
+    setSearch({ ...search, idx: i + 1 })
+  }
+
+  const replaceCurrent = (): void => {
+    if (!search || !search.q || !search.matches.length || !wb) return
+    const m = search.matches[search.idx % search.matches.length]
+    mutateWb((w) => {
+      const sh = w.sheets.find((x) => x.id === m.sheetId)
+      if (sh) replaceCells(sh, search.q, search.rep, { c1: m.col, r1: m.row, c2: m.col, r2: m.row })
+    })
+    notify('Occurrence remplacée')
+    runSearch(search.q, search.scope, search.showRep, search.rep)
+  }
+
+  const replaceAllScope = (): void => {
+    if (!search || !search.q || !wb) return
+    let n = 0
+    mutateWb((w) => {
+      const targets = search.scope === 'classeur' ? w.sheets : w.sheets.filter((x) => x.id === w.activeSheetId)
+      for (const sh of targets) n += replaceCells(sh, search.q, search.rep)
+    })
+    notify(`${n} remplacement(s)`)
+    runSearch(search.q, search.scope, search.showRep, search.rep)
+  }
+
+  const canChart = !!sel && !(sel.c1 === sel.c2 && sel.r1 === sel.r2)
+
+  const openChart = (): void => {
+    if (!sheet || !canChart) return
+    setChartDraft({ type: 'line', title: sheet.name, header: true, firstColLabels: true, seriesInRows: false })
+    setChartOpen(true)
+  }
+
+  const addChart = (): void => {
+    if (!sheet || !sel || !canChart) return
+    const ch: ChartObj = {
+      id: uid(),
+      type: chartDraft.type,
+      box: { ...sel },
+      anchor: { col: sel.c1, row: sel.r2 + 1 },
+      w: 420,
+      h: 260,
+      title: chartDraft.title.trim() || sheet.name,
+      header: chartDraft.header,
+      firstColLabels: chartDraft.firstColLabels,
+      seriesInRows: chartDraft.seriesInRows
+    }
+    mutateSheet((sh) => {
+      sh.charts = [...(sh.charts ?? []), ch]
+    })
+    setChartOpen(false)
+    notify('Graphique ajouté')
+  }
+
+  const updateChart = (id: string, patch: Partial<ChartObj>): void => {
+    mutateSheet((sh) => {
+      sh.charts = (sh.charts ?? []).map((c) => (c.id === id ? { ...c, ...patch } : c))
+    })
+  }
+
+  const deleteChart = (id: string): void => {
+    mutateSheet((sh) => {
+      sh.charts = (sh.charts ?? []).filter((c) => c.id !== id)
+    })
+    notify('Graphique supprimé')
+  }
+
+  const startChartDrag = (e: React.MouseEvent, id: string): void => {
+    if (!sheet) return
+    e.preventDefault()
+    const startX = e.clientX
+    const startY = e.clientY
+    const ch = sheet.charts?.find((c) => c.id === id)
+    if (!ch) return
+    const off = gridOffsets(sheet)
+    const move = (ev: MouseEvent): void => {
+      const dx = ev.clientX - startX
+      const dy = ev.clientY - startY
+      chartDrag.current = { id, dx, dy }
+      if (Math.abs(dx) + Math.abs(dy) > 3) {
+        const left = off.colLeft(ch.anchor.col) + dx
+        const top = off.rowTop(ch.anchor.row) + dy
+        let col = 0
+        for (let c = 0; c <= dims.maxC; c++) if (off.colLeft(c) <= left) col = c
+        let row = 0
+        for (let r = 0; r <= dims.maxR; r++) if (off.rowTop(r) <= top) row = r
+        updateChart(id, { anchor: { col, row } })
+      }
+    }
+    const up = (): void => {
+      chartDrag.current = null
+      window.removeEventListener('mousemove', move)
+      window.removeEventListener('mouseup', up)
+    }
+    window.addEventListener('mousemove', move)
+    window.addEventListener('mouseup', up)
+  }
 
   const onFreeze = (): void => {
     if (!sheet) return
@@ -504,6 +639,16 @@ export default function TaolApp(): JSX.Element {
       if (sel) mutateSheet((sh) => fillRight(sh, sel))
       return
     }
+    if (mod && k === 'f') {
+      e.preventDefault()
+      openSearch(false)
+      return
+    }
+    if (mod && k === 'h') {
+      e.preventDefault()
+      openSearch(true)
+      return
+    }
     if ((mod && k === 'g') || e.key === 'F5') {
       e.preventDefault()
       setGotoOpen(true)
@@ -629,6 +774,9 @@ export default function TaolApp(): JSX.Element {
         >
           {view.freeze ? '🔓 Volets libérés' : '📌 Figer les volets ici'}
         </button>
+        <button type="button" className="db-btn" aria-label="Graphique sur la sélection" disabled={!canChart} onClick={openChart}>
+          📈 Graphique
+        </button>
         <button type="button" className="db-btn" aria-label="Affichage de la grille" onClick={() => setGridFontOpen((o) => !o)}>
           Police de la grille
         </button>
@@ -675,7 +823,8 @@ export default function TaolApp(): JSX.Element {
         onCancel={() => setEdit(null)}
       />
       {sheet ? (
-        <div style={{ zoom, fontFamily: gridFont.family || undefined, fontSize: gridFont.size } as React.CSSProperties}>
+        <div className="tl-grid-zone">
+        <div className="tl-grid-zoom" style={{ zoom, fontFamily: gridFont.family || undefined, fontSize: gridFont.size } as React.CSSProperties}>
         <Grid
           sheet={sheet}
           view={view}
@@ -698,6 +847,38 @@ export default function TaolApp(): JSX.Element {
           onKeyDown={onKeyDown}
           valList={valList}
         />
+        </div>
+        {sheet.charts?.map((ch) => {
+          const off = gridOffsets(sheet)
+          const drag = chartDrag.current?.id === ch.id ? chartDrag.current : null
+          return (
+            <div key={ch.id} className="tl-chart" style={{ left: off.colLeft(ch.anchor.col) + (drag?.dx ?? 0), top: off.rowTop(ch.anchor.row) + (drag?.dy ?? 0), width: ch.w }}>
+              <div className="tl-chart-head" onMouseDown={(e) => startChartDrag(e, ch.id)}>
+                <span className="tl-chart-head-title">{ch.title}</span>
+                <select
+                  aria-label={`Type du graphique ${ch.title}`}
+                  value={ch.type}
+                  onMouseDown={(e) => e.stopPropagation()}
+                  onChange={(e) => updateChart(ch.id, { type: e.target.value as ChartType })}
+                >
+                  <option value="line">Courbe</option>
+                  <option value="bar">Barres</option>
+                  <option value="pie">Camembert</option>
+                </select>
+                <button type="button" className="tl-mini" aria-label={`Supprimer le graphique ${ch.title}`} onMouseDown={(e) => e.stopPropagation()} onClick={() => deleteChart(ch.id)}>
+                  ×
+                </button>
+              </div>
+              <ChartView
+                data={chartData(sheet, ch.box, { header: ch.header, firstColLabels: ch.firstColLabels, seriesInRows: ch.seriesInRows })}
+                type={ch.type}
+                title=""
+                w={ch.w}
+                h={Math.max(120, ch.h - 30)}
+              />
+            </div>
+          )
+        })}
         </div>
       ) : (
         <p className="tl-muted">Aucun classeur.</p>
@@ -833,6 +1014,93 @@ export default function TaolApp(): JSX.Element {
             <option key={v} value={v} />
           ))}
         </datalist>
+      )}
+      {search && (
+        <div className="kd-pop tl-pop tl-search" data-pop="taolsearch" role="dialog" aria-label="Rechercher et remplacer">
+          <div className="tl-search-row">
+            <input
+              aria-label="Rechercher"
+              placeholder="Rechercher…"
+              value={search.q}
+              autoFocus
+              onChange={(e) => runSearch(e.target.value, search.scope, search.showRep, search.rep)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault()
+                  jumpTo(search.idx)
+                }
+              }}
+            />
+            <select
+              aria-label="Portée de la recherche"
+              value={search.scope}
+              onChange={(e) => runSearch(search.q, e.target.value as 'feuille' | 'classeur', search.showRep, search.rep)}
+            >
+              <option value="feuille">Feuille active</option>
+              <option value="classeur">Tout le classeur</option>
+            </select>
+            <span className="tl-muted" aria-live="polite">
+              {search.matches.length ? `${(search.idx % search.matches.length) + 1}/${search.matches.length}` : '0'}
+            </span>
+            <button type="button" className="db-btn" aria-label="Résultat suivant" disabled={!search.matches.length} onClick={() => jumpTo(search.idx)}>
+              ↓
+            </button>
+            <button type="button" className="db-btn" aria-label="Fermer la recherche" onClick={() => setSearch(null)}>
+              ×
+            </button>
+          </div>
+          {search.showRep && (
+            <div className="tl-search-row">
+              <input
+                aria-label="Remplacer par"
+                placeholder="Remplacer par…"
+                value={search.rep}
+                onChange={(e) => setSearch((srch) => (srch ? { ...srch, rep: e.target.value } : srch))}
+              />
+              <button type="button" className="db-btn" aria-label="Remplacer l'occurrence courante" disabled={!search.q || !search.matches.length} onClick={replaceCurrent}>
+                Remplacer
+              </button>
+              <button type="button" className="db-btn" aria-label="Tout remplacer dans la portée" disabled={!search.q} onClick={replaceAllScope}>
+                Tout remplacer
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+      {chartOpen && sheet && sel && canChart && (
+        <div className="kd-pop tl-pop tl-chart-modal" data-pop="taolchart" role="dialog" aria-label="Nouveau graphique">
+          <div className="tl-search-row">
+            <select aria-label="Type de graphique" value={chartDraft.type} onChange={(e) => setChartDraft((d) => ({ ...d, type: e.target.value as ChartType }))}>
+              <option value="line">Courbe</option>
+              <option value="bar">Barres</option>
+              <option value="pie">Camembert</option>
+            </select>
+            <input aria-label="Titre du graphique" placeholder="Titre" value={chartDraft.title} onChange={(e) => setChartDraft((d) => ({ ...d, title: e.target.value }))} />
+          </div>
+          <div className="tl-search-row">
+            <label className="tl-filterrow">
+              <input type="checkbox" aria-label="Première ligne comme en-tête" checked={chartDraft.header} onChange={(e) => setChartDraft((d) => ({ ...d, header: e.target.checked }))} />
+              En-tête
+            </label>
+            <label className="tl-filterrow">
+              <input type="checkbox" aria-label="Première colonne comme libellés" checked={chartDraft.firstColLabels} onChange={(e) => setChartDraft((d) => ({ ...d, firstColLabels: e.target.checked }))} />
+              Libellés (1ʳᵉ colonne)
+            </label>
+            <label className="tl-filterrow">
+              <input type="checkbox" aria-label="Séries en lignes" checked={chartDraft.seriesInRows} onChange={(e) => setChartDraft((d) => ({ ...d, seriesInRows: e.target.checked }))} />
+              Séries en lignes
+            </label>
+          </div>
+          <ChartView data={chartData(sheet, sel, { header: chartDraft.header, firstColLabels: chartDraft.firstColLabels, seriesInRows: chartDraft.seriesInRows })} type={chartDraft.type} title={chartDraft.title} w={420} h={240} />
+          <div className="tl-search-row">
+            <button type="button" className="db-btn" aria-label="Annuler le graphique" onClick={() => setChartOpen(false)}>
+              Annuler
+            </button>
+            <button type="button" className="db-btn primary" aria-label="Ajouter le graphique" onClick={addChart}>
+              Ajouter
+            </button>
+          </div>
+        </div>
       )}
       {valFor !== null && (
         <div className="kd-pop tl-pop" data-pop="taolval" role="dialog" aria-label={`Validation colonne ${indexToCol(valFor)}`}>
