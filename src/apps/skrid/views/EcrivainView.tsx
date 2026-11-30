@@ -3,7 +3,9 @@ import { notify } from '../../../shared/notify'
 import { useDismiss } from '../../../shared/useDismiss'
 import { wordCount } from '../extra'
 import { createDoc, docIcon, ficheTypeOf, FICHE_TYPES, orderedDocs, uid, type SkridDoc, type SkridState } from '../store'
+import { exportBookPdf, pdfOptsFromState } from '../pdf'
 import { SKRID_TEMPLATES } from '../templates'
+import PdfOptions from '../parts/PdfOptions'
 
 interface Props {
   state: SkridState
@@ -18,8 +20,14 @@ export default function EccrivainView({ state, updateDoc, setState, openDoc }: P
   const [confirmDel, setConfirmDel] = useState<string | null>(null)
   const [tplOpen, setTplOpen] = useState(false)
   const [ficheType, setFicheType] = useState('perso')
+  const [pdfOpen, setPdfOpen] = useState(false)
+  const [sel, setSel] = useState<string[]>([])
+  const [mergePair, setMergePair] = useState<[string, string] | null>(null)
+  const [fusionUndo, setFusionUndo] = useState<{ title: string; docs: SkridDoc[] } | null>(null)
+  const fusionTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const dragIdRef = useRef('')
   useDismiss('tplsk', tplOpen, () => setTplOpen(false))
+  useDismiss('skpdf', pdfOpen, () => setPdfOpen(false))
 
   const plan = orderedDocs(state.docs.filter((d) => d.kind !== 'fiche' && d.kind !== 'memo'))
   const annexes = state.docs.filter((d) => d.kind === 'fiche' || d.kind === 'memo')
@@ -116,6 +124,51 @@ export default function EccrivainView({ state, updateDoc, setState, openDoc }: P
     notify(`Page créée depuis « ${t.name} » 📋`)
   }
 
+  const exportBook = (): void => {
+    const chapters = orderedDocs(state.docs.filter((d) => !d.kind || d.kind === 'chapter'))
+    const total = chapters.reduce((a, d) => a + wordCount(d.content), 0)
+    exportBookPdf(state, chapters, total, pdfOptsFromState(state))
+    notify('Livre exporté en PDF 📄')
+  }
+
+  const toggleSel = (id: string): void => {
+    setSel((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : cur.length >= 2 ? [cur[1], id] : [...cur, id]))
+  }
+
+  const doMerge = (): void => {
+    if (!mergePair) return
+    const [aid, bid] = mergePair
+    const prevDocs = state.docs
+    setState((s) => {
+      const a = s.docs.find((d) => d.id === aid)
+      const b = s.docs.find((d) => d.id === bid)
+      if (!a || !b) return s
+      const merged: SkridDoc = { ...a, content: a.content + b.content, updatedAt: Date.now() }
+      return {
+        ...s,
+        docs: s.docs
+          .filter((d) => d.id !== bid)
+          .map((d) => (d.id === aid ? merged : d.parentId === bid ? { ...d, parentId: aid } : d))
+      }
+    })
+    const a = state.docs.find((d) => d.id === aid)
+    const b = state.docs.find((d) => d.id === bid)
+    setMergePair(null)
+    setSel([])
+    setFusionUndo({ title: `${a?.title ?? ''} + ${b?.title ?? ''}`, docs: prevDocs })
+    if (fusionTimer.current) clearTimeout(fusionTimer.current)
+    fusionTimer.current = setTimeout(() => setFusionUndo(null), 8000)
+    notify('Chapitres fusionnés 🔀')
+  }
+
+  const undoFusion = (): void => {
+    if (!fusionUndo) return
+    setState((s) => ({ ...s, docs: fusionUndo.docs }))
+    setFusionUndo(null)
+    if (fusionTimer.current) clearTimeout(fusionTimer.current)
+    notify('Fusion annulée')
+  }
+
   const renderRow = (d: SkridDoc, depth: number): JSX.Element => (
     <li key={d.id}>
       <div
@@ -143,6 +196,15 @@ export default function EccrivainView({ state, updateDoc, setState, openDoc }: P
           setOverId(null)
         }}
       >
+        {d.kind === 'chapter' && (
+          <input
+            type="checkbox"
+            className="skrid-sel"
+            aria-label={`Sélectionner ${d.title} pour la fusion`}
+            checked={sel.includes(d.id)}
+            onChange={() => toggleSel(d.id)}
+          />
+        )}
         <span className="skrid-drag" aria-hidden>
           ⸬
         </span>
@@ -203,11 +265,46 @@ export default function EccrivainView({ state, updateDoc, setState, openDoc }: P
             <button type="button" className="skrid-btn primary" aria-label="Nouveau chapitre" onClick={() => addChapter(null)}>
               ＋ Nouveau chapitre
             </button>
+            <button type="button" className="skrid-btn" aria-label="Exporter le livre en PDF" onClick={exportBook}>
+              📄 Livre en PDF
+            </button>
+            <button type="button" className="skrid-btn" aria-label="Options PDF du livre" onClick={() => setPdfOpen(true)}>
+              ⚙️ Options PDF
+            </button>
             <button type="button" className="skrid-btn" aria-label="Ouvrir la galerie de templates" onClick={() => setTplOpen(true)}>
               📋 Templates ({SKRID_TEMPLATES.length})
             </button>
+            {sel.length === 2 && (
+              <button type="button" className="skrid-btn" aria-label="Fusionner les 2 chapitres sélectionnés" onClick={() => setMergePair([sel[0], sel[1]])}>
+                🔀 Fusionner les 2 chapitres
+              </button>
+            )}
           </div>
         </div>
+        {mergePair && (
+          <div className="skrid-merge-confirm" role="alert">
+            <span>
+              Ajouter le contenu de « {state.docs.find((d) => d.id === mergePair[1])?.title} » à la fin de «{' '}
+              {state.docs.find((d) => d.id === mergePair[0])?.title} » (
+              {wordCount(state.docs.find((d) => d.id === mergePair[0])?.content ?? '')} +{' '}
+              {wordCount(state.docs.find((d) => d.id === mergePair[1])?.content ?? '')} mots) ?
+            </span>
+            <button type="button" className="skrid-btn primary" aria-label="Confirmer la fusion" onClick={doMerge}>
+              Fusionner
+            </button>
+            <button type="button" className="skrid-mini" aria-label="Annuler la fusion" onClick={() => setMergePair(null)}>
+              ✕
+            </button>
+          </div>
+        )}
+        {fusionUndo && (
+          <div className="skrid-fusion-banner" role="status">
+            Fusion effectuée ({fusionUndo.title})
+            <button type="button" className="skrid-mini" aria-label="Annuler la fusion effectuée" onClick={undoFusion}>
+              Annuler
+            </button>
+          </div>
+        )}
         <ul className="skrid-plan">{plan.map((d) => renderRow(d, 0))}</ul>
         {plan.length === 0 && <p className="skrid-hint">Aucune page — crée un chapitre ou une page depuis la vue Document.</p>}
       </section>
@@ -254,6 +351,12 @@ export default function EccrivainView({ state, updateDoc, setState, openDoc }: P
           {annexes.length === 0 && <p className="skrid-hint">Aucune fiche ni mémo — crée-en un ci-dessus.</p>}
         </div>
       </section>
+
+      {pdfOpen && (
+        <div className="skrid-pop-backdrop">
+          <PdfOptions state={state} setState={setState} />
+        </div>
+      )}
 
       {tplOpen && (
         <div className="skrid-pop-backdrop">

@@ -1,10 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { notify } from '../../../shared/notify'
+import { useDismiss } from '../../../shared/useDismiss'
 import { htmlToMarkdown, standaloneHtml, stripHtml, todayKey, wordCount, wordHtml } from '../extra'
 import { cleanHtml, fmtClock, markFindings, replaceMarks, unmarkFindings, type FindOpts } from '../editor'
-import type { SkridDoc, SkridState } from '../store'
+import { loadVersions, pushVersion, savePreRestore, type SkridDoc, type SkridState } from '../store'
+import { exportChapterPdf, pdfOptsFromState } from '../pdf'
+import { diffTokens, PRE_RESTORE_LABEL, type SkridVersion } from '../versions'
+import { importFile, type ImportResult } from '../import'
 import Ribbon from '../parts/Ribbon'
 import FicheForm from '../parts/FicheForm'
+import PdfOptions from '../parts/PdfOptions'
 
 export interface EditorApi {
   fmt: (cmd: string, value?: string) => void
@@ -21,7 +26,10 @@ export interface EditorApi {
   wordTarget: number
   setWordTarget: (n: number) => void
   wordStats: string
-  exportChapter: (kind: 'html' | 'md' | 'doc') => void
+  exportChapter: (kind: 'html' | 'md' | 'doc' | 'pdf') => void
+  openPdfOptions: () => void
+  openVersions: () => void
+  importDocument: () => void
 }
 
 interface Props {
@@ -33,6 +41,8 @@ interface Props {
   redo: () => void
   savedAt: number | null
   openDoc: (id: string) => void
+  setState: (fn: (s: SkridState) => SkridState) => void
+  onImport: (r: ImportResult) => void
 }
 
 const downloadBlob = (blob: Blob, filename: string): void => {
@@ -48,9 +58,10 @@ const downloadBlob = (blob: Blob, filename: string): void => {
   setTimeout(() => URL.revokeObjectURL(url), 4000)
 }
 
-export default function DocumentView({ state, current, updateDoc, bumpDaily, undo, redo, savedAt, openDoc }: Props): JSX.Element {
+export default function DocumentView({ state, current, updateDoc, bumpDaily, undo, redo, savedAt, openDoc, setState, onImport }: Props): JSX.Element {
   const editorRef = useRef<HTMLDivElement>(null)
   const imgRef = useRef<HTMLInputElement>(null)
+  const impRef = useRef<HTMLInputElement>(null)
   const findMarks = useRef<HTMLElement[]>([])
   const [collapsed, setCollapsed] = useState(false)
   const [findOpen, setFindOpen] = useState(false)
@@ -61,6 +72,15 @@ export default function DocumentView({ state, current, updateDoc, bumpDaily, und
   const [optAa, setOptAa] = useState(false)
   const [optWord, setOptWord] = useState(false)
   const [wc, setWc] = useState(() => wordCount(current.content))
+  const [pdfOptsOpen, setPdfOptsOpen] = useState(false)
+  const [verOpen, setVerOpen] = useState(false)
+  const [verList, setVerList] = useState<SkridVersion[]>([])
+  const [verDiff, setVerDiff] = useState<SkridVersion | null>(null)
+  useDismiss('skpdf', pdfOptsOpen, () => setPdfOptsOpen(false))
+  useDismiss('skver', verOpen, () => {
+    setVerOpen(false)
+    setVerDiff(null)
+  })
 
   const saveContent = useCallback(() => {
     const el = editorRef.current
@@ -270,9 +290,14 @@ export default function DocumentView({ state, current, updateDoc, bumpDaily, und
     saveContent()
   }
 
-  const exportChapter = (kind: 'html' | 'md' | 'doc'): void => {
+  const exportChapter = (kind: 'html' | 'md' | 'doc' | 'pdf'): void => {
     const title = current.title.trim() || 'Sans titre'
     const date = todayKey()
+    if (kind === 'pdf') {
+      exportChapterPdf(title, state.bookTitle, current.content, pdfOptsFromState(state))
+      notify('Export PDF 📄')
+      return
+    }
     if (kind === 'md') {
       downloadBlob(new Blob([htmlToMarkdown(current.content)], { type: 'text/markdown' }), `${title}-${date}.md`)
     } else if (kind === 'doc') {
@@ -281,6 +306,37 @@ export default function DocumentView({ state, current, updateDoc, bumpDaily, und
       downloadBlob(new Blob([standaloneHtml(title, state.bookTitle, current.content)], { type: 'text/html' }), `${title}-${date}.html`)
     }
     notify(`Export ${kind.toUpperCase()} 📤`)
+  }
+
+  const openVersions = useCallback((): void => {
+    setVerOpen(true)
+    setVerDiff(null)
+    void loadVersions(current.id).then(setVerList)
+  }, [current.id])
+
+  const snapNow = useCallback((): void => {
+    void pushVersion(current.id, current.title, current.content).then(() => loadVersions(current.id).then(setVerList))
+    notify('Snapshot créé 📸')
+  }, [current.id, current.title, current.content])
+
+  const restoreVersion = useCallback(
+    (v: SkridVersion): void => {
+      void savePreRestore(current.id, { at: Date.now(), title: current.title, content: current.content, label: PRE_RESTORE_LABEL }).then(() => {
+        updateDoc(current.id, { content: v.content })
+        void loadVersions(current.id).then(setVerList)
+        notify('Version restaurée — snapshot « avant restauration » créé ↺')
+      })
+    },
+    [current.id, current.title, current.content, updateDoc]
+  )
+
+  const onImportFile = (e: React.ChangeEvent<HTMLInputElement>): void => {
+    const f = e.target.files?.[0]
+    e.target.value = ''
+    if (!f) return
+    void importFile(f)
+      .then(onImport)
+      .catch((err) => notify(`Import impossible : ${String(err)}`))
   }
 
   const chapters = state.docs.filter((d) => d.kind !== 'fiche' && d.kind !== 'memo')
@@ -325,7 +381,10 @@ export default function DocumentView({ state, current, updateDoc, bumpDaily, und
     wordTarget: current.wordTarget ?? 0,
     setWordTarget: (n) => updateDoc(current.id, { wordTarget: Math.max(0, Math.round(n)) }),
     wordStats: `${wc} mots · ${stripHtml(current.content).length} caractères`,
-    exportChapter
+    exportChapter,
+    openPdfOptions: () => setPdfOptsOpen(true),
+    openVersions,
+    importDocument: () => impRef.current?.click()
   }
 
   if (current.kind === 'fiche') {
@@ -403,6 +462,72 @@ export default function DocumentView({ state, current, updateDoc, bumpDaily, und
         </div>
       </div>
       <input ref={imgRef} type="file" accept="image/*" aria-label="Fichier image à insérer" className="skrid-file-hidden" onChange={onImgFile} />
+      <input ref={impRef} type="file" accept=".docx,.doc,.html,.htm" aria-label="Importer un document (.docx, .doc, .html)" className="skrid-file-hidden" onChange={onImportFile} />
+      {pdfOptsOpen && <PdfOptions state={state} setState={setState} />}
+      {verOpen && (
+        <div className="skrid-pop skrid-ver-pop" data-pop="skver" role="dialog" aria-label="Historique des versions de la page">
+          <h3 className="skrid-pop-title">Historique — {current.title}</h3>
+          <div className="skrid-pop-actions">
+            <button type="button" className="skrid-btn" aria-label="Créer un snapshot maintenant" onClick={snapNow}>
+              📸 Snapshot maintenant
+            </button>
+          </div>
+          {verList.length === 0 && <p className="skrid-hint">Aucune version — un snapshot auto est pris 30 s après la dernière frappe.</p>}
+          <ul className="skrid-ver-list">
+            {verList
+              .slice()
+              .reverse()
+              .map((v) => (
+                <li key={v.at} className="skrid-ver-item">
+                  <button
+                    type="button"
+                    className="skrid-ver-row"
+                    aria-label={`Comparer la version du ${new Date(v.at).toLocaleString('fr-FR')}`}
+                    onClick={() => setVerDiff(verDiff?.at === v.at ? null : v)}
+                  >
+                    {new Date(v.at).toLocaleString('fr-FR')}
+                    {v.label ? ` · ${v.label}` : ''}
+                  </button>
+                  <button
+                    type="button"
+                    className="skrid-mini"
+                    aria-label={`Restaurer la version du ${new Date(v.at).toLocaleString('fr-FR')}`}
+                    onClick={() => restoreVersion(v)}
+                  >
+                    ↺ Restaurer
+                  </button>
+                </li>
+              ))}
+          </ul>
+          {verDiff && (
+            <div className="skrid-ver-diff">
+              <p className="skrid-hint">
+                Comparaison version → actuelle : <mark className="skrid-diff-add">ajouts</mark>, <del className="skrid-diff-del">suppressions</del>
+              </p>
+              <p className="skrid-ver-diff-body">
+                {diffTokens(verDiff.content, current.content).map((t, i) =>
+                  t.kind === 'same' ? (
+                    <span key={i}>{t.t} </span>
+                  ) : t.kind === 'add' ? (
+                    <mark key={i} className="skrid-diff-add">
+                      {t.t}{' '}
+                    </mark>
+                  ) : (
+                    <del key={i} className="skrid-diff-del">
+                      {t.t}{' '}
+                    </del>
+                  )
+                )}
+              </p>
+            </div>
+          )}
+          <div className="skrid-pop-actions">
+            <button type="button" className="skrid-btn" onClick={() => { setVerOpen(false); setVerDiff(null) }}>
+              Fermer
+            </button>
+          </div>
+        </div>
+      )}
       {findOpen && (
         <div className="skrid-find" role="dialog" aria-label="Rechercher dans la page">
           <input className="skrid-input" aria-label="Rechercher" autoFocus placeholder="Rechercher…" value={findQ} onChange={(e) => setFindQ(e.target.value)} />

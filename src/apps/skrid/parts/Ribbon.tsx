@@ -24,6 +24,9 @@ import {
   Unlink2,
   Undo2,
   FileDown,
+  FileUp,
+  History,
+  Settings2,
   Target,
   ChevronDown,
   ChevronUp
@@ -244,10 +247,13 @@ export default function Ribbon({ api, collapsed, onToggleCollapse }: { api: Edit
           )}
           {tab === 'export' && (
             <div className="skrid-ribbon-group">
+              {tool('Exporter la page en PDF', () => api.exportChapter('pdf'), <FileDown size={15} />)}
               {tool('Exporter la page en HTML', () => api.exportChapter('html'), <FileDown size={15} />)}
               {tool('Exporter la page en Markdown', () => api.exportChapter('md'), <FileDown size={15} />)}
               {tool('Exporter la page en .doc (Word)', () => api.exportChapter('doc'), <FileDown size={15} />)}
-              <span className="skrid-ribbon-hint">PDF page + livre : sous-partie S4</span>
+              {tool('Options PDF', () => api.openPdfOptions(), <Settings2 size={15} />)}
+              {tool('Historique des versions de la page', () => api.openVersions(), <History size={15} />)}
+              {tool('Importer un document (.docx, .doc, .html)', () => api.importDocument(), <FileUp size={15} />)}
             </div>
           )}
         </div>
