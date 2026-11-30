@@ -99,7 +99,7 @@ describe('Cockpit — coquille C1 (smoke jsdom, CDC §1/§4/§11.A/§13)', () =>
     expect(div.querySelector('.ck-empty')).toBeFalsy()
 
     const expected: [string, string, string][] = [
-      ['Vue Kanban', 'Kanban', 'Aucune tâche'],
+      ['Vue Kanban', 'Kanban', ''],
       ['Vue Matrice', 'Matrice', 'Matrice vide'],
       ['Vue Revue', 'Revue', 'Pas encore de données'],
       ['Vue Conseils', 'Conseils', 'Pas encore de conseil'],
@@ -113,7 +113,9 @@ describe('Cockpit — coquille C1 (smoke jsdom, CDC §1/§4/§11.A/§13)', () =>
       expect(active.classList.contains('active')).toBe(true)
       expect(active.getAttribute('aria-current')).toBe('page')
       expect(btn(div, 'Vue Aujourd’hui')!.getAttribute('aria-current')).toBe(label === 'Vue Aujourd’hui' ? 'page' : null)
-      if (emptyTitle) {
+      if (label === 'Vue Kanban') {
+        expect(div.querySelector('.ck-kanban')).toBeTruthy()
+      } else if (emptyTitle) {
         expect(div.querySelector('.ck-empty-title')?.textContent).toContain(emptyTitle)
       } else {
         expect(div.querySelector('.ck-timer-card')).toBeTruthy()
