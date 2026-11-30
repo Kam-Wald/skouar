@@ -1,24 +1,33 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import AppShell from '../../shared/AppShell'
+import ColorSwatches from '../../shared/ColorSwatches'
 import { notify } from '../../shared/notify'
 import { useDismiss } from '../../shared/useDismiss'
 import { apps } from '../registry'
 import { indexToCol, keyOf, parseKey, type Sheet, type Workbook } from './models'
 import {
+  applyBorders,
   applyStyle,
   columnValues,
+  coveredBy,
   deleteColsWb,
   deleteRowsWb,
   emptyView,
   insertColsWb,
   insertRowsWb,
+  mergeCells,
   parseInput,
   recalcWorkbook,
   setColWidth,
   toggleHidden,
   unhideAll,
+  unmergeAt,
   usedRange,
   viewRows,
+  type BorderSpec,
+  type Box,
+  type CfOp,
+  type CfRule,
   type StylePatch,
   type ViewState
 } from './logic'
@@ -54,6 +63,7 @@ import {
   type Clip,
   type Sel
 } from './grid'
+import { CLEAR_PATCH, GRID_FONTS, QUICK_STYLES, loadGridFont, saveGridFont } from './format'
 import { createWorkbook, loadState, saveWorkbookDebounced, setActiveWb, uid } from './store'
 import Grid from './parts/Grid'
 import FormatBar from './parts/FormatBar'
@@ -88,6 +98,12 @@ export default function TaolApp(): JSX.Element {
   const [zoom, setZoom] = useState<number>(() => Number(localStorage.getItem('skouar:taol:zoom')) || 1)
   const [commentOpen, setCommentOpen] = useState(false)
   const [commentText, setCommentText] = useState('')
+  const [borderCfg, setBorderCfg] = useState<BorderSpec>({ w: 1, style: 'solid', color: '#64748b' })
+  const [cfTarget, setCfTarget] = useState<{ box?: Box; col?: number } | null>(null)
+  const [cfDraft, setCfDraft] = useState<{ op: CfOp; value: string; value2: string; bg: string; kind: 'bg' | 'databar' }>({ op: '>', value: '', value2: '', bg: '#fee2e2', kind: 'bg' })
+  const [quickOpen, setQuickOpen] = useState(false)
+  const [gridFontOpen, setGridFontOpen] = useState(false)
+  const [gridFont, setGridFont] = useState<{ family: string; size: number }>(() => loadGridFont())
   const L = colMenu !== null ? indexToCol(colMenu) : ''
   const anchorRef = useRef<Sel | null>(null)
   useDismiss('taolcolmenu', colMenu !== null, () => setColMenu(null))
@@ -97,6 +113,9 @@ export default function TaolApp(): JSX.Element {
   useDismiss('taolpaste', pasteOpen, () => setPasteOpen(false))
   useDismiss('taolspec', specOpen, () => setSpecOpen(false))
   useDismiss('taolcomment', commentOpen, () => setCommentOpen(false))
+  useDismiss('taolcf', cfTarget !== null, () => setCfTarget(null))
+  useDismiss('taolquick', quickOpen, () => setQuickOpen(false))
+  useDismiss('taolgridfont', gridFontOpen, () => setGridFontOpen(false))
 
   useEffect(() => {
     void loadState()
@@ -177,6 +196,88 @@ export default function TaolApp(): JSX.Element {
     const t = commentText.trim()
     applyFmt({ comment: t === '' ? null : t })
     setCommentOpen(false)
+  }
+
+  const canMerge = !!sel && !(sel.c1 === sel.c2 && sel.r1 === sel.r2)
+  const mergedHere = !!(sheet && activeBox && coveredBy(sheet, activeBox.c1, activeBox.r1))
+
+  const doMerge = (): void => {
+    if (!canMerge) return
+    mutateSheet((sh) => {
+      mergeCells(sh, styleBox)
+    })
+    notify('Cellules fusionnées')
+  }
+
+  const doUnmerge = (): void => {
+    if (!sheet || !activeBox) return
+    mutateSheet((sh) => {
+      unmergeAt(sh, activeBox.c1, activeBox.r1)
+    })
+    notify('Fusion supprimée')
+  }
+
+  const onBorders = (mode: 'all' | 'outer' | 'none'): void => {
+    mutateSheet((sh) => {
+      applyBorders(sh, styleBox, mode, borderCfg)
+    })
+  }
+
+  const openCf = (): void => {
+    if (!sheet || !activeBox) return
+    const multi = sel && !(sel.c1 === sel.c2 && sel.r1 === sel.r2)
+    setCfTarget(multi ? { box: styleBox } : { col: activeBox.c1 })
+    setCfDraft({ op: '>', value: '', value2: '', bg: '#fee2e2', kind: 'bg' })
+  }
+
+  const saveCf = (): void => {
+    if (!cfTarget) return
+    const raw = cfDraft.value.trim()
+    if (raw === '') {
+      setCfTarget(null)
+      return
+    }
+    const num = Number(raw)
+    const value: number | string = /^\s*[+-]?[0-9]+([.,][0-9]+)?\s*$/.test(raw) && !Number.isNaN(num) ? num : raw
+    mutateSheet((sh) => {
+      const rule: CfRule = {
+        ...(cfTarget.box ? { box: cfTarget.box } : { col: cfTarget.col! }),
+        op: cfDraft.op,
+        value,
+        ...(cfDraft.op === 'between' && cfDraft.value2.trim() !== '' && !Number.isNaN(Number(cfDraft.value2)) ? { value2: Number(cfDraft.value2) } : {}),
+        bg: cfDraft.bg,
+        kind: cfDraft.kind
+      }
+      sh.cf = [
+        ...(sh.cf ?? []).filter((r) => {
+          const sameTarget = cfTarget.box
+            ? !!r.box && r.box.c1 === cfTarget.box!.c1 && r.box.r1 === cfTarget.box!.r1 && r.box.c2 === cfTarget.box!.c2 && r.box.r2 === cfTarget.box!.r2
+            : r.col === cfTarget.col && !r.box
+          return !(sameTarget && r.op === rule.op)
+        }),
+        rule
+      ]
+    })
+    setCfTarget(null)
+    notify('Règle ajoutée')
+  }
+
+  const delCfRule = (rule: CfRule): void => {
+    mutateSheet((sh) => {
+      sh.cf = (sh.cf ?? []).filter((x) => x !== rule)
+    })
+  }
+
+  const applyQuick = (patch: typeof CLEAR_PATCH): void => {
+    applyFmt(patch)
+    setQuickOpen(false)
+    notify('Style appliqué')
+  }
+
+  const commitGridFont = (family: string, size: number): void => {
+    const f = { family, size: Math.max(8, Math.min(24, Math.round(size))) }
+    setGridFont(f)
+    saveGridFont(f.family, f.size)
   }
 
   const onFreeze = (): void => {
@@ -492,6 +593,9 @@ export default function TaolApp(): JSX.Element {
         >
           {view.freeze ? '🔓 Volets libérés' : '📌 Figer les volets ici'}
         </button>
+        <button type="button" className="db-btn" aria-label="Affichage de la grille" onClick={() => setGridFontOpen((o) => !o)}>
+          Police de la grille
+        </button>
         <button type="button" className="db-btn" aria-label="Coller spécial" onClick={() => setSpecOpen((o) => !o)} disabled={!clip || !sel}>
           Coller spécial…
         </button>
@@ -509,7 +613,21 @@ export default function TaolApp(): JSX.Element {
           </div>
         )}
       </div>
-      <FormatBar style={curStyle} onFmt={applyFmt} onComment={openComment} />
+      <FormatBar
+        style={curStyle}
+        onFmt={applyFmt}
+        onComment={openComment}
+        onSpark={() => applyFmt({ spark: !curStyle?.spark })}
+        onMerge={doMerge}
+        onUnmerge={doUnmerge}
+        canMerge={canMerge}
+        mergedHere={mergedHere}
+        onCf={openCf}
+        borderCfg={borderCfg}
+        onBorderCfg={setBorderCfg}
+        onBorders={onBorders}
+        onQuick={() => setQuickOpen(true)}
+      />
       <FormulaBar
         cellKey={activeCell}
         text={fbarText}
@@ -521,7 +639,7 @@ export default function TaolApp(): JSX.Element {
         onCancel={() => setEdit(null)}
       />
       {sheet ? (
-        <div style={{ zoom } as React.CSSProperties}>
+        <div style={{ zoom, fontFamily: gridFont.family || undefined, fontSize: gridFont.size } as React.CSSProperties}>
         <Grid
           sheet={sheet}
           view={view}
@@ -546,6 +664,131 @@ export default function TaolApp(): JSX.Element {
         </div>
       ) : (
         <p className="tl-muted">Aucun classeur.</p>
+      )}
+      {quickOpen && (
+        <div className="kd-pop tl-pop tl-menu" data-pop="taolquick" role="menu" aria-label="Styles rapides">
+          <p className="tl-menu-label">Styles rapides (un clic) :</p>
+          {QUICK_STYLES.map((q) => (
+            <button key={q.id} type="button" role="menuitem" aria-label={`Style rapide : ${q.label}`} onClick={() => applyQuick(q.patch)}>
+              {q.label}
+            </button>
+          ))}
+          <hr />
+          <button type="button" role="menuitem" aria-label="Effacer la mise en forme" onClick={() => applyQuick(CLEAR_PATCH)}>
+            Effacer la mise en forme
+          </button>
+        </div>
+      )}
+      {cfTarget && sheet && (
+        <div className="kd-pop tl-pop tl-menu" data-pop="taolcf" role="dialog" aria-label="Mise en forme conditionnelle">
+          <p className="tl-menu-label">
+            Conditionnelle — {cfTarget.box ? `plage ${keyOf(cfTarget.box.c1, cfTarget.box.r1)}:${keyOf(cfTarget.box.c2, cfTarget.box.r2)}` : `colonne ${indexToCol(cfTarget.col ?? 0)}`}
+          </p>
+          <div className="tl-cf-row">
+            <select
+              className="tl-select"
+              aria-label="Opérateur de condition"
+              value={cfDraft.op}
+              onChange={(e) => setCfDraft((d) => ({ ...d, op: e.target.value as CfOp }))}
+            >
+              <option value=">">supérieur à</option>
+              <option value="<">inférieur à</option>
+              <option value="=">égal à</option>
+              <option value="<>">différent de</option>
+              <option value="between">entre</option>
+              <option value="contains">contient le texte</option>
+            </select>
+            <input
+              className="tl-size tl-cf-val"
+              aria-label="Valeur de la condition"
+              value={cfDraft.value}
+              onChange={(e) => setCfDraft((d) => ({ ...d, value: e.target.value }))}
+              placeholder="valeur"
+            />
+            {cfDraft.op === 'between' && (
+              <input
+                className="tl-size tl-cf-val"
+                aria-label="Valeur max de la condition"
+                value={cfDraft.value2}
+                onChange={(e) => setCfDraft((d) => ({ ...d, value2: e.target.value }))}
+                placeholder="max"
+              />
+            )}
+            <select
+              className="tl-select"
+              aria-label="Type de règle"
+              value={cfDraft.kind}
+              onChange={(e) => setCfDraft((d) => ({ ...d, kind: e.target.value as 'bg' | 'databar' }))}
+            >
+              <option value="bg">Fond coloré</option>
+              <option value="databar">Barre de données</option>
+            </select>
+          </div>
+          <div className="tl-cf-row">
+            <span className="tl-color-label">{cfDraft.kind === 'databar' ? 'Barre :' : 'Fond :'}</span>
+            <ColorSwatches value={cfDraft.bg} onChange={(c) => setCfDraft((d) => ({ ...d, bg: c }))} title="Couleur de la règle" />
+          </div>
+          <button type="button" className="db-btn primary" aria-label="Ajouter la règle" onClick={saveCf}>
+            Ajouter la règle
+          </button>
+          {(() => {
+            const rules = (sheet.cf ?? []).filter((r) =>
+              cfTarget.box
+                ? !!r.box && r.box.c1 === cfTarget.box!.c1 && r.box.r1 === cfTarget.box!.r1 && r.box.c2 === cfTarget.box!.c2 && r.box.r2 === cfTarget.box!.r2
+                : r.col === cfTarget.col && !r.box
+            )
+            if (!rules.length) return null
+            return (
+              <>
+                <hr />
+                <p className="tl-menu-label">Règles actives :</p>
+                {rules.map((r, i) => (
+                  <div key={i} className="tl-cf-rule">
+                    <span className="tl-cf-chip" style={{ background: r.bg }} aria-hidden="true" />
+                    <span className="tl-cf-desc">
+                      {r.op} {String(r.value)}
+                      {r.op === 'between' && r.value2 !== undefined ? ` … ${r.value2}` : ''}
+                      {r.kind === 'databar' ? ' (barre)' : ''}
+                    </span>
+                    <button type="button" className="tl-mini" aria-label={`Supprimer la règle ${i + 1}`} onClick={() => delCfRule(r)}>
+                      ×
+                    </button>
+                  </div>
+                ))}
+              </>
+            )
+          })()}
+        </div>
+      )}
+      {gridFontOpen && (
+        <div className="kd-pop tl-pop tl-menu" data-pop="taolgridfont" role="dialog" aria-label="Police de la grille">
+          <p className="tl-menu-label">Police de la grille :</p>
+          <select
+            className="tl-select"
+            aria-label="Police de la grille"
+            value={gridFont.family}
+            onChange={(e) => commitGridFont(e.target.value, gridFont.size)}
+          >
+            <option value="">Police par défaut</option>
+            {GRID_FONTS.map((f) => (
+              <option key={f.value} value={f.value} style={{ fontFamily: f.value }}>
+                {f.label}
+              </option>
+            ))}
+          </select>
+          <label className="tl-filterrow">
+            Taille (px){' '}
+            <input
+              type="number"
+              className="tl-size"
+              aria-label="Taille de police de la grille"
+              min={8}
+              max={24}
+              value={gridFont.size}
+              onChange={(e) => commitGridFont(gridFont.family, Number(e.target.value))}
+            />
+          </label>
+        </div>
       )}
       {commentOpen && (
         <div className="kd-pop tl-pop" data-pop="taolcomment" role="dialog" aria-label="Commentaire de la cellule">
@@ -658,6 +901,18 @@ export default function TaolApp(): JSX.Element {
           </label>
           <button type="button" role="menuitem" aria-label={`Ajuster la largeur de ${L} au contenu`} onClick={() => { patchSheet((sh) => autoWidthCol(sh, colMenu)); setColMenu(null) }}>
             Ajuster au contenu
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            aria-label={`Conditionnelle colonne ${L}`}
+            onClick={() => {
+              setCfTarget({ col: colMenu })
+              setCfDraft({ op: '>', value: '', value2: '', bg: '#fee2e2', kind: 'bg' })
+              setColMenu(null)
+            }}
+          >
+            Mise en forme conditionnelle (colonne)
           </button>
           {Object.keys(sheet.hiddenCols ?? {}).length > 0 && (
             <button type="button" role="menuitem" aria-label="Afficher toutes les colonnes" onClick={() => { patchSheet((sh) => unhideAll(sh, 'col')); setColMenu(null) }}>

@@ -379,3 +379,32 @@
   font-size: 10px;
   pointer-events: none;
 }
+
+/* T5b : conditionnelle, styles rapides, police de grille */
+.tl-cf-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.tl-cf-val {
+  width: 90px;
+}
+.tl-cf-rule {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  font-size: 12px;
+}
+.tl-cf-chip {
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  flex: none;
+}
+.tl-cf-desc {
+  flex: 1;
+  color: var(--text);
+}
