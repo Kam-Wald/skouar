@@ -2,6 +2,8 @@ import { indexToCol, keyOf, type Sheet } from '../models'
 import { fmtWithStyle, coveredBy, type Cell, type ViewState } from '../logic'
 import { selContains, type Sel } from '../grid'
 import { borderCss, cfRuleAt, cfStyle, sparkPct, textCss } from '../format'
+import FnHint from './FnHint'
+import { completeFn, fnPrefixAt, suggestFns } from '../fnmeta'
 
 interface Props {
   sheet: Sheet
@@ -20,6 +22,7 @@ interface Props {
   onColMenu: (c: number) => void
   onRowMenu: (r: number) => void
   onEditChange: (text: string) => void
+  valList?: string[]
   onEditCommit: () => void
   onEditCancel: () => void
   onKeyDown: (e: React.KeyboardEvent) => void
@@ -37,7 +40,7 @@ function showOf(cell: Cell | undefined): string {
 }
 
 export default function Grid(props: Props): JSX.Element {
-  const { sheet, view, displayRows, activeCell, sel, multi, edit, maxC } = props
+  const { sheet, view, displayRows, activeCell, sel, multi, edit, maxC, valList } = props
   const boxes = sel ? [sel, ...multi] : []
   const hiddenCols = sheet.hiddenCols ?? {}
   const widths = sheet.widths ?? {}
@@ -117,23 +120,33 @@ export default function Grid(props: Props): JSX.Element {
                 return (
                   <td key={c} style={tdStyle} colSpan={mbox ? mbox.c2 - mbox.c1 + 1 : undefined} rowSpan={mbox ? mbox.r2 - mbox.r1 + 1 : undefined} className={frozen ? 'tl-frozen' : ''}>
                     {edit && edit.key === key ? (
-                      <input
-                        className="tl-celledit"
-                        aria-label={`Édition cellule ${key}`}
-                        value={edit.text}
-                        autoFocus
-                        onChange={(e) => props.onEditChange(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') {
-                            e.preventDefault()
-                            props.onEditCommit()
-                          } else if (e.key === 'Escape') {
-                            e.preventDefault()
-                            props.onEditCancel()
-                          }
-                        }}
-                        onBlur={props.onEditCommit}
-                      />
+                      <span className="tl-editwrap">
+                        <input
+                          className="tl-celledit"
+                          aria-label={`Édition cellule ${key}`}
+                          value={edit.text}
+                          autoFocus
+                          list={valList && valList.length ? 'taol-datalist' : undefined}
+                          onChange={(e) => props.onEditChange(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault()
+                              props.onEditCommit()
+                            } else if (e.key === 'Escape') {
+                              e.preventDefault()
+                              props.onEditCancel()
+                            } else if (e.key === 'Tab') {
+                              const items = suggestFns(fnPrefixAt(edit.text))
+                              if (items.length) {
+                                e.preventDefault()
+                                props.onEditChange(completeFn(edit.text, items[0].name))
+                              }
+                            }
+                          }}
+                          onBlur={props.onEditCommit}
+                        />
+                        <FnHint text={edit.text} onPick={(next) => props.onEditChange(next)} />
+                      </span>
                     ) : (
                       <button
                         type="button"
