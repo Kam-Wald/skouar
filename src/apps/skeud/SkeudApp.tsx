@@ -74,6 +74,7 @@ export default function SkeudApp(): JSX.Element {
   const [editor, setEditor] = useState<string | null>(null)
   const [tabs, setTabs] = useState<string[]>([])
   const [pickOpen, setPickOpen] = useState(false)
+  const [toast, setToast] = useState('')
   const [hist, setHist] = useState<SkVersion[]>([])
   const [dragOver, setDragOver] = useState(false)
   const impRef = useRef<HTMLInputElement>(null)
@@ -94,6 +95,18 @@ export default function SkeudApp(): JSX.Element {
   useEffect(() => {
     void reload()
   }, [reload])
+
+  useEffect(() => {
+    const on = (e: Event) => setToast((e as CustomEvent<string>).detail ?? '')
+    window.addEventListener('skouar:toast', on)
+    return () => window.removeEventListener('skouar:toast', on)
+  }, [])
+
+  useEffect(() => {
+    if (!toast) return
+    const t = setTimeout(() => setToast(''), 2500)
+    return () => clearTimeout(t)
+  }, [toast])
 
   const armUndo = useCallback((label: string, restore: () => Promise<void>): void => {
     if (undoTimer.current) clearTimeout(undoTimer.current)
@@ -442,6 +455,7 @@ export default function SkeudApp(): JSX.Element {
 
   return (
     <AppShell appId="skeud" appName={meta.name} logo={meta.logo ?? ''} sidebar={sidebar} sidebarClass="sk-sidebar" mainClass="sk-main">
+      {toast && <div className="sk-toast" role="status">{toast}</div>}
       {dragOver && <div className="sk-drop-hint">Dépose tes images ici 🖼</div>}
       {helpOpen && (
         <div className="sk-pop" data-pop="skhelp" role="dialog" aria-label="Aide-mémoire des raccourcis">
