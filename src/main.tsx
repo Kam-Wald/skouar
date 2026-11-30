@@ -15,6 +15,7 @@ import './styles/08-kod.css'
 import './styles/09-taol.css'
 import './styles/10-cockpit.css'
 import './styles/11-skrid.css'
+import './styles/12-suricate.css'
 
 applyTheme(getTheme())
 

@@ -1,0 +1,283 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import AppShell, { AppSkeleton } from '../../shared/AppShell'
+import { notify } from '../../shared/notify'
+import { useDismiss } from '../../shared/useDismiss'
+import { snapshotBeforeImport } from '../../shared/backup'
+import { apps } from '../registry'
+import { dayKey, dueReminders, relDate, upcoming } from './logic'
+import { exportAll, importAll, kv, listAll, parseSuricateExport, put, seedIfEmpty, uid, type SrAnimal, type SrJournal, type SrReminder, type SrSchedule } from './store'
+
+const meta = apps.find((a) => a.id === 'suricate')!
+
+type View = 'aujourdhui' | 'animaux' | 'suivi' | 'sante' | 'alimentation' | 'soigneurs'
+
+const VIEWS: { id: View; label: string; icon: string; stub: string }[] = [
+  { id: 'aujourdhui', label: 'Aujourd’hui', icon: '⭐', stub: 'Le tableau de bord : bandeaux d’alerte, cartes des compagnons, à faire aujourd’hui, échéancier et derniers événements.' },
+  { id: 'animaux', label: 'Animaux', icon: '🐾', stub: 'Les fiches de tes compagnons : identité, poids de référence, portrait de santé (courbe, checklist, traitements, prochaine échéance).' },
+  { id: 'suivi', label: 'Suivi', icon: '⚖️', stub: 'Pesée express, courbes de poids et indicateurs, checklist récurrente du jour, journal rapide (N).' },
+  { id: 'sante', label: 'Santé', icon: '🩺', stub: 'Historique médical par année, vaccins & rappels récurrents, traitements en cours, signaux « quand appeler le soigneur ».' },
+  { id: 'alimentation', label: 'Alimentation', icon: '🥣', stub: 'Journal des aliments essayés et précautions / interdits, bien visibles.' },
+  { id: 'soigneurs', label: 'Soigneurs & garde', icon: '📋', stub: 'Carnet des soignants (urgences en tête) et mode garde avec export PDF autonome.' }
+]
+
+const downloadBlob = (blob: Blob, filename: string): void => {
+  if (typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') {
+    notify('Téléchargement indisponible dans cet environnement')
+    return
+  }
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = filename
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(url), 4000)
+}
+
+const readAsText = (f: File): Promise<string> =>
+  new Promise((res, rej) => {
+    const r = new FileReader()
+    r.onload = () => res(String(r.result ?? ''))
+    r.onerror = () => rej(r.error)
+    r.readAsText(f, 'UTF-8')
+  })
+
+export default function SuricateApp(): JSX.Element {
+  const [ready, setReady] = useState(false)
+  const [view, setView] = useState<View>('aujourdhui')
+  const [animals, setAnimals] = useState<SrAnimal[]>([])
+  const [currentId, setCurrentId] = useState<string | null>(null)
+  const [reminders, setReminders] = useState<SrReminder[]>([])
+  const [schedules, setSchedules] = useState<SrSchedule[]>([])
+  const [helpOpen, setHelpOpen] = useState(false)
+  const [quickOpen, setQuickOpen] = useState(false)
+  const [noteOpen, setNoteOpen] = useState(false)
+  const [noteText, setNoteText] = useState('')
+  const impRef = useRef<HTMLInputElement>(null)
+  useDismiss('srhelp', helpOpen, () => setHelpOpen(false))
+  useDismiss('srquick', quickOpen, () => setQuickOpen(false))
+  useDismiss('srnote', noteOpen, () => setNoteOpen(false))
+
+  const reload = useCallback(async (): Promise<void> => {
+    await seedIfEmpty()
+    const [a, r, s] = await Promise.all([listAll<SrAnimal>('animals'), listAll<SrReminder>('reminders'), listAll<SrSchedule>('schedules')])
+    setAnimals(a.sort((x, y) => x.createdAt - y.createdAt))
+    setReminders(r)
+    setSchedules(s)
+    const cur = await kv.loadKV<string>('ui:animal')
+    setCurrentId(cur && a.some((x) => x.id === cur) ? cur : a[0]?.id ?? null)
+    setReady(true)
+  }, [])
+
+  useEffect(() => {
+    void reload()
+  }, [reload])
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent): void => {
+      const t = e.target as HTMLElement | null
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return
+      if (e.key.toLowerCase() === 'n' && !e.ctrlKey && !e.metaKey) {
+        e.preventDefault()
+        setNoteOpen(true)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  })
+
+  const current = animals.find((a) => a.id === currentId) ?? animals[0] ?? null
+
+  const createNote = useCallback(async (): Promise<void> => {
+    const text = noteText.trim()
+    if (!text) return
+    if (!current) {
+      notify('Crée d’abord un compagnon dans la vue Animaux')
+      setView('animaux')
+      return
+    }
+    const j: SrJournal = { id: uid(), animalId: current.id, at: Date.now(), text }
+    await put<SrJournal>('journals', j)
+    setNoteText('')
+    setNoteOpen(false)
+    notify(`Note enregistrée pour ${current.name} 📝`)
+  }, [noteText, current])
+
+  const doExport = useCallback(async (): Promise<void> => {
+    const exp = await exportAll()
+    const d = new Date()
+    const stamp = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`
+    downloadBlob(new Blob([JSON.stringify(exp, null, 2)], { type: 'application/json' }), `suricate-sauvegarde-${stamp}.json`)
+    notify('Sauvegarde JSON exportée 💾')
+  }, [])
+
+  const onImportFile = useCallback(
+    async (e: React.ChangeEvent<HTMLInputElement>): Promise<void> => {
+      const f = e.target.files?.[0]
+      e.target.value = ''
+      if (!f) return
+      let parsed
+      try {
+        parsed = parseSuricateExport(await readAsText(f))
+      } catch (err) {
+        notify(`Import refusé : ${String(err instanceof Error ? err.message : err)} — rien n’a été modifié`)
+        return
+      }
+      const safety = await exportAll()
+      const d = new Date()
+      const stamp = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}-${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}`
+      downloadBlob(new Blob([JSON.stringify(safety, null, 2)], { type: 'application/json' }), `suricate-avant-import-${stamp}.json`)
+      await snapshotBeforeImport()
+      await importAll(parsed)
+      await reload()
+      notify('Données importées 📥 — un export de sécurité a été téléchargé avant')
+    },
+    [reload]
+  )
+
+  if (!ready) return <AppSkeleton />
+
+  const now = Date.now()
+  const dueToday = dueReminders(reminders, now, 24 * 3600000).sort((a, b) => a.at - b.at)
+  const nextDue = upcoming(schedules, now, 15)
+  const activeView = VIEWS.find((v) => v.id === view) ?? VIEWS[0]
+
+  const sidebar = (
+    <div className="sr-side">
+      <nav className="sr-nav" aria-label="Vues de l’appli">
+        {VIEWS.map((v) => (
+          <button
+            key={v.id}
+            type="button"
+            className={`sr-nav-btn${view === v.id ? ' active' : ''}`}
+            aria-label={`Vue ${v.label}`}
+            aria-current={view === v.id ? 'page' : undefined}
+            onClick={() => setView(v.id)}
+          >
+            <span aria-hidden>{v.icon}</span> {v.label}
+          </button>
+        ))}
+      </nav>
+      <section className="sr-side-sec" aria-label="Mes compagnons">
+        <h3 className="sr-side-h">Mes compagnons</h3>
+        {animals.map((a) => (
+          <button
+            key={a.id}
+            type="button"
+            className={`sr-animal-btn${current?.id === a.id ? ' active' : ''}`}
+            aria-label={`Ouvrir la fiche de ${a.name}`}
+            aria-current={current?.id === a.id ? 'page' : undefined}
+            onClick={() => {
+              setCurrentId(a.id)
+              void kv.saveKV('ui:animal', a.id)
+            }}
+          >
+            {a.photo ? <img src={a.photo} alt="" className="sr-animal-ph" /> : <span className="sr-animal-ph sr-animal-ph-txt" aria-hidden>🐾</span>}
+            <span>{a.name}</span>
+          </button>
+        ))}
+        {animals.length === 0 && <p className="sr-hint">Aucun compagnon — crée-en un dans la vue Animaux (moins d’une minute).</p>}
+      </section>
+      <section className="sr-side-sec" aria-label="Rappels imminents">
+        <h3 className="sr-side-h">Rappels</h3>
+        {dueToday.length === 0 && nextDue.length === 0 && <p className="sr-hint">Aucun rappel imminent.</p>}
+        {dueToday.slice(0, 4).map((r) => (
+          <p key={r.id} className="sr-reminder">
+            🔔 {r.message} <span className="sr-hint">({relDate(r.at, now)})</span>
+          </p>
+        ))}
+        {nextDue.slice(0, 3).map((s) => (
+          <p key={s.id} className="sr-reminder">
+            📅 {s.label} <span className="sr-hint">(dans {s.inDays} j)</span>
+          </p>
+        ))}
+      </section>
+      <section className="sr-side-sec sr-side-actions">
+        <button type="button" className="sr-btn" aria-label="Exporter les données (JSON)" onClick={() => void doExport()}>
+          💾 Exporter (JSON)
+        </button>
+        <button type="button" className="sr-btn" aria-label="Importer un fichier JSON" onClick={() => impRef.current?.click()}>
+          📥 Importer (JSON)
+        </button>
+        <input ref={impRef} type="file" accept="application/json,.json" aria-label="Fichier de sauvegarde JSON à importer" className="sr-file-hidden" onChange={(e) => void onImportFile(e)} />
+        <button type="button" className="sr-btn" aria-label="Aide-mémoire des raccourcis" aria-expanded={helpOpen} onClick={() => setHelpOpen((o) => !o)}>
+          ? Raccourcis
+        </button>
+      </section>
+    </div>
+  )
+
+  return (
+    <AppShell appId="suricate" appName={meta.name} logo={meta.logo ?? ''} sidebar={sidebar} sidebarClass="sr-sidebar" mainClass="sr-main">
+      {helpOpen && (
+        <div className="sr-pop" data-pop="srhelp" role="dialog" aria-label="Aide-mémoire des raccourcis">
+          <h3 className="sr-pop-title">Raccourcis</h3>
+          <ul className="sr-help">
+            <li><b>N</b> : nouvelle note de journal rapide</li>
+            <li><b>Échap</b> : ferme les popovers</li>
+            <li><b>+</b> (bouton flottant) : peser, noter, checklist, rappel</li>
+          </ul>
+        </div>
+      )}
+      <div className="sr-view">
+        <header className="sr-view-head">
+          <h1 className="sr-view-title">
+            <span aria-hidden>{activeView.icon}</span> {activeView.label}
+          </h1>
+          <p className="sr-view-sub">{activeView.stub}</p>
+        </header>
+        <div className="sr-empty">
+          <p className="sr-empty-big" aria-hidden>
+            {animals.length === 0 ? '🐾' : activeView.icon}
+          </p>
+          <p>{animals.length === 0 ? 'Bienvenue ! Crée ton premier compagnon pour commencer.' : 'Cette vue se remplit à la prochaine sous-partie.'}</p>
+        </div>
+      </div>
+      <button type="button" className="sr-fab" aria-label="Action rapide (+)" aria-expanded={quickOpen} onClick={() => setQuickOpen((o) => !o)}>
+        +
+      </button>
+      {quickOpen && (
+        <div className="sr-pop sr-quick" data-pop="srquick" role="dialog" aria-label="Actions rapides">
+          <h3 className="sr-pop-title">Action rapide</h3>
+          <button type="button" className="sr-btn" aria-label="Peser un compagnon" onClick={() => { setQuickOpen(false); setView('suivi') }}>
+            ⚖️ Peser
+          </button>
+          <button type="button" className="sr-btn" aria-label="Noter (journal rapide)" onClick={() => { setQuickOpen(false); setNoteOpen(true) }}>
+            📝 Noter (N)
+          </button>
+          <button type="button" className="sr-btn" aria-label="Cocher la checklist du jour" onClick={() => { setQuickOpen(false); setView('suivi') }}>
+            ✅ Checklist
+          </button>
+          <button type="button" className="sr-btn" aria-label="Nouveau rappel" onClick={() => { setQuickOpen(false); setView('sante') }}>
+            🔔 Rappel
+          </button>
+        </div>
+      )}
+      {noteOpen && (
+        <div className="sr-pop sr-note" data-pop="srnote" role="dialog" aria-label="Note rapide de journal">
+          <h3 className="sr-pop-title">📝 Note rapide{current ? ` — ${current.name}` : ''}</h3>
+          <input
+            className="sr-input"
+            aria-label="Texte de la note"
+            autoFocus
+            placeholder="Ce qui s’est passé aujourd’hui…"
+            value={noteText}
+            onChange={(e) => setNoteText(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') void createNote()
+            }}
+          />
+          <div className="sr-pop-actions">
+            <button type="button" className="sr-btn primary" aria-label="Enregistrer la note" onClick={() => void createNote()}>
+              Enregistrer
+            </button>
+            <button type="button" className="sr-btn" onClick={() => setNoteOpen(false)}>
+              Annuler
+            </button>
+          </div>
+        </div>
+      )}
+    </AppShell>
+  )
+}
+
+export { dayKey }

@@ -78,7 +78,7 @@ describe('launcher — sélecteur de fond 17 presets + vidéo lively à la deman
       expect((div.querySelector('.launcher') as HTMLElement).style.background).toContain('linear-gradient')
 
       // les 13 tuiles sont toujours là
-      expect(div.querySelectorAll('.app-tile').length).toBe(13)
+      expect(div.querySelectorAll('.app-tile').length).toBe(14)
     } finally {
       root.unmount()
       div.remove()

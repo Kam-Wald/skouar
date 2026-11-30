@@ -84,5 +84,6 @@ export const APP_DB_MAP: Record<string, string> = {
   taol: 'skouar-taol',
   fichorama: 'skouar-fichorama',
   racine: 'skouar-racine',
-  unvez: 'skouar-unvez'
+  unvez: 'skouar-unvez',
+  suricate: 'skouar-suricate'
 }

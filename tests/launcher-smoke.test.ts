@@ -30,11 +30,11 @@ describe('Launcher (smoke jsdom)', () => {
       root.render(React.createElement(MemoryRouter, null, React.createElement(LauncherHome)))
     })
     const html = div.innerHTML
-    for (const needle of ['launcher', 'Skouar', 'app-tile', 'Karneto', 'Skrid', 'Marge', 'Kod', 'Cockpit', 'Skeud', 'Fichorama', 'Racine', 'Bientôt', 'launcher-search', 'Réglages']) {
+    for (const needle of ['launcher', 'Skouar', 'app-tile', 'Karneto', 'Skrid', 'Marge', 'Kod', 'Cockpit', 'Skeud', 'Fichorama', 'Racine', 'Suricate', 'Bientôt', 'launcher-search', 'Réglages']) {
       expect(html).toContain(needle)
     }
     const tiles = div.querySelectorAll('.app-tile').length
-    expect(tiles).toBe(13)
+    expect(tiles).toBe(14)
     const soon = div.querySelectorAll('.app-tile.soon').length
     expect(soon).toBe(3)
     const wip = div.querySelectorAll('.app-tile.wip').length
@@ -67,15 +67,19 @@ describe('Launcher (smoke jsdom)', () => {
     expect(racineTile.classList.contains('wip')).toBe(false)
     expect(racineTile.classList.contains('soon')).toBe(false)
     expect(racineTile.getAttribute('href')).toBe('/app/racine')
+    const suricateTile = div.querySelector('.app-tile[data-app-id="suricate"]') as HTMLAnchorElement
+    expect(suricateTile.classList.contains('wip')).toBe(false)
+    expect(suricateTile.classList.contains('soon')).toBe(false)
+    expect(suricateTile.getAttribute('href')).toBe('/app/suricate')
     const margeTile = div.querySelector('.app-tile[data-app-id="marge"]') as HTMLAnchorElement
     expect(margeTile.classList.contains('wip')).toBe(false)
     expect(margeTile.classList.contains('soon')).toBe(false)
     expect(margeTile.getAttribute('href')).toBe('/app/marge')
     const text = div.textContent ?? ''
-    for (const tag of ['notes & bdd', 'écriture', 'pdf', 'photos', 'éditeur de code', 'productivité & focus', 'tableur', 'dessin & vectoriel', 'fichiers & zip', 'audio', 'unités & calcul', 'fiches & notation', 'santé & humeur']) {
+    for (const tag of ['notes & bdd', 'écriture', 'pdf', 'photos', 'éditeur de code', 'productivité & focus', 'tableur', 'dessin & vectoriel', 'fichiers & zip', 'audio', 'unités & calcul', 'fiches & notation', 'santé & humeur', 'santé animale']) {
       expect(text).toContain(tag)
     }
-    expect(div.querySelectorAll('.app-tile-tag').length).toBe(13)
+    expect(div.querySelectorAll('.app-tile-tag').length).toBe(14)
     root.unmount()
   })
 
@@ -133,7 +137,7 @@ describe('Launcher (smoke jsdom)', () => {
     })
     expect(search.value).toBe('')
     expect(document.activeElement).toBe(search)
-    expect(div.querySelectorAll('.app-tile').length).toBe(13)
+    expect(div.querySelectorAll('.app-tile').length).toBe(14)
     await React.act(async () => {
       search.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
     })

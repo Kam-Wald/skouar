@@ -115,6 +115,16 @@ export const apps: AppMeta[] = [
     component: lazy(() => import('./racine/RacineApp'))
   },
   {
+    id: 'suricate',
+    color: '#7c3aed',
+    name: 'Suricate',
+    description: 'Le carnet de santé de tes compagnons : pesées, suivi, historique médical, rappels et préparation des consultations.',
+    tag: 'santé animale',
+    icon: '🐾',
+    logo: `${import.meta.env.BASE_URL}app-icons/suricate.svg`,
+    component: lazy(() => import('./suricate/SuricateApp'))
+  },
+  {
     id: 'tres',
     color: '#db2777',
     name: 'Tres',
