@@ -70,7 +70,9 @@ import {
 } from './grid'
 import { CLEAR_PATCH, GRID_FONTS, QUICK_STYLES, loadGridFont, saveGridFont } from './format'
 import { insertRef } from './fnmeta'
-import { createWorkbook, loadState, saveWorkbookDebounced, setActiveWb, uid } from './store'
+import { createWorkbook, deleteWorkbook, duplicateWorkbook, importWorkbook, loadState, renameWorkbook, saveWorkbookDebounced, setActiveWb, uid } from './store'
+import { parseWorkbookFile, safeFileName, serializeWorkbook, wbSizeBytes, csvFileName } from './wbfile'
+import { snapshotBeforeImport } from '../../shared/backup'
 import Grid, { gridOffsets } from './parts/Grid'
 import ChartView from './parts/ChartView'
 import FormatBar from './parts/FormatBar'
@@ -117,6 +119,11 @@ export default function TaolApp(): JSX.Element {
   const [chartOpen, setChartOpen] = useState(false)
   const [chartDraft, setChartDraft] = useState<{ type: ChartType; title: string; header: boolean; firstColLabels: boolean; seriesInRows: boolean }>({ type: 'line', title: '', header: true, firstColLabels: true, seriesInRows: false })
   const chartDrag = useRef<{ id: string; dx: number; dy: number } | null>(null)
+  const [wbsOpen, setWbsOpen] = useState(false)
+  const [wbRenameOpen, setWbRenameOpen] = useState(false)
+  const [wbRenameVal, setWbRenameVal] = useState('')
+  const [armedWbDel, setArmedWbDel] = useState(false)
+  const importRef = useRef<HTMLInputElement | null>(null)
   const L = colMenu !== null ? indexToCol(colMenu) : ''
   const anchorRef = useRef<Sel | null>(null)
   const pickRef = useRef<string | null>(null)
@@ -133,6 +140,8 @@ export default function TaolApp(): JSX.Element {
   useDismiss('taolval', valFor !== null, () => setValFor(null))
   useDismiss('taolsearch', search !== null, () => setSearch(null))
   useDismiss('taolchart', chartOpen, () => setChartOpen(false))
+  useDismiss('taolwbs', wbsOpen, () => setWbsOpen(false))
+  useDismiss('taolwbrename', wbRenameOpen, () => setWbRenameOpen(false))
 
   useEffect(() => {
     void loadState()
@@ -434,6 +443,94 @@ export default function TaolApp(): JSX.Element {
     }
     window.addEventListener('mousemove', move)
     window.addEventListener('mouseup', up)
+  }
+
+  const downloadBlob = (blob: Blob, filename: string): void => {
+    if (typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') {
+      notify('Téléchargement indisponible dans cet environnement')
+      return
+    }
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = filename
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(url), 4000)
+  }
+
+  const exportWb = (w: Workbook): void => {
+    downloadBlob(new Blob([serializeWorkbook(w)], { type: 'application/json' }), `taol-classeur-${safeFileName(w.name)}-${new Date().toISOString().slice(0, 10)}.json`)
+    notify(`Classeur « ${w.name} » exporté`)
+  }
+
+  const onImportFile = async (e: React.ChangeEvent<HTMLInputElement>): Promise<void> => {
+    const f = e.target.files?.[0]
+    e.target.value = ''
+    if (!f) return
+    try {
+      await snapshotBeforeImport()
+      const text =
+        typeof f.text === 'function'
+          ? await f.text()
+          : await new Promise<string>((res, rej) => {
+              const fr = new FileReader()
+              fr.onload = () => res(String(fr.result))
+              fr.onerror = () => rej(fr.error)
+              fr.readAsText(f)
+            })
+      const incoming = parseWorkbookFile(text)
+      await importWorkbook(incoming)
+      const st = await loadState()
+      setWbs(st.wbs)
+      setActiveId(incoming.id)
+      await setActiveWb(incoming.id)
+      setSel(boxOfKey('A1'))
+      notify(`Classeur « ${incoming.name} » importé — nouveau classeur, rien d'écrasé (snapshot préalable créé)`)
+    } catch (err) {
+      notify(`Import impossible : ${(err as Error).message}`)
+    }
+  }
+
+  const onRenameWb = (): void => {
+    if (!wb) return
+    const n = wbRenameVal.trim()
+    if (n && n !== wb.name) {
+      void renameWorkbook(wb.id, n)
+      setWbs((prev) => prev.map((w) => (w.id === wb.id ? { ...w, name: n } : w)))
+      notify(`Classeur renommé en « ${n} »`)
+    }
+    setWbRenameOpen(false)
+  }
+
+  const onDupWb = async (): Promise<void> => {
+    if (!wb) return
+    const copy = await duplicateWorkbook(wb.id)
+    if (!copy) return
+    setWbs((prev) => [...prev, copy])
+    setActiveId(copy.id)
+    await setActiveWb(copy.id)
+    setSel(boxOfKey('A1'))
+    notify(`Classeur « ${copy.name} » créé (copie)`)
+  }
+
+  const onDelWb = async (): Promise<void> => {
+    if (!wb) return
+    if (!armedWbDel) {
+      setArmedWbDel(true)
+      return
+    }
+    setArmedWbDel(false)
+    const name = wb.name
+    const rest = wbs.filter((w) => w.id !== wb.id)
+    await deleteWorkbook(wb.id)
+    setWbs(rest)
+    const nid = rest[0]?.id ?? null
+    setActiveId(nid)
+    if (nid) await setActiveWb(nid)
+    setSel(nid ? boxOfKey('A1') : null)
+    setPast([])
+    setFuture([])
+    notify(`Classeur « ${name} » supprimé (${wb.sheets.length} feuille(s))`)
   }
 
   const onFreeze = (): void => {
@@ -757,6 +854,30 @@ export default function TaolApp(): JSX.Element {
         <button type="button" className="db-btn" aria-label="Nouveau classeur" onClick={() => void onNewWb()}>
           + Nouveau classeur
         </button>
+        <button type="button" className="db-btn" aria-label="Mes classeurs" onClick={() => setWbsOpen((o) => !o)}>
+          ☰ Classeurs
+        </button>
+        <button type="button" className="db-btn" aria-label="Renommer le classeur actif" onClick={() => { setWbRenameVal(wb?.name ?? ''); setWbRenameOpen(true) }}>
+          Renommer
+        </button>
+        <button type="button" className="db-btn" aria-label="Dupliquer le classeur actif" onClick={() => void onDupWb()}>
+          Dupliquer
+        </button>
+        <button
+          type="button"
+          className="db-btn"
+          aria-label={armedWbDel ? 'Confirmer la suppression du classeur actif' : 'Supprimer le classeur actif'}
+          onClick={() => void onDelWb()}
+        >
+          {armedWbDel ? '⚠ Confirmer la suppression' : 'Supprimer'}
+        </button>
+        <button type="button" className="db-btn" aria-label="Exporter le classeur actif (JSON)" disabled={!wb} onClick={() => wb && exportWb(wb)}>
+          Exporter…
+        </button>
+        <button type="button" className="db-btn" aria-label="Importer un classeur (JSON)" onClick={() => importRef.current?.click()}>
+          Importer…
+        </button>
+        <input ref={importRef} type="file" accept="application/json,.json" style={{ display: 'none' }} aria-label="Fichier classeur à importer" onChange={(e) => void onImportFile(e)} />
         <button type="button" className="db-btn" aria-label="Copier la sélection" onClick={() => doCopy(false)}>
           Copier
         </button>
@@ -1014,6 +1135,33 @@ export default function TaolApp(): JSX.Element {
             <option key={v} value={v} />
           ))}
         </datalist>
+      )}
+      {wbsOpen && (
+        <div className="kd-pop tl-pop tl-menu" data-pop="taolwbs" role="dialog" aria-label="Mes classeurs">
+          <p className="tl-menu-label">Mes classeurs ({wbs.length}) :</p>
+          {wbs.map((w) => (
+            <div key={w.id} className="tl-cf-rule">
+              <span className="tl-cf-desc">
+                <b>{w.name}</b>
+                {w.id === wb?.id ? ' (actif)' : ''} — {(wbSizeBytes(w) / 1024).toFixed(1)} Ko, {w.sheets.length} feuille(s)
+              </span>
+              <button type="button" className="tl-mini" aria-label={`Ouvrir le classeur ${w.name}`} onClick={() => { onSelectWb(w.id); setWbsOpen(false) }}>
+                Ouvrir
+              </button>
+              <button type="button" className="tl-mini" aria-label={`Exporter le classeur ${w.name}`} onClick={() => exportWb(w)}>
+                Exporter
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+      {wbRenameOpen && (
+        <div className="kd-pop tl-pop" data-pop="taolwbrename" role="dialog" aria-label="Renommer le classeur">
+          <input aria-label="Nom du classeur" value={wbRenameVal} autoFocus onChange={(e) => setWbRenameVal(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') onRenameWb() }} />
+          <button type="button" className="db-btn primary" aria-label="Valider le nouveau nom du classeur" onClick={onRenameWb}>
+            Renommer
+          </button>
+        </div>
       )}
       {search && (
         <div className="kd-pop tl-pop tl-search" data-pop="taolsearch" role="dialog" aria-label="Rechercher et remplacer">
