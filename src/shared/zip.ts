@@ -20,17 +20,29 @@ const td = new TextDecoder()
 const deflateRaw = async (data: Uint8Array): Promise<Uint8Array> => {
   const CS = (globalThis as unknown as { CompressionStream?: new (f: string) => { readable: ReadableStream; writable: WritableStream } }).CompressionStream
   if (!CS) return data
-  const cs = new CS('deflate-raw')
-  const stream = new Blob([data as BlobPart]).stream().pipeThrough(cs)
-  return new Uint8Array(await new Response(stream).arrayBuffer())
+  try {
+    const b = new Blob([data as BlobPart])
+    if (typeof b.stream !== 'function') return data
+    const cs = new CS('deflate-raw')
+    const stream = b.stream().pipeThrough(cs)
+    return new Uint8Array(await new Response(stream).arrayBuffer())
+  } catch {
+    return data
+  }
 }
 
 const inflateRaw = async (data: Uint8Array): Promise<Uint8Array> => {
   const DS = (globalThis as unknown as { DecompressionStream?: new (f: string) => { readable: ReadableStream; writable: WritableStream } }).DecompressionStream
   if (!DS) return data
-  const ds = new DS('deflate-raw')
-  const stream = new Blob([data as BlobPart]).stream().pipeThrough(ds)
-  return new Uint8Array(await new Response(stream).arrayBuffer())
+  try {
+    const b = new Blob([data as BlobPart])
+    if (typeof b.stream !== 'function') return data
+    const ds = new DS('deflate-raw')
+    const stream = b.stream().pipeThrough(ds)
+    return new Uint8Array(await new Response(stream).arrayBuffer())
+  } catch {
+    return data
+  }
 }
 
 export interface ZipEntry {

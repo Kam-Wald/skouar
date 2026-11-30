@@ -1,0 +1,500 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import AppShell, { AppSkeleton } from '../../shared/AppShell'
+import { notify } from '../../shared/notify'
+import { useDismiss } from '../../shared/useDismiss'
+import { snapshotBeforeImport } from '../../shared/backup'
+import { apps } from '../registry'
+import { DEFAULT_EDIT, fmtBytes } from './logic'
+import {
+  MAX_IMPORT_BYTES,
+  addVersion,
+  clearAll,
+  delImage,
+  exportAll,
+  getImage,
+  importAll,
+  listImages,
+  listVersions,
+  loadEdit,
+  probeDims,
+  putImage,
+  restoreVersion,
+  saveEdit,
+  undoRestore,
+  uid,
+  versionsT,
+  type SkImage,
+  type SkVersion
+} from './store'
+import { unzipFiles, type ZipEntry } from '../../shared/zip'
+import { parseSkExport } from './store'
+
+const meta = apps.find((a) => a.id === 'skeud')!
+
+const downloadBlob = (blob: Blob, filename: string): void => {
+  if (typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') {
+    notify('Téléchargement indisponible dans cet environnement')
+    return
+  }
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = filename
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(url), 4000)
+}
+
+const urlOf = (b: Blob): string => (typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function' ? URL.createObjectURL(b) : '')
+
+const stamp = (): string => {
+  const d = new Date()
+  return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}-${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}`
+}
+
+type SortKey = 'createdAt' | 'name' | 'size'
+
+interface Undo {
+  label: string
+  restore: () => Promise<void>
+}
+
+export default function SkeudApp(): JSX.Element {
+  const [ready, setReady] = useState(false)
+  const [imgs, setImgs] = useState<SkImage[]>([])
+  const [query, setQuery] = useState('')
+  const [sort, setSort] = useState<SortKey>('createdAt')
+  const [sel, setSel] = useState<Set<string>>(new Set())
+  const [cur, setCur] = useState<string | null>(null)
+  const [renaming, setRenaming] = useState<{ id: string; value: string } | null>(null)
+  const [replaceFor, setReplaceFor] = useState<string | null>(null)
+  const [undo, setUndo] = useState<Undo | null>(null)
+  const [helpOpen, setHelpOpen] = useState(false)
+  const [histOpen, setHistOpen] = useState(false)
+  const [hist, setHist] = useState<SkVersion[]>([])
+  const [dragOver, setDragOver] = useState(false)
+  const impRef = useRef<HTMLInputElement>(null)
+  const zipRef = useRef<HTMLInputElement>(null)
+  const repRef = useRef<HTMLInputElement>(null)
+  const undoTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  useDismiss('skhelp', helpOpen, () => setHelpOpen(false))
+  useDismiss('skhist', histOpen, () => setHistOpen(false))
+
+  const reload = useCallback(async (): Promise<void> => {
+    const list = await listImages()
+    setImgs(list)
+    setCur((c) => (c && list.some((i) => i.id === c) ? c : (list[0]?.id ?? null)))
+    setReady(true)
+  }, [])
+
+  useEffect(() => {
+    void reload()
+  }, [reload])
+
+  const armUndo = useCallback((label: string, restore: () => Promise<void>): void => {
+    if (undoTimer.current) clearTimeout(undoTimer.current)
+    setUndo({ label, restore })
+    undoTimer.current = setTimeout(() => setUndo(null), 8000)
+  }, [])
+
+  const doUndo = useCallback(async (): Promise<void> => {
+    if (!undo) return
+    await undo.restore()
+    setUndo(null)
+    if (undoTimer.current) clearTimeout(undoTimer.current)
+    await reload()
+    notify('Suppression annulée ↩')
+  }, [undo, reload])
+
+  const addFiles = useCallback(
+    async (files: File[]): Promise<void> => {
+      let firstNew: string | null = null
+      for (const f of files) {
+        if (!f.type.startsWith('image/')) {
+          notify(`${f.name} ignoré : ce n’est pas une image`)
+          continue
+        }
+        if (f.size > MAX_IMPORT_BYTES) {
+          notify(`${f.name} ignoré : plus de 30 Mo`)
+          continue
+        }
+        const { w, h } = await probeDims(f)
+        const img: SkImage = { id: uid(), name: f.name, type: f.type, size: f.size, w, h, blob: f, orig: f, createdAt: Date.now(), updatedAt: Date.now() }
+        await putImage(img)
+        await saveEdit(img.id, DEFAULT_EDIT)
+        if (!firstNew) firstNew = img.id
+        notify(`${f.name} importée 🖼 (${w}×${h})`)
+      }
+      await reload()
+      if (firstNew) setCur(firstNew)
+    },
+    [reload]
+  )
+
+  useEffect(() => {
+    const onDrop = (e: DragEvent): void => {
+      e.preventDefault()
+      setDragOver(false)
+      const files = Array.from(e.dataTransfer?.files ?? [])
+      if (files.length) void addFiles(files)
+    }
+    const onOver = (e: DragEvent): void => {
+      e.preventDefault()
+      setDragOver(true)
+    }
+    const onLeave = (e: DragEvent): void => {
+      if (!e.relatedTarget) setDragOver(false)
+    }
+    const onPaste = (e: ClipboardEvent): void => {
+      const t = e.target as HTMLElement | null
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return
+      const files: File[] = []
+      for (const it of Array.from(e.clipboardData?.items ?? [])) {
+        if (it.kind === 'file' && it.type.startsWith('image/')) {
+          const f = it.getAsFile()
+          if (f) files.push(f)
+        }
+      }
+      if (files.length) {
+        e.preventDefault()
+        void addFiles(files)
+      }
+    }
+    window.addEventListener('drop', onDrop)
+    window.addEventListener('dragover', onOver)
+    window.addEventListener('dragleave', onLeave)
+    window.addEventListener('paste', onPaste)
+    return () => {
+      window.removeEventListener('drop', onDrop)
+      window.removeEventListener('dragover', onOver)
+      window.removeEventListener('dragleave', onLeave)
+      window.removeEventListener('paste', onPaste)
+    }
+  }, [addFiles])
+
+  const onImportFiles = (e: React.ChangeEvent<HTMLInputElement>): void => {
+    const files = Array.from(e.target.files ?? [])
+    e.target.value = ''
+    if (files.length) void addFiles(files)
+  }
+
+  const commitRename = async (): Promise<void> => {
+    if (!renaming) return
+    const img = imgs.find((i) => i.id === renaming.id)
+    if (img && renaming.value.trim()) await putImage({ ...img, name: renaming.value.trim() })
+    setRenaming(null)
+    await reload()
+  }
+
+  const replaceImage = async (e: React.ChangeEvent<HTMLInputElement>): Promise<void> => {
+    const f = e.target.files?.[0]
+    e.target.value = ''
+    if (!f || !replaceFor) return
+    const img = imgs.find((i) => i.id === replaceFor)
+    setReplaceFor(null)
+    if (!img) return
+    if (!f.type.startsWith('image/')) {
+      notify('Ce n’est pas une image')
+      return
+    }
+    const { w, h } = await probeDims(f)
+    await putImage({ ...img, blob: f, size: f.size, w, h, type: f.type, updatedAt: Date.now(), edited: true })
+    await reload()
+    notify(`Image remplacée — l’original est conservé 🔒`)
+  }
+
+  const duplicate = async (img: SkImage): Promise<void> => {
+    const copy: SkImage = { ...img, id: uid(), name: `${img.name.replace(/\.[^.]+$/, '')} (copie).${img.name.split('.').pop() ?? 'png'}`, createdAt: Date.now(), updatedAt: Date.now() }
+    await putImage(copy)
+    const edit = await loadEdit(img.id)
+    await saveEdit(copy.id, edit)
+    await reload()
+    notify(`Copie créée : ${copy.name} ⧉`)
+  }
+
+  const removeOne = async (img: SkImage): Promise<void> => {
+    const edit = await loadEdit(img.id)
+    const vers = await listVersions(img.id)
+    await delImage(img.id)
+    await versionsT.where('imageId').equals(img.id).delete()
+    armUndo(img.name, async () => {
+      await putImage(img)
+      await saveEdit(img.id, edit)
+      for (const v of vers) await versionsT.put(v)
+    })
+    if (cur === img.id) setCur(null)
+    await reload()
+    notify(`${img.name} supprimée 🗑`)
+  }
+
+  const removeSelected = async (): Promise<void> => {
+    const rows = imgs.filter((i) => sel.has(i.id))
+    const snap = await Promise.all(rows.map(async (img) => ({ img, edit: await loadEdit(img.id), vers: await listVersions(img.id) })))
+    for (const r of rows) {
+      await delImage(r.id)
+      await versionsT.where('imageId').equals(r.id).delete()
+    }
+    armUndo(`${rows.length} image(s)`, async () => {
+      for (const s of snap) {
+        await putImage(s.img)
+        await saveEdit(s.img.id, s.edit)
+        for (const v of s.vers) await versionsT.put(v)
+      }
+    })
+    setSel(new Set())
+    await reload()
+    notify(`${rows.length} image(s) supprimée(s) 🗑`)
+  }
+
+  const doExportZip = async (): Promise<void> => {
+    const blob = await exportAll()
+    downloadBlob(blob, `skeud-bibliotheque-${stamp()}.zip`)
+    notify('Bibliothèque exportée en ZIP 📦')
+  }
+
+  const onImportZip = async (e: React.ChangeEvent<HTMLInputElement>): Promise<void> => {
+    const f = e.target.files?.[0]
+    e.target.value = ''
+    if (!f) return
+    let parsed
+    try {
+      const entries: ZipEntry[] = await unzipFiles(f)
+      parsed = parseSkExport(entries)
+    } catch (err) {
+      notify(`Import refusé : ${String(err instanceof Error ? err.message : err)} — rien n’a été modifié`)
+      return
+    }
+    const safety = await exportAll()
+    downloadBlob(safety, `skeud-avant-import-${stamp()}.zip`)
+    await snapshotBeforeImport()
+    await importAll(parsed)
+    await reload()
+    notify('Bibliothèque importée 📥 — un export de sécurité a été téléchargé avant')
+  }
+
+  const openHistory = async (): Promise<void> => {
+    if (!cur) return
+    setHist(await listVersions(cur))
+    setHistOpen(true)
+  }
+
+  const saveVersionNow = async (): Promise<void> => {
+    if (!cur) return
+    const st = await loadEdit(cur)
+    await addVersion(cur, st, `Version du ${new Date().toLocaleString('fr-FR')}`)
+    setHist(await listVersions(cur))
+    notify('Version enregistrée 🕘')
+  }
+
+  const restore = async (v: SkVersion): Promise<void> => {
+    if (!cur) return
+    await restoreVersion(cur, v)
+    armUndo(`la version du ${new Date(v.at).toLocaleString('fr-FR')}`, async () => {
+      await undoRestore(cur)
+    })
+    await reload()
+    notify(`Version « ${v.label} » restaurée ↩`)
+  }
+
+  const visible = imgs
+    .filter((i) => !query.trim() || i.name.toLowerCase().includes(query.trim().toLowerCase()))
+    .sort((a, b) => (sort === 'name' ? a.name.localeCompare(b.name) : sort === 'size' ? b.size - a.size : b.createdAt - a.createdAt))
+  const recents = imgs.filter((i) => i.edited).sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 5)
+  const current = imgs.find((i) => i.id === cur) ?? null
+
+  const sidebar = (
+    <div className="sk-side">
+      <button type="button" className="sk-btn primary sk-import" aria-label="Importer des images" onClick={() => impRef.current?.click()}>
+        + Importer des images
+      </button>
+      <input ref={impRef} type="file" multiple accept="image/*" aria-label="Fichiers images à importer" className="sk-file-hidden" onChange={onImportFiles} />
+      <input ref={zipRef} type="file" accept=".zip,application/zip" aria-label="Fichier ZIP de bibliothèque à importer" className="sk-file-hidden" onChange={(e) => void onImportZip(e)} />
+      <input ref={repRef} type="file" accept="image/*" aria-label="Nouvelle image pour remplacer" className="sk-file-hidden" onChange={(e) => void replaceImage(e)} />
+      <input className="sk-input" aria-label="Rechercher par nom" placeholder="Rechercher par nom…" value={query} onChange={(e) => setQuery(e.target.value)} />
+      <select className="sk-input" aria-label="Trier les images" value={sort} onChange={(e) => setSort(e.target.value as SortKey)}>
+        <option value="createdAt">Récentes d’abord</option>
+        <option value="name">Nom A → Z</option>
+        <option value="size">Taille décroissante</option>
+      </select>
+      {recents.length > 0 && (
+        <section className="sk-side-sec" aria-label="Récents">
+          <h3 className="sk-side-h">Récents</h3>
+          <div className="sk-recents">
+            {recents.map((r) => (
+              <button key={r.id} type="button" className={`sk-recent${cur === r.id ? ' active' : ''}`} aria-label={`Ouvrir ${r.name}`} onClick={() => setCur(r.id)}>
+                {urlOf(r.blob) ? <img src={urlOf(r.blob)} alt="" /> : <span aria-hidden>🖼</span>}
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+      <section className="sk-side-sec" aria-label="Bibliothèque">
+        <h3 className="sk-side-h">Ta bibliothèque ({imgs.length})</h3>
+        {sel.size > 0 && (
+          <div className="sk-batch-bar">
+            <span>{sel.size} sélectionnée(s)</span>
+            <button type="button" className="sk-btn mini" aria-label="Supprimer la sélection" onClick={() => void removeSelected()}>
+              🗑 Supprimer
+            </button>
+            <button type="button" className="sk-btn mini" aria-label="Traitement par lot (à venir)" onClick={() => notify('Traitement par lot : sous-partie SK6')}>
+              📦 Lot
+            </button>
+            <button type="button" className="sk-btn mini" aria-label="Montage en planche (à venir)" onClick={() => notify('Montage : sous-partie SK6')}>
+              🧩 Montage
+            </button>
+          </div>
+        )}
+        {visible.length === 0 && <p className="sk-hint">{imgs.length === 0 ? 'Aucune image pour l’instant.' : 'Aucun résultat pour cette recherche.'}</p>}
+        <ul className="sk-grid">
+          {visible.map((img) => (
+            <li key={img.id} className={`sk-thumb${cur === img.id ? ' active' : ''}`}>
+              <label className="sk-batch-check">
+                <input
+                  type="checkbox"
+                  aria-label={`Sélectionner ${img.name}`}
+                  checked={sel.has(img.id)}
+                  onChange={(e) => {
+                    setSel((s) => {
+                      const n = new Set(s)
+                      if (e.target.checked) n.add(img.id)
+                      else n.delete(img.id)
+                      return n
+                    })
+                  }}
+                />
+              </label>
+              <button type="button" className="sk-thumb-img" aria-label={`Ouvrir ${img.name}`} onClick={() => setCur(img.id)}>
+                {urlOf(img.blob) ? <img src={urlOf(img.blob)} alt="" /> : <span aria-hidden>🖼</span>}
+              </button>
+              <div className="sk-lib-meta">
+                {renaming?.id === img.id ? (
+                  <input
+                    className="sk-input"
+                    aria-label={`Renommer ${img.name}`}
+                    autoFocus
+                    value={renaming.value}
+                    onChange={(e) => setRenaming({ id: img.id, value: e.target.value })}
+                    onBlur={() => void commitRename()}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') void commitRename()
+                    }}
+                  />
+                ) : (
+                  <button type="button" className="sk-lib-name" aria-label={`Renommer ${img.name}`} onClick={() => setRenaming({ id: img.id, value: img.name })}>
+                    {img.name}
+                  </button>
+                )}
+                <span className="sk-lib-sub">
+                  {img.w}×{img.h} · {fmtBytes(img.size)}
+                  {img.edited && <span className="sk-badge">éditée</span>}
+                </span>
+              </div>
+              <div className="sk-thumb-actions">
+                <button type="button" className="sk-btn mini" aria-label={`Remplacer l’image ${img.name} (original conservé)`} onClick={() => { setReplaceFor(img.id); repRef.current?.click() }}>
+                  📥
+                </button>
+                <button type="button" className="sk-btn mini" aria-label={`Dupliquer ${img.name}`} onClick={() => void duplicate(img)}>
+                  ⧉
+                </button>
+                <button type="button" className="sk-btn mini danger" aria-label={`Supprimer ${img.name}`} onClick={() => void removeOne(img)}>
+                  🗑
+                </button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </section>
+      <section className="sk-side-sec sk-side-actions">
+        <button type="button" className="sk-btn" aria-label="Exporter la bibliothèque (ZIP)" onClick={() => void doExportZip()}>
+          📦 Exporter la bibliothèque (ZIP)
+        </button>
+        <button type="button" className="sk-btn" aria-label="Importer une bibliothèque (ZIP)" onClick={() => zipRef.current?.click()}>
+          📥 Importer un ZIP
+        </button>
+        <button type="button" className="sk-btn" aria-label="Aide-mémoire des raccourcis" aria-expanded={helpOpen} onClick={() => setHelpOpen((o) => !o)}>
+          ? Raccourcis
+        </button>
+      </section>
+    </div>
+  )
+
+  if (!ready) return <AppSkeleton />
+
+  return (
+    <AppShell appId="skeud" appName={meta.name} logo={meta.logo ?? ''} sidebar={sidebar} sidebarClass="sk-sidebar" mainClass="sk-main">
+      {dragOver && <div className="sk-drop-hint">Dépose tes images ici 🖼</div>}
+      {helpOpen && (
+        <div className="sk-pop" data-pop="skhelp" role="dialog" aria-label="Aide-mémoire des raccourcis">
+          <h3 className="sk-pop-title">Raccourcis</h3>
+          <ul className="sk-help">
+            <li><b>Ctrl+V</b> : coller une image du presse-papiers</li>
+            <li><b>Glisser-déposer</b> : n’importe où dans la fenêtre</li>
+            <li><b>Échap</b> : ferme les popovers</li>
+          </ul>
+        </div>
+      )}
+      {undo && (
+        <div className="sk-banner" role="status">
+          {undo.label} supprimé(e)
+          <button type="button" className="sk-btn" aria-label="Annuler la suppression" onClick={() => void doUndo()}>
+            Annuler
+          </button>
+        </div>
+      )}
+      {current ? (
+        <div className="sk-view">
+          <header className="sk-view-head">
+            <h1 className="sk-view-title">🖼 {current.name}</h1>
+            <p className="sk-view-sub">
+              {current.w}×{current.h} · {fmtBytes(current.size)} · {current.type} · importée le {new Date(current.createdAt).toLocaleDateString('fr-FR')}
+              {current.edited ? ` · modifiée le ${new Date(current.updatedAt).toLocaleDateString('fr-FR')} · original conservé 🔒` : ''}
+            </p>
+            <div className="sk-actions">
+              <button type="button" className="sk-btn primary" aria-label={`Ouvrir ${current.name} dans l’éditeur`} onClick={() => notify('Éditeur : sous-partie SK2 🛠')}>
+                🛠 Ouvrir dans l’éditeur
+              </button>
+              <button type="button" className="sk-btn" aria-label="Historique des versions" aria-expanded={histOpen} onClick={() => void openHistory()}>
+                🕘 Historique
+              </button>
+            </div>
+          </header>
+          <div className="sk-preview">
+            {urlOf(current.blob) && <img src={urlOf(current.blob)} alt={current.name} />}
+          </div>
+          {histOpen && (
+            <div className="sk-pop" data-pop="skhist" role="dialog" aria-label="Historique des versions">
+              <h3 className="sk-pop-title">🕘 Historique de {current.name}</h3>
+              <button type="button" className="sk-btn primary" aria-label="Enregistrer une version maintenant" onClick={() => void saveVersionNow()}>
+                + Enregistrer une version maintenant
+              </button>
+              {hist.length === 0 && <p className="sk-hint">Aucune version enregistrée (elles le sont à chaque sauvegarde dans l’éditeur).</p>}
+              <ul className="sk-list">
+                {hist.map((v) => (
+                  <li key={v.id} className="sk-hist-row">
+                    <span>{v.label}</span>
+                    <button type="button" className="sk-btn mini" aria-label={`Restaurer la version ${v.label}`} onClick={() => void restore(v)}>
+                      Restaurer
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+      ) : (
+        <div className="sk-view">
+          <div className="sk-empty">
+            <p className="sk-empty-icon" aria-hidden>🖼</p>
+            <h1 className="sk-view-title">Ta bibliothèque</h1>
+            <p>Glisse ta première photo n’importe où dans la fenêtre, colle une capture (Ctrl+V), ou clique sur « Importer des images ».</p>
+            <p className="sk-hint">100 % local — tes photos ne quittent jamais la machine. L’original de chaque image est toujours conservé.</p>
+            <button type="button" className="sk-btn primary" aria-label="Importer des images" onClick={() => impRef.current?.click()}>
+              + Importer des images
+            </button>
+          </div>
+        </div>
+      )}
+    </AppShell>
+  )
+}
+
+export { clearAll, getImage }
