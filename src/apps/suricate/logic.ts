@@ -1,3 +1,4 @@
+import type { Line } from '../skrid/pdf'
 export const DAY = 86400000
 
 export const dayKey = (d = new Date()): string =>
@@ -277,4 +278,93 @@ export function signalForAlertKind(alerts: { signal: string; delay: string; mean
 export function customKindAlert(value: number, k: SrCustomKindLike, prev: WeightPoint | undefined, all: WeightPoint[]): WeightAlert | null {
   if (!k.ref || !k.alertPct) return null
   return measureAlert(value, k.ref, { suddenLossPct: k.alertPct, cumulativeLossPct: k.alertPct }, prev, all)
+}
+
+export const SEV_RANK: Record<string, number> = { interdit: 0, précaution: 1, ok: 2 }
+
+export function gardePdfLines(
+  d: {
+    animals: { id: string; name: string; species: string; refWeight?: number; summary?: string; alertConfig?: { suddenLossPct?: number; cumulativeLossPct?: number } }[]
+    contacts: { name: string; usage: string; phone?: string; address?: string; hours?: string; notes?: string; priority: number }[]
+    checkItems: { animalId: string | null; label: string; critical?: boolean }[]
+    gardeItems: { section: string; text: string; order: number; animalId?: string }[]
+    foodRules: { text: string; severity: string }[]
+    alerts: { signal: string; delay: string }[]
+  },
+  now = Date.now()
+): Line[] {
+  const lines: Line[] = []
+  const names = d.animals.map((a) => a.name).join(', ')
+  lines.push({ text: `Document de garde${names ? ` — ${names}` : ''}`, size: 22, font: 2, indent: 0, gapBefore: 30, center: true })
+  lines.push({ text: `Édité le ${new Date(now).toLocaleDateString('fr-FR')} — Skouar Suricate (100 % local)`, size: 10, font: 1, indent: 0, gapBefore: 6, center: true })
+
+  const head = (t: string): void => {
+    lines.push({ text: t, size: 15, font: 2, indent: 0, gapBefore: 22 })
+  }
+  const sub = (t: string): void => {
+    lines.push({ text: t, size: 12, font: 2, indent: 6, gapBefore: 10 })
+  }
+  const item = (t: string): void => {
+    lines.push({ text: `- ${t}`, size: 11, font: 1, indent: 12, gapBefore: 3 })
+  }
+
+  head('Contacts clés (urgence d’abord)')
+  const contacts = [...d.contacts].sort((a, b) => (a.usage === 'urgence' ? 0 : 1) - (b.usage === 'urgence' ? 0 : 1) || a.priority - b.priority)
+  if (!contacts.length) item('Aucun contact enregistré.')
+  for (const c of contacts) {
+    item(`${c.name}${c.usage === 'urgence' ? ' [URGENCE 24h/24]' : ''}${c.phone ? ` — tél. ${c.phone}` : ''}`)
+    if (c.address) item(`   adresse : ${c.address}`)
+    if (c.hours) item(`   horaires : ${c.hours}`)
+    if (c.notes) item(`   notes : ${c.notes}`)
+  }
+
+  head('Gestes qui sauvent (appeler immédiatement)')
+  const urgents = d.alerts.filter((a) => /urgence|immédiat/i.test(a.delay))
+  if (!urgents.length) item('Voir la liste des signaux dans l’appli.')
+  for (const a of urgents) item(`${a.signal} — ${a.delay}`)
+
+  head('Checklists complètes')
+  const generals = d.checkItems.filter((i) => i.animalId === null).sort((a, b) => 0)
+  if (generals.length) {
+    sub('Général')
+    for (const i of generals) item(`[ ] ${i.label}${i.critical ? ' (critique)' : ''}`)
+  }
+  for (const a of d.animals) {
+    const its = d.checkItems.filter((i) => i.animalId === a.id)
+    if (!its.length) continue
+    sub(a.name)
+    for (const i of its) item(`[ ] ${i.label}${i.critical ? ' (critique)' : ''}`)
+  }
+  if (!d.checkItems.length) item('Aucune checklist définie.')
+
+  head('Routine de garde')
+  for (const sec of GARDE_SECTIONS) {
+    const its = d.gardeItems.filter((g) => g.section === sec.id).sort((a, b) => a.order - b.order)
+    if (!its.length) continue
+    sub(sec.label)
+    for (const g of its) {
+      const an = g.animalId ? d.animals.find((a) => a.id === g.animalId)?.name : undefined
+      item(`${an ? `${an} — ` : ''}${g.text}`)
+    }
+  }
+  if (!d.gardeItems.length) item('Aucune étape de garde définie.')
+
+  head('Alimentation — interdits et précautions')
+  const rules = [...d.foodRules].sort((a, b) => (SEV_RANK[a.severity] ?? 9) - (SEV_RANK[b.severity] ?? 9))
+  if (!rules.length) item('Aucune règle alimentaire.')
+  for (const r of rules) {
+    const tag = r.severity === 'interdit' ? 'INTERDIT' : r.severity === 'précaution' ? 'Précaution' : 'OK'
+    item(`[${tag}] ${r.text}`)
+  }
+
+  head('Particularités des compagnons')
+  for (const a of d.animals) {
+    const parts: string[] = [a.species]
+    if (a.refWeight) parts.push(`poids de réf. ${String(a.refWeight).replace('.', ',')} kg`)
+    const cfg = a.alertConfig
+    if (a.refWeight) parts.push(`alerte si perte > ${cfg?.suddenLossPct ?? DEFAULT_ALERT_CONFIG.suddenLossPct} % (brutale) ou > ${cfg?.cumulativeLossPct ?? DEFAULT_ALERT_CONFIG.cumulativeLossPct} % (cumulée)`)
+    if (a.summary) parts.push(a.summary)
+    item(`${a.name} : ${parts.join(' · ')}`)
+  }
+  return lines
 }

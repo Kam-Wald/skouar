@@ -11,6 +11,8 @@ import AujourdhuiView from './views/AujourdhuiView'
 import AnimauxView from './views/AnimauxView'
 import SuiviView from './views/SuiviView'
 import SanteView from './views/SanteView'
+import AlimentationView from './views/AlimentationView'
+import SoigneursView from './views/SoigneursView'
 
 const meta = apps.find((a) => a.id === 'suricate')!
 
@@ -260,6 +262,18 @@ export default function SuricateApp(): JSX.Element {
           focusSignals={santeFocus}
           onFocusDone={() => setSanteFocus(false)}
         />
+      ) : view === 'alimentation' ? (
+        <AlimentationView
+          data={data}
+          currentId={currentId}
+          reload={reload}
+          onSelect={(id) => {
+            setCurrentId(id)
+            void kv.saveKV('ui:animal', id)
+          }}
+        />
+      ) : view === 'soigneurs' ? (
+        <SoigneursView data={data} reload={reload} />
       ) : view === 'suivi' ? (
         <SuiviView
           data={data}

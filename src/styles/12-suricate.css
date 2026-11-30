@@ -681,3 +681,31 @@
   margin: 2px 0;
   font-size: 14px;
 }
+
+/* SU5 — Alimentation & Soigneurs/garde */
+.sr-sev {
+  border-radius: 999px;
+  padding: 2px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #fff;
+  margin-right: 6px;
+}
+.sr-sev-interdit {
+  background: #dc2626;
+}
+.sr-sev-précaution {
+  background: #d97706;
+}
+.sr-sev-ok {
+  background: #16a34a;
+}
+.sr-contact {
+  padding: 10px 0;
+}
+.sr-link {
+  color: var(--accent);
+}
+.sr-garde-sec {
+  margin-top: 8px;
+}
