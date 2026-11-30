@@ -1,4 +1,4 @@
-import type { Borders, CellStyle, CfRule, Sheet } from './logic'
+import type { Borders, CellStyle, CfRule, Sheet, StylePatch } from './logic'
 import { boxMax, cfBoxOf, cfMatch, colSparkMax } from './logic'
 import { keyOf } from './models'
 
@@ -119,4 +119,20 @@ export function saveGridFont(family: string, size: number): void {
   if (family) localStorage.setItem(GRID_FONT_KEY, family)
   else localStorage.removeItem(GRID_FONT_KEY)
   localStorage.setItem(GRID_FONT_SIZE_KEY, String(Math.max(8, Math.min(24, Math.round(size)))))
+}
+
+export const CLEAR_PATCH: StylePatch = {
+  bold: null,
+  italic: null,
+  underline: null,
+  fontFamily: null,
+  fontSize: null,
+  color: null,
+  bg: null,
+  align: null,
+  numFmt: null,
+  decimals: null,
+  spark: null,
+  comment: null,
+  borders: null
 }
