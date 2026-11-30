@@ -1,0 +1,154 @@
+/* ===== Skrid — identité ambre #d97706 (règle 1.B : pas de réglage libre) ===== */
+
+.skrid-sidebar {
+  display: flex;
+  flex-direction: column;
+  min-width: 180px;
+  max-width: 440px;
+  position: relative;
+}
+
+.skrid-side {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+}
+
+.skrid-side-head {
+  padding: 12px 12px 10px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.skrid-book-title {
+  width: 100%;
+  font-weight: 700;
+  font-size: 15px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  padding: 6px 8px;
+  color: var(--text);
+}
+
+.skrid-book-title:hover,
+.skrid-book-title:focus {
+  border-color: var(--border);
+  background: var(--panel-2);
+  outline: none;
+}
+
+.skrid-new-page {
+  min-height: 44px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--accent);
+  color: #fff;
+  font-weight: 650;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.skrid-new-page:hover {
+  filter: brightness(1.06);
+}
+
+.skrid-page-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.skrid-page-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  border-radius: 8px;
+}
+
+.skrid-page-row.active {
+  background: var(--accent-soft);
+}
+
+.skrid-page-btn {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  padding: 8px 6px;
+  min-height: 40px;
+  border-radius: 8px;
+  cursor: pointer;
+  text-align: left;
+  font-size: 14px;
+}
+
+.skrid-page-btn:hover {
+  background: var(--panel-2);
+}
+
+.skrid-page-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.skrid-page-actions {
+  display: none;
+  gap: 2px;
+}
+
+.skrid-page-row:hover .skrid-page-actions,
+.skrid-page-row.active .skrid-page-actions {
+  display: flex;
+}
+
+.skrid-mini {
+  border: 1px solid var(--border);
+  background: var(--panel);
+  color: var(--text);
+  border-radius: 6px;
+  min-width: 28px;
+  min-height: 28px;
+  font-size: 12px;
+  cursor: pointer;
+  padding: 2px 6px;
+}
+
+.skrid-mini.danger {
+  border-color: #ef4444;
+  color: #ef4444;
+}
+
+.skrid-hint {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.skrid-main {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  overflow-y: auto;
+}
+
+.skrid-doc-stub {
+  max-width: 720px;
+  padding: 48px 32px;
+  text-align: center;
+}
+
+.skrid-doc-title {
+  font-size: 24px;
+  margin: 0 0 12px;
+}

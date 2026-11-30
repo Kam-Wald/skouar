@@ -38,7 +38,7 @@ describe('Launcher (smoke jsdom)', () => {
     const soon = div.querySelectorAll('.app-tile.soon').length
     expect(soon).toBe(3)
     const wip = div.querySelectorAll('.app-tile.wip').length
-    expect(wip).toBe(3)
+    expect(wip).toBe(2)
     expect(div.textContent).toContain('En chantier')
     const unvezTile = div.querySelector('.app-tile[data-app-id="unvez"]') as HTMLElement
     expect(unvezTile.classList.contains('wip')).toBe(false)
@@ -55,6 +55,10 @@ describe('Launcher (smoke jsdom)', () => {
     expect(cockpitTile.classList.contains('wip')).toBe(false)
     expect(cockpitTile.classList.contains('soon')).toBe(false)
     expect(cockpitTile.getAttribute('href')).toBe('/app/cockpit')
+    const skridTile = div.querySelector('.app-tile[data-app-id="skrid"]') as HTMLAnchorElement
+    expect(skridTile.classList.contains('wip')).toBe(false)
+    expect(skridTile.classList.contains('soon')).toBe(false)
+    expect(skridTile.getAttribute('href')).toBe('/app/skrid')
     const taolTile = div.querySelector('.app-tile[data-app-id="taol"]') as HTMLAnchorElement
     expect(taolTile.classList.contains('wip')).toBe(false)
     expect(taolTile.classList.contains('soon')).toBe(false)

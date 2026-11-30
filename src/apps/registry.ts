@@ -30,7 +30,8 @@ export const apps: AppMeta[] = [
     description: 'Traitement de texte léger, pensé pour écrire un livre (chapitres, compteurs, export PDF).',
     tag: 'écriture',
     icon: '✍️',
-    logo: `${import.meta.env.BASE_URL}app-icons/skrid.svg`
+    logo: `${import.meta.env.BASE_URL}app-icons/skrid.svg`,
+    component: lazy(() => import('./skrid/SkridApp'))
   },
   {
     id: 'marge',
