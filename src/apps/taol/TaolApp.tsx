@@ -64,6 +64,7 @@ import {
   type Sel
 } from './grid'
 import { CLEAR_PATCH, GRID_FONTS, QUICK_STYLES, loadGridFont, saveGridFont } from './format'
+import { insertRef } from './fnmeta'
 import { createWorkbook, loadState, saveWorkbookDebounced, setActiveWb, uid } from './store'
 import Grid from './parts/Grid'
 import FormatBar from './parts/FormatBar'
@@ -104,8 +105,11 @@ export default function TaolApp(): JSX.Element {
   const [quickOpen, setQuickOpen] = useState(false)
   const [gridFontOpen, setGridFontOpen] = useState(false)
   const [gridFont, setGridFont] = useState<{ family: string; size: number }>(() => loadGridFont())
+  const [valFor, setValFor] = useState<number | null>(null)
+  const [valText, setValText] = useState('')
   const L = colMenu !== null ? indexToCol(colMenu) : ''
   const anchorRef = useRef<Sel | null>(null)
+  const pickRef = useRef<string | null>(null)
   useDismiss('taolcolmenu', colMenu !== null, () => setColMenu(null))
   useDismiss('taolrowmenu', rowMenu !== null, () => setRowMenu(null))
   useDismiss('taolsheetmenu', sheetMenu !== null, () => setSheetMenu(null))
@@ -116,6 +120,7 @@ export default function TaolApp(): JSX.Element {
   useDismiss('taolcf', cfTarget !== null, () => setCfTarget(null))
   useDismiss('taolquick', quickOpen, () => setQuickOpen(false))
   useDismiss('taolgridfont', gridFontOpen, () => setGridFontOpen(false))
+  useDismiss('taolval', valFor !== null, () => setValFor(null))
 
   useEffect(() => {
     void loadState()
@@ -280,6 +285,22 @@ export default function TaolApp(): JSX.Element {
     saveGridFont(f.family, f.size)
   }
 
+  const saveValidation = (): void => {
+    if (valFor === null) return
+    const items = valText.split('\n').map((x) => x.trim()).filter(Boolean)
+    const c = valFor
+    mutateSheet((sh) => {
+      sh.validations = { ...(sh.validations ?? {}) }
+      if (items.length) sh.validations[c] = items
+      else delete sh.validations[c]
+    })
+    setValFor(null)
+    notify(items.length ? `Validation enregistrée (${items.length} valeurs)` : 'Validation supprimée')
+  }
+
+  const editPos = edit ? parseKey(edit.key) : null
+  const valList = sheet && editPos ? sheet.validations?.[editPos.col] ?? columnValues(sheet, editPos.col).filter((v) => v !== '').slice(0, 50) : undefined
+
   const onFreeze = (): void => {
     if (!sheet) return
     const p = parseKey(activeCell)
@@ -347,6 +368,14 @@ export default function TaolApp(): JSX.Element {
   }
 
   const commitCell = (key: string, text: string): void => {
+    const vp = parseKey(key)
+    if (vp && sheet) {
+      const list = sheet.validations?.[vp.col]
+      if (list && !text.startsWith('=') && text.trim() !== '' && !list.includes(text.trim())) {
+        notify(`Valeur non autorisée pour la colonne ${indexToCol(vp.col)}`)
+        return
+      }
+    }
     const next = mutateSheet((sh) => {
       if (text.trim() === '') delete sh.cells[key]
       else sh.cells[key] = parseInput(text)
@@ -360,6 +389,11 @@ export default function TaolApp(): JSX.Element {
   }
 
   const onCellClick = (key: string, e: React.MouseEvent): void => {
+    if (edit) {
+      setEdit({ ...edit, text: insertRef(edit.text, key, pickRef.current, e.shiftKey) })
+      pickRef.current = key
+      return
+    }
     const b = boxOfKey(key)
     if (!b) return
     if (e.ctrlKey || e.metaKey) {
@@ -483,6 +517,7 @@ export default function TaolApp(): JSX.Element {
     }
     if (e.key === 'Enter') {
       e.preventDefault()
+      pickRef.current = null
       setEdit({ key: activeCell, text: formulaText(sheet.cells[activeCell]) })
       return
     }
@@ -523,6 +558,7 @@ export default function TaolApp(): JSX.Element {
 
   const fbarText = edit ? edit.text : formulaText(sheet?.cells[activeCell])
   const onFbarChange = (v: string): void => {
+    if (!edit) pickRef.current = null
     setEdit({ key: activeCell, text: v })
   }
   const status = sheet ? statusSel(sheet, boxes) : { nb: 0, somme: 0, moyenne: null }
@@ -656,10 +692,11 @@ export default function TaolApp(): JSX.Element {
           onColMenu={(c) => setColMenu(c)}
           onRowMenu={(r) => setRowMenu(r)}
           onEditChange={(v) => setEdit((ed) => (ed ? { ...ed, text: v } : { key: activeCell, text: v }))}
-          onCellDbl={(key) => setEdit({ key, text: formulaText(sheet.cells[key]) })}
+          onCellDbl={(key) => { pickRef.current = null; setEdit({ key, text: formulaText(sheet.cells[key]) }) }}
           onEditCommit={() => edit && commitCell(edit.key, edit.text)}
           onEditCancel={() => setEdit(null)}
           onKeyDown={onKeyDown}
+          valList={valList}
         />
         </div>
       ) : (
@@ -790,6 +827,22 @@ export default function TaolApp(): JSX.Element {
           </label>
         </div>
       )}
+      {valList && valList.length > 0 && (
+        <datalist id="taol-datalist">
+          {valList.map((v) => (
+            <option key={v} value={v} />
+          ))}
+        </datalist>
+      )}
+      {valFor !== null && (
+        <div className="kd-pop tl-pop" data-pop="taolval" role="dialog" aria-label={`Validation colonne ${indexToCol(valFor)}`}>
+          <p className="tl-menu-label">Validation — colonne {indexToCol(valFor)} (une valeur par ligne) :</p>
+          <textarea aria-label={`Validation colonne ${indexToCol(valFor)}`} value={valText} onChange={(e) => setValText(e.target.value)} rows={5} />
+          <button type="button" className="db-btn primary" aria-label="Enregistrer la validation" onClick={saveValidation}>
+            Enregistrer
+          </button>
+        </div>
+      )}
       {commentOpen && (
         <div className="kd-pop tl-pop" data-pop="taolcomment" role="dialog" aria-label="Commentaire de la cellule">
           <textarea aria-label="Commentaire de la cellule" value={commentText} onChange={(e) => setCommentText(e.target.value)} rows={4} />
@@ -913,6 +966,19 @@ export default function TaolApp(): JSX.Element {
             }}
           >
             Mise en forme conditionnelle (colonne)
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            aria-label={`Validation (liste) ${L}`}
+            onClick={() => {
+              const c = colMenu
+              setValFor(c)
+              setValText((sheet?.validations?.[c] ?? columnValues(sheet!, c).filter((v) => v !== '')).join('\n'))
+              setColMenu(null)
+            }}
+          >
+            Validation (liste)…
           </button>
           {Object.keys(sheet.hiddenCols ?? {}).length > 0 && (
             <button type="button" role="menuitem" aria-label="Afficher toutes les colonnes" onClick={() => { patchSheet((sh) => unhideAll(sh, 'col')); setColMenu(null) }}>
