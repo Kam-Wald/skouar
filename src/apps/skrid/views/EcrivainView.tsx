@@ -6,6 +6,8 @@ import { createDoc, docIcon, ficheTypeOf, FICHE_TYPES, orderedDocs, uid, type Sk
 import { exportBookPdf, pdfOptsFromState } from '../pdf'
 import { SKRID_TEMPLATES } from '../templates'
 import PdfOptions from '../parts/PdfOptions'
+import GraphView from '../parts/GraphView'
+import { buildGraph, sortEvents } from '../graph'
 
 interface Props {
   state: SkridState
@@ -24,6 +26,8 @@ export default function EccrivainView({ state, updateDoc, setState, openDoc }: P
   const [sel, setSel] = useState<string[]>([])
   const [mergePair, setMergePair] = useState<[string, string] | null>(null)
   const [fusionUndo, setFusionUndo] = useState<{ title: string; docs: SkridDoc[] } | null>(null)
+  const [tlOpen, setTlOpen] = useState(false)
+  const [graphOpen, setGraphOpen] = useState(false)
   const fusionTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const dragIdRef = useRef('')
   useDismiss('tplsk', tplOpen, () => setTplOpen(false))
@@ -326,8 +330,36 @@ export default function EccrivainView({ state, updateDoc, setState, openDoc }: P
             <button type="button" className="skrid-btn" aria-label="Nouveau mémo" onClick={() => addAnnexe('memo')}>
               ＋ Mémo 📝
             </button>
+            <button type="button" className="skrid-btn" aria-label="Afficher la chronologie des événements" aria-pressed={tlOpen} onClick={() => { setTlOpen((o) => !o); setGraphOpen(false) }}>
+              🕰️ Chronologie
+            </button>
+            <button type="button" className="skrid-btn" aria-label="Afficher la carte des relations" aria-pressed={graphOpen} onClick={() => { setGraphOpen((o) => !o); setTlOpen(false) }}>
+              🕸️ Relations
+            </button>
           </div>
         </div>
+        {tlOpen && (
+          <div className="skrid-tl">
+            <h3 className="skrid-card-title">🕰️ Chronologie du livre</h3>
+            {sortEvents(state.docs).length === 0 && <p className="skrid-hint">Aucune fiche « Événement » — crée-en une avec un champ Date (JJ/MM/AAAA).</p>}
+            <ol className="skrid-tl-list">
+              {sortEvents(state.docs).map((d) => (
+                <li key={d.id}>
+                  <button type="button" className="skrid-ver-row" aria-label={`Ouvrir l'événement ${d.title}`} onClick={() => openDoc(d.id)}>
+                    <strong>{d.fields?.Date || 'sans date'}</strong> — {d.title}
+                  </button>
+                </li>
+              ))}
+            </ol>
+          </div>
+        )}
+        {graphOpen && (
+          <div className="skrid-graph-wrap">
+            <h3 className="skrid-card-title">🕸️ Carte des relations (Personnages)</h3>
+            <p className="skrid-hint">Champ « Relations » d'une fiche Personnage : une ligne « Nom : nature » par lien. Cliquez un nœud pour ouvrir la fiche.</p>
+            <GraphView nodes={buildGraph(state.docs).nodes} edges={buildGraph(state.docs).edges} onOpen={openDoc} />
+          </div>
+        )}
         <div className="skrid-annexes">
           {annexes.map((d) => (
             <button
