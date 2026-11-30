@@ -5,7 +5,10 @@ interface Props {
   status: { nb: number; somme: number; moyenne: number | null }
   mode: StatusMode
   savedAt: number | null
+  zoom: number
   onCycleMode: () => void
+  onZoom: (d: number) => void
+  onZoomReset: () => void
 }
 
 const fmtTime = (t: number): string => new Date(t).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
@@ -22,6 +25,17 @@ export default function StatusBar(props: Props): JSX.Element {
         </button>
       )}
       {props.savedAt && <span>sauvegardé à {fmtTime(props.savedAt)}</span>}
+      <span className="tl-zoom">
+        <button type="button" className="tl-statbtn" aria-label="Zoom arrière" onClick={() => props.onZoom(-0.1)}>
+          −
+        </button>
+        <button type="button" className="tl-statbtn" aria-label="Zoom 100 %" onClick={props.onZoomReset}>
+          {Math.round(props.zoom * 100)} %
+        </button>
+        <button type="button" className="tl-statbtn" aria-label="Zoom avant" onClick={() => props.onZoom(0.1)}>
+          +
+        </button>
+      </span>
     </div>
   )
 }

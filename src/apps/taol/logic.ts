@@ -709,11 +709,13 @@ export function usedRange(sh: Sheet): { maxC: number; maxR: number } {
 
 export interface ViewState {
   sort: { col: number; dir: 1 | -1 } | null
+  sorts?: { col: number; dir: 1 | -1 }[]
   filters: Record<number, string[] | null>
+  freeze?: { c: number; r: number } | null
 }
 
 export function emptyView(): ViewState {
-  return { sort: null, filters: {} }
+  return { sort: null, sorts: [], filters: {}, freeze: null }
 }
 
 export function compareValues(a: CellValue, b: CellValue): number {
@@ -738,12 +740,16 @@ export function viewRows(sh: Sheet, view: ViewState): number[] {
       return allowed.includes(v)
     })
   }
-  if (view.sort) {
-    const { col, dir } = view.sort
+  const sorts = view.sorts && view.sorts.length ? view.sorts : view.sort ? [view.sort] : []
+  if (sorts.length) {
     rows = [...rows].sort((a, b) => {
-      const va = sh.cells[keyOf(col, a)]?.v ?? null
-      const vb = sh.cells[keyOf(col, b)]?.v ?? null
-      return compareValues(va, vb) * dir
+      for (const { col, dir } of sorts) {
+        const va = sh.cells[keyOf(col, a)]?.v ?? null
+        const vb = sh.cells[keyOf(col, b)]?.v ?? null
+        const c = compareValues(va, vb) * dir
+        if (c !== 0) return c
+      }
+      return a - b
     })
   }
   return rows
