@@ -540,3 +540,74 @@
   font-size: 12px;
   margin: 8px 0 0;
 }
+
+/* SU3 — Suivi */
+.sr-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 14px;
+}
+.sr-chip {
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--text);
+  border-radius: 999px;
+  padding: 8px 16px;
+  min-height: 44px;
+  cursor: pointer;
+  font-size: 14px;
+}
+.sr-chip.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+.sr-periods {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin: 4px 0 10px;
+}
+.sr-periods .sr-btn.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+.sr-mini {
+  min-height: 32px;
+  padding: 4px 10px;
+  font-size: 12px;
+}
+.sr-measure-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+}
+.sr-measure-line:last-child {
+  border-bottom: none;
+}
+.sr-link-del {
+  margin-left: auto;
+  flex: none;
+}
+.sr-undo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.sr-textarea {
+  resize: vertical;
+  min-height: 60px;
+  font-family: inherit;
+}
+.sr-h3 {
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  margin: 14px 0 4px;
+}

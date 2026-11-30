@@ -4,6 +4,13 @@ import { DEFAULT_ALERTS } from './logic'
 
 export { uid }
 
+export interface SrCustomKind {
+  name: string
+  unit?: string
+  ref?: number
+  alertPct?: number
+}
+
 export interface SrAnimal {
   id: string
   name: string
@@ -14,6 +21,7 @@ export interface SrAnimal {
   refWeight?: number
   summary?: string
   alertConfig?: { suddenLossPct?: number; cumulativeLossPct?: number }
+  customKinds?: SrCustomKind[]
   createdAt: number
 }
 
@@ -235,6 +243,13 @@ export async function put<T extends { id: string }>(name: TableName, row: T): Pr
 
 export async function del(name: TableName, id: string): Promise<void> {
   await t(name).delete(id)
+}
+
+export async function toggleCheckRow(existing: SrCheck | undefined, animalId: string | null, day: string, itemId: string, val: boolean): Promise<SrCheck> {
+  const results = { ...(existing?.results ?? {}), [itemId]: val }
+  const row: SrCheck = existing ? { ...existing, results } : { id: uid(), animalId, day, template: 'mix', results }
+  await put<SrCheck>('checks', row)
+  return row
 }
 
 export async function clearAll(): Promise<void> {

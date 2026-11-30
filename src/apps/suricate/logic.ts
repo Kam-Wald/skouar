@@ -223,3 +223,58 @@ export const fmtKg = (v: number | undefined): string => (v === undefined || v ==
 export function photoOk(dataUrl: string, maxBytes = 8 * 1024 * 1024): boolean {
   return dataUrl.startsWith('data:image/') && dataUrl.length <= maxBytes * 1.4
 }
+
+export interface SrCustomKindLike {
+  name: string
+  unit?: string
+  ref?: number
+  alertPct?: number
+}
+
+export const PERIODS: { id: string; label: string; days: number }[] = [
+  { id: '1m', label: '1 mois', days: 30 },
+  { id: '3m', label: '3 mois', days: 91 },
+  { id: '1a', label: '1 an', days: 365 },
+  { id: 'tout', label: 'Tout', days: 0 }
+]
+
+export function periodOf(id: string): { id: string; label: string; days: number } {
+  return PERIODS.find((x) => x.id === id) ?? PERIODS[PERIODS.length - 1]
+}
+
+export function pointsInPeriod(pts: WeightPoint[], periodId: string, now = Date.now()): WeightPoint[] {
+  const p = periodOf(periodId)
+  if (!p.days) return pts
+  const from = now - p.days * DAY
+  return pts.filter((x) => x.at >= from)
+}
+
+export interface KindOpt {
+  kind: string
+  label: string
+  unit?: string
+  ref?: number
+  alertPct?: number
+  custom?: boolean
+}
+
+export function kindsOf(animal: { customKinds?: SrCustomKindLike[] } | null, measures: { kind: string }[]): KindOpt[] {
+  const out: KindOpt[] = [{ kind: 'poids', label: 'poids (kg)', unit: 'kg' }]
+  for (const k of animal?.customKinds ?? []) {
+    out.push({ kind: k.name, label: k.unit ? `${k.name} (${k.unit})` : k.name, unit: k.unit, ref: k.ref, alertPct: k.alertPct, custom: true })
+  }
+  for (const m of measures) {
+    if (!out.some((o) => o.kind === m.kind)) out.push({ kind: m.kind, label: m.kind, custom: true })
+  }
+  return out
+}
+
+export function signalForAlertKind(alerts: { signal: string; delay: string; meaning: string }[], kind: 'sudden' | 'cumulative'): { signal: string; delay: string; meaning: string } | null {
+  const needle = kind === 'sudden' ? 'brutale' : 'cumul'
+  return alerts.find((a) => a.signal.toLowerCase().includes(needle)) ?? null
+}
+
+export function customKindAlert(value: number, k: SrCustomKindLike, prev: WeightPoint | undefined, all: WeightPoint[]): WeightAlert | null {
+  if (!k.ref || !k.alertPct) return null
+  return measureAlert(value, k.ref, { suddenLossPct: k.alertPct, cumulativeLossPct: k.alertPct }, prev, all)
+}
