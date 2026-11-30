@@ -38,6 +38,9 @@ async function renderApp() {
 const btn = (div: HTMLElement, label: string): HTMLButtonElement | undefined =>
   Array.from(div.querySelectorAll('button')).find((b) => b.getAttribute('aria-label') === label) as HTMLButtonElement | undefined
 
+const tabBtn = (div: HTMLElement, label: string): HTMLButtonElement | undefined =>
+  Array.from(div.querySelectorAll('.tl-tabs button')).find((b) => b.getAttribute('aria-label') === label) as HTMLButtonElement | undefined
+
 const click = async (React: typeof import('react'), el: HTMLElement): Promise<void> => {
   await React.act(async () => {
     ;(el as HTMLButtonElement).click()
@@ -56,7 +59,7 @@ describe('Taol — fondations (smoke jsdom, CDC §1/§4.C/§12.A)', () => {
     const sel = div.querySelector('select[aria-label="Classeur actif"]') as HTMLSelectElement
     expect(sel).toBeTruthy()
     expect(Array.from(sel.options).map((o) => o.textContent)).toEqual(['Classeur 1'])
-    expect(btn(div, 'Feuille Feuil 1')).toBeTruthy()
+    expect(tabBtn(div, 'Feuille Feuil 1')).toBeTruthy()
     expect(btn(div, 'Cellule A2')?.textContent).toBe('Ana')
     expect(btn(div, 'Cellule B2')?.textContent).toBe('15')
     expect(btn(div, 'Cellule B4')?.textContent).toBe('13.5')
@@ -75,9 +78,9 @@ describe('Taol — fondations (smoke jsdom, CDC §1/§4.C/§12.A)', () => {
     expect(sel2.value).toBeTruthy()
     expect((await store.listWorkbooks()).length).toBe(2)
 
-    await click(React, btn(div, 'Feuille Feuil 1')!)
+    await click(React, tabBtn(div, 'Feuille Feuil 1')!)
     await flush(React, 60)
-    expect(btn(div, 'Feuille Feuil 1')?.getAttribute('aria-selected')).toBe('true')
+    expect(tabBtn(div, 'Feuille Feuil 1')?.getAttribute('aria-selected')).toBe('true')
 
     await React.act(async () => {
       root.unmount()

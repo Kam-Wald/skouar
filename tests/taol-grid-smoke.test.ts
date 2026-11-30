@@ -50,6 +50,9 @@ const key = async (React: typeof import('react'), target: HTMLElement | Window, 
   })
 }
 
+const tabBtn = (div: HTMLElement, label: string): HTMLButtonElement | undefined =>
+  Array.from(div.querySelectorAll('.tl-tabs button')).find((b) => b.getAttribute('aria-label') === label) as HTMLButtonElement | undefined
+
 const setInput = (el: HTMLInputElement | HTMLTextAreaElement, value: string): void => {
   const proto = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype
   Object.getOwnPropertyDescriptor(proto, 'value')!.set!.call(el, value)
@@ -181,7 +184,7 @@ describe('Taol — grille & édition (smoke jsdom, CDC §7.A/§7.E/§7.F/§7.G/�
 
     await click(React, btn(div, 'Nouvelle feuille')!)
     await flush(React, 60)
-    expect(btn(div, 'Feuille Feuil 2')).toBeTruthy()
+    expect(tabBtn(div, 'Feuille Feuil 2')).toBeTruthy()
 
     await React.act(async () => {
       root.unmount()

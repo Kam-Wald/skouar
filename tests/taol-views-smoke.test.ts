@@ -62,6 +62,9 @@ const key = async (React: typeof import('react'), target: HTMLElement | Window, 
   })
 }
 
+const tabBtn = (div: HTMLElement, label: string): HTMLButtonElement | undefined =>
+  Array.from(div.querySelectorAll('.tl-tabs button')).find((b) => b.getAttribute('aria-label') === label) as HTMLButtonElement | undefined
+
 const setInput = (el: HTMLInputElement | HTMLTextAreaElement, value: string): void => {
   const proto = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype
   Object.getOwnPropertyDescriptor(proto, 'value')!.set!.call(el, value)
@@ -195,9 +198,9 @@ describe('Taol — vues : tri/filtres, structure, feuilles, zoom, volets figés 
 
   it('feuilles : renommer (double-clic), dupliquer (clic droit, copie active), supprimer (2 clics), nouvelle feuille', async () => {
     const { React, root, div } = await renderApp()
-    expect(btn(div, 'Feuille Feuil 1')).toBeTruthy()
+    expect(tabBtn(div, 'Feuille Feuil 1')).toBeTruthy()
 
-    await dblclick(React, btn(div, 'Feuille Feuil 1')!)
+    await dblclick(React, tabBtn(div, 'Feuille Feuil 1')!)
     await flush(React, 40)
     const ren = div.querySelector('input[aria-label="Renommer la feuille"]') as HTMLInputElement
     expect(ren).toBeTruthy()
@@ -206,14 +209,14 @@ describe('Taol — vues : tri/filtres, structure, feuilles, zoom, volets figés 
     })
     await key(React, ren, { key: 'Enter' })
     await flush(React, 60)
-    expect(btn(div, 'Feuille Notes')).toBeTruthy()
-    expect(btn(div, 'Feuille Feuil 1')).toBeFalsy()
+    expect(tabBtn(div, 'Feuille Notes')).toBeTruthy()
+    expect(tabBtn(div, 'Feuille Feuil 1')).toBeFalsy()
 
-    await ctxmenu(React, btn(div, 'Feuille Notes')!)
+    await ctxmenu(React, tabBtn(div, 'Feuille Notes')!)
     await flush(React, 40)
     await click(React, btn(div, 'Dupliquer la feuille Notes')!)
     await flush(React, 80)
-    const copy = btn(div, 'Feuille Notes — copie')
+    const copy = tabBtn(div, 'Feuille Notes — copie')
     expect(copy).toBeTruthy()
     expect(copy?.getAttribute('aria-selected')).toBe('true')
     expect(btn(div, 'Cellule A2')?.textContent).toBe('Ana')
@@ -224,12 +227,12 @@ describe('Taol — vues : tri/filtres, structure, feuilles, zoom, volets figés 
     await flush(React, 40)
     await click(React, btn(div, 'Confirmer la suppression de Notes — copie')!)
     await flush(React, 80)
-    expect(btn(div, 'Feuille Notes — copie')).toBeFalsy()
-    expect(btn(div, 'Feuille Notes')?.getAttribute('aria-selected')).toBe('true')
+    expect(tabBtn(div, 'Feuille Notes — copie')).toBeFalsy()
+    expect(tabBtn(div, 'Feuille Notes')?.getAttribute('aria-selected')).toBe('true')
 
     await click(React, btn(div, 'Nouvelle feuille')!)
     await flush(React, 80)
-    expect(btn(div, 'Feuille Feuil 2')?.getAttribute('aria-selected')).toBe('true')
+    expect(tabBtn(div, 'Feuille Feuil 2')?.getAttribute('aria-selected')).toBe('true')
 
     await React.act(async () => {
       root.unmount()
@@ -273,6 +276,8 @@ describe('Taol — vues : tri/filtres, structure, feuilles, zoom, volets figés 
     const { React: R3, root: r3, div: d3, store: st3 } = await renderApp()
     await click(R3, btn(d3, 'Cellule B2')!)
     await flush(R3, 40)
+    await click(R3, btn(d3, 'Onglet Affichage')!)
+    await flush(R3, 40)
     await click(R3, btn(d3, 'Figer les volets à la cellule active')!)
     await flush(R3, 60)
     expect(btn(d3, 'Libérer les volets')).toBeTruthy()
@@ -280,6 +285,8 @@ describe('Taol — vues : tri/filtres, structure, feuilles, zoom, volets figés 
     await flush(R3, 550)
     const s = await st3.loadState()
     expect(s.wbs[0].sheets[0].view?.freeze).toEqual({ c: 1, r: 1 })
+    await click(R3, btn(d3, 'Onglet Affichage')!)
+    await flush(R3, 40)
     await click(R3, btn(d3, 'Libérer les volets')!)
     await flush(R3, 60)
     expect(btn(d3, 'Figer les volets à la cellule active')).toBeTruthy()

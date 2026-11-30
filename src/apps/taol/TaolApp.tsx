@@ -134,6 +134,7 @@ export default function TaolApp(): JSX.Element {
   const [printOpen, setPrintOpen] = useState(false)
   const [printOpts, setPrintOpts] = useState<{ orientation: 'portrait' | 'landscape'; fit: boolean; repeatHeader: boolean; zone: boolean }>({ orientation: 'portrait', fit: true, repeatHeader: true, zone: false })
   const [printZone, setPrintZone] = useState<Sel | null>(null)
+  const [ribbonTab, setRibbonTab] = useState<'accueil' | 'insertion' | 'donnees' | 'style' | 'affichage'>('accueil')
   const L = colMenu !== null ? indexToCol(colMenu) : ''
   const anchorRef = useRef<Sel | null>(null)
   const pickRef = useRef<string | null>(null)
@@ -948,7 +949,47 @@ export default function TaolApp(): JSX.Element {
   }
 
   return (
-    <AppShell appId="taol" appName="Taol" logo={app.logo!} mainClass="blocs-main tl-main">
+    <AppShell
+      appId="taol"
+      appName="Taol"
+      logo={app.logo!}
+      mainClass="blocs-main tl-main"
+      sidebar={
+        <div className="tl-side">
+          <p className="tl-side-title">Classeurs</p>
+          {wbs.map((w) => (
+            <button
+              key={w.id}
+              type="button"
+              className={`tl-side-item${w.id === wb?.id ? ' active' : ''}`}
+              aria-label={`Classeur ${w.name}`}
+              aria-current={w.id === wb?.id ? true : undefined}
+              onClick={() => onSelectWb(w.id)}
+            >
+              <span className="tl-side-name">{w.name}</span>
+              <span className="tl-side-meta">{w.sheets.length} feuille(s)</span>
+            </button>
+          ))}
+          <button type="button" className="db-btn" aria-label="Nouveau classeur" onClick={() => void onNewWb()}>
+            + Nouveau classeur
+          </button>
+          <hr />
+          <p className="tl-side-title">Feuilles — {wb?.name ?? ''}</p>
+          {wb?.sheets.map((sh) => (
+            <button
+              key={sh.id}
+              type="button"
+              className={`tl-side-item${sh.id === sheet?.id ? ' active' : ''}`}
+              aria-label={`Feuille ${sh.name}`}
+              onClick={() => onPickSheet(sh.id)}
+            >
+              <span className="tl-side-name">{sh.name}</span>
+              <span className="tl-side-meta">{Object.keys(sh.cells).length} cellule(s)</span>
+            </button>
+          ))}
+        </div>
+      }
+    >
       <div className="tl-top">
         <select aria-label="Classeur actif" value={wb?.id ?? ''} onChange={(e) => onSelectWb(e.target.value)}>
           {wbs.map((w) => (
@@ -957,9 +998,6 @@ export default function TaolApp(): JSX.Element {
             </option>
           ))}
         </select>
-        <button type="button" className="db-btn" aria-label="Nouveau classeur" onClick={() => void onNewWb()}>
-          + Nouveau classeur
-        </button>
         <button type="button" className="db-btn" aria-label="Mes classeurs" onClick={() => setWbsOpen((o) => !o)}>
           ☰ Classeurs
         </button>
@@ -984,74 +1022,170 @@ export default function TaolApp(): JSX.Element {
           Importer…
         </button>
         <input ref={importRef} type="file" accept="application/json,.json" style={{ display: 'none' }} aria-label="Fichier classeur à importer" onChange={(e) => void onImportFile(e)} />
-        <button type="button" className="db-btn" aria-label="Historique des versions du classeur" onClick={() => void openVersions()}>
-          🕘 Historique
-        </button>
-        <button type="button" className="db-btn" aria-label="Exporter la feuille active en CSV" disabled={!sheet} onClick={onExportCsv}>
-          CSV ↓
-        </button>
-        <button type="button" className="db-btn" aria-label="Importer un CSV (nouvelle feuille)" onClick={() => csvRef.current?.click()}>
-          CSV ↑
-        </button>
-        <input ref={csvRef} type="file" accept=".csv,text/csv" style={{ display: 'none' }} aria-label="Fichier CSV à importer" onChange={(e) => void onImportCsv(e)} />
-        <button type="button" className="db-btn" aria-label="Imprimer ou exporter en PDF" onClick={() => setPrintOpen((o) => !o)}>
-          🖨 Imprimer…
-        </button>
-        <button type="button" className="db-btn" aria-label="Copier la sélection" onClick={() => doCopy(false)}>
-          Copier
-        </button>
-        <button type="button" className="db-btn" aria-label="Coller la sélection" onClick={() => (clip && sel ? doPaste('all') : setPasteOpen(true))}>
-          Coller
-        </button>
-        <button type="button" className="db-btn" aria-label="Coller du texte (TSV/CSV)" onClick={() => setPasteOpen(true)}>
-          Coller du texte…
-        </button>
-        <button
-          type="button"
-          className="db-btn"
-          aria-label={view.freeze ? 'Libérer les volets' : 'Figer les volets à la cellule active'}
-          onClick={onFreeze}
-        >
-          {view.freeze ? '🔓 Volets libérés' : '📌 Figer les volets ici'}
-        </button>
-        <button type="button" className="db-btn" aria-label="Graphique sur la sélection" disabled={!canChart} onClick={openChart}>
-          📈 Graphique
-        </button>
-        <button type="button" className="db-btn" aria-label="Affichage de la grille" onClick={() => setGridFontOpen((o) => !o)}>
-          Police de la grille
-        </button>
-        <button type="button" className="db-btn" aria-label="Coller spécial" onClick={() => setSpecOpen((o) => !o)} disabled={!clip || !sel}>
-          Coller spécial…
-        </button>
-        {specOpen && (
-          <div className="kd-pop" data-pop="taolspec" role="menu">
-            <button type="button" role="menuitem" aria-label="Coller les valeurs uniquement" onClick={() => doPaste('values')}>
-              Valeurs uniquement
-            </button>
-            <button type="button" role="menuitem" aria-label="Coller les formules uniquement" onClick={() => doPaste('formulas')}>
-              Formules uniquement
-            </button>
-            <button type="button" role="menuitem" aria-label="Coller la mise en forme uniquement" onClick={() => doPaste('styles')}>
-              Mise en forme uniquement
-            </button>
-          </div>
-        )}
       </div>
-      <FormatBar
-        style={curStyle}
-        onFmt={applyFmt}
-        onComment={openComment}
-        onSpark={() => applyFmt({ spark: !curStyle?.spark })}
-        onMerge={doMerge}
-        onUnmerge={doUnmerge}
-        canMerge={canMerge}
-        mergedHere={mergedHere}
-        onCf={openCf}
-        borderCfg={borderCfg}
-        onBorderCfg={setBorderCfg}
-        onBorders={onBorders}
-        onQuick={() => setQuickOpen(true)}
-      />
+      <div className="tl-ribbon">
+        <div className="tl-ribbon-tabs" role="tablist" aria-label="Ruban Taol">
+          {(
+            [
+              ['accueil', 'Accueil'],
+              ['insertion', 'Insertion'],
+              ['donnees', 'Données'],
+              ['style', 'Style'],
+              ['affichage', 'Affichage']
+            ] as const
+          ).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={ribbonTab === id}
+              aria-label={`Onglet ${label}`}
+              className={`tl-ribbon-tab${ribbonTab === id ? ' active' : ''}`}
+              onClick={() => setRibbonTab(id)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <div className="tl-ribbon-body">
+          {ribbonTab === 'accueil' && (
+            <>
+              <div className="tl-ribbon-row">
+                <button type="button" className="db-btn" aria-label="Copier la sélection" onClick={() => doCopy(false)}>
+                  Copier
+                </button>
+                <button type="button" className="db-btn" aria-label="Coller la sélection" onClick={() => (clip && sel ? doPaste('all') : setPasteOpen(true))}>
+                  Coller
+                </button>
+                <button type="button" className="db-btn" aria-label="Coller du texte (TSV/CSV)" onClick={() => setPasteOpen(true)}>
+                  Coller du texte…
+                </button>
+                <button type="button" className="db-btn" aria-label="Coller spécial" onClick={() => setSpecOpen((o) => !o)} disabled={!clip || !sel}>
+                  Coller spécial…
+                </button>
+                {specOpen && (
+                  <div className="kd-pop" data-pop="taolspec" role="menu">
+                    <button type="button" role="menuitem" aria-label="Coller les valeurs uniquement" onClick={() => doPaste('values')}>
+                      Valeurs uniquement
+                    </button>
+                    <button type="button" role="menuitem" aria-label="Coller les formules uniquement" onClick={() => doPaste('formulas')}>
+                      Formules uniquement
+                    </button>
+                    <button type="button" role="menuitem" aria-label="Coller la mise en forme uniquement" onClick={() => doPaste('styles')}>
+                      Mise en forme uniquement
+                    </button>
+                  </div>
+                )}
+              </div>
+              <FormatBar style={curStyle} onFmt={applyFmt} onComment={openComment} />
+            </>
+          )}
+          {ribbonTab === 'insertion' && (
+            <div className="tl-ribbon-row">
+              <button type="button" className="db-btn" aria-label="Graphique sur la sélection" disabled={!canChart} onClick={openChart}>
+                📈 Graphique
+              </button>
+            </div>
+          )}
+          {ribbonTab === 'donnees' && (
+            <div className="tl-ribbon-row">
+              <button type="button" className="db-btn" aria-label="Rechercher dans la feuille ou le classeur" onClick={() => openSearch(false)}>
+                🔍 Rechercher (Ctrl+F)
+              </button>
+              <button type="button" className="db-btn" aria-label="Rechercher et remplacer" onClick={() => openSearch(true)}>
+                ✏️ Remplacer (Ctrl+H)
+              </button>
+              <button type="button" className="db-btn" aria-label="Exporter la feuille active en CSV" disabled={!sheet} onClick={onExportCsv}>
+                CSV ↓ Exporter
+              </button>
+              <button type="button" className="db-btn" aria-label="Importer un CSV (nouvelle feuille)" onClick={() => csvRef.current?.click()}>
+                CSV ↑ Importer…
+              </button>
+              <input ref={csvRef} type="file" accept=".csv,text/csv" style={{ display: 'none' }} aria-label="Fichier CSV à importer" onChange={(e) => void onImportCsv(e)} />
+            </div>
+          )}
+          {ribbonTab === 'style' && (
+            <div className="tl-ribbon-row">
+              <select
+                className="tl-select"
+                aria-label="Style de bordure"
+                value={`${borderCfg.w}|${borderCfg.style ?? 'solid'}`}
+                onChange={(e) => {
+                  const [w, st] = e.target.value.split('|')
+                  setBorderCfg((b) => ({ ...b, w: Number(w), style: st as BorderSpec['style'] }))
+                }}
+              >
+                <option value="1|solid">Bordure fine</option>
+                <option value="2|solid">Bordure moyenne</option>
+                <option value="3|solid">Bordure épaisse</option>
+                <option value="1|dashed">Pointillée</option>
+                <option value="1|dotted">Pointillée fine</option>
+              </select>
+              <ColorSwatches value={borderCfg.color ?? '#000000'} onChange={(c) => setBorderCfg((b) => ({ ...b, color: c }))} title="Couleur de bordure" />
+              <select
+                className="tl-select"
+                aria-label="Appliquer des bordures"
+                value=""
+                onChange={(e) => {
+                  const m = e.target.value
+                  if (m) onBorders(m as 'all' | 'outer' | 'none')
+                }}
+              >
+                <option value="">Bordures…</option>
+                <option value="all">Toutes les bordures</option>
+                <option value="outer">Contour extérieur</option>
+                <option value="none">Effacer les bordures</option>
+              </select>
+              <span className="tl-sep" />
+              <button type="button" className="tl-tgl" aria-label="Fusionner la sélection" disabled={!canMerge} onClick={doMerge}>
+                Fusionner
+              </button>
+              <button type="button" className="tl-tgl" aria-label="Défusionner la cellule active" disabled={!mergedHere} onClick={doUnmerge}>
+                Défusionner
+              </button>
+              <button
+                type="button"
+                className={`tl-tgl${curStyle?.spark ? ' on' : ''}`}
+                aria-label="Sparkline (barre proportionnelle dans la cellule)"
+                aria-pressed={!!curStyle?.spark}
+                onClick={() => applyFmt({ spark: !curStyle?.spark })}
+              >
+                📊 Sparkline
+              </button>
+              <button type="button" className="tl-tgl" aria-label="Mise en forme conditionnelle" onClick={openCf}>
+                Conditionnelle
+              </button>
+              <button type="button" className="tl-tgl" aria-label="Styles rapides" onClick={() => setQuickOpen(true)}>
+                Styles
+              </button>
+              <button type="button" className="tl-tgl" aria-label="Effacer la mise en forme" onClick={() => applyQuick(CLEAR_PATCH)}>
+                Effacer la mise en forme
+              </button>
+            </div>
+          )}
+          {ribbonTab === 'affichage' && (
+            <div className="tl-ribbon-row">
+              <button
+                type="button"
+                className="db-btn"
+                aria-label={view.freeze ? 'Libérer les volets' : 'Figer les volets à la cellule active'}
+                onClick={onFreeze}
+              >
+                {view.freeze ? '🔓 Volets libérés' : '📌 Figer les volets ici'}
+              </button>
+              <button type="button" className="db-btn" aria-label="Affichage de la grille" onClick={() => setGridFontOpen((o) => !o)}>
+                Police de la grille
+              </button>
+              <button type="button" className="db-btn" aria-label="Historique des versions du classeur" onClick={() => void openVersions()}>
+                🕘 Historique
+              </button>
+              <button type="button" className="db-btn" aria-label="Imprimer ou exporter en PDF" onClick={() => setPrintOpen((o) => !o)}>
+                🖨 Imprimer…
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
       <FormulaBar
         cellKey={activeCell}
         text={fbarText}

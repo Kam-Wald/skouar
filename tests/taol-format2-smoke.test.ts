@@ -44,6 +44,11 @@ const click = async (React: typeof import('react'), el: HTMLElement, init: Mouse
   })
 }
 
+const openTab = async (React: typeof import('react'), div: HTMLElement, label: string): Promise<void> => {
+  await click(React, btn(div, `Onglet ${label}`)!)
+  await flush(React, 40)
+}
+
 const setInput = (el: HTMLInputElement | HTMLTextAreaElement, value: string): void => {
   const proto = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype
   Object.getOwnPropertyDescriptor(proto, 'value')!.set!.call(el, value)
@@ -64,6 +69,7 @@ describe('Taol — mise en forme avancée : bordures, fusion, sparkline, conditi
 
   it('bordures (toutes/contour/aucune) + fusion/défusion + sparkline sur la sélection', async () => {
     const { React, root, div, store } = await renderApp()
+    await openTab(React, div, 'Style')
 
     await click(React, btn(div, 'Cellule B2')!)
     await click(React, btn(div, 'Cellule C3')!, { shiftKey: true })
@@ -155,6 +161,7 @@ describe('Taol — mise en forme avancée : bordures, fusion, sparkline, conditi
     await click(React, btn(div, 'Cellule B2')!)
     await click(React, btn(div, 'Cellule B3')!, { shiftKey: true })
     await flush(React, 40)
+    await openTab(React, div, 'Style')
     await click(React, btn(div, 'Mise en forme conditionnelle')!)
     await flush(React, 40)
     await React.act(async () => {
@@ -171,6 +178,7 @@ describe('Taol — mise en forme avancée : bordures, fusion, sparkline, conditi
     st = await store.loadState()
     expect(st.wbs[0].sheets[0].cf?.length).toBe(2)
 
+    await openTab(React, div, 'Style')
     await click(React, btn(div, 'Mise en forme conditionnelle')!)
     await flush(React, 40)
     expect(btn(div, 'Supprimer la règle 1')).toBeTruthy()
@@ -192,6 +200,7 @@ describe('Taol — mise en forme avancée : bordures, fusion, sparkline, conditi
     const { React, root, div, store } = await renderApp()
 
     await click(React, btn(div, 'Cellule B1')!)
+    await openTab(React, div, 'Style')
     await click(React, btn(div, 'Styles rapides')!)
     await flush(React, 40)
     await click(React, btn(div, 'Style rapide : En-tête de tableau')!)
@@ -204,6 +213,7 @@ describe('Taol — mise en forme avancée : bordures, fusion, sparkline, conditi
     let st = await store.loadState()
     expect(st.wbs[0].sheets[0].cells.B1?.s?.bold).toBe(true)
 
+    await openTab(React, div, 'Style')
     await click(React, btn(div, 'Styles rapides')!)
     await flush(React, 40)
     await click(React, btn(div, 'Effacer la mise en forme')!)
@@ -214,6 +224,7 @@ describe('Taol — mise en forme avancée : bordures, fusion, sparkline, conditi
     st = await store.loadState()
     expect(st.wbs[0].sheets[0].cells.B1?.s ?? null).toBeNull()
 
+    await openTab(React, div, 'Affichage')
     await click(React, btn(div, 'Affichage de la grille')!)
     await flush(React, 40)
     await React.act(async () => {

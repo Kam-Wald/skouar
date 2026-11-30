@@ -50,6 +50,14 @@ const key = async (React: typeof import('react'), target: HTMLElement | Window, 
   })
 }
 
+const openTab = async (React: typeof import('react'), div: HTMLElement, label: string): Promise<void> => {
+  await click(React, btn(div, `Onglet ${label}`)!)
+  await flush(React, 40)
+}
+
+const tabBtn = (div: HTMLElement, label: string): HTMLButtonElement | undefined =>
+  Array.from(div.querySelectorAll('.tl-tabs button')).find((b) => b.getAttribute('aria-label') === label) as HTMLButtonElement | undefined
+
 const setInput = (el: HTMLInputElement | HTMLTextAreaElement, value: string): void => {
   const proto = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype
   Object.getOwnPropertyDescriptor(proto, 'value')!.set!.call(el, value)
@@ -91,7 +99,7 @@ describe('Taol — recherche/remplacement feuille + classeur, graphiques SVG (sm
     await typeInCell(React, div, 'p', 'pomme')
     expect(btn(div, 'Cellule A1')?.textContent).toBe('pomme')
 
-    await click(React, btn(div, 'Feuille Feuil 1')!)
+    await click(React, tabBtn(div, 'Feuille Feuil 1')!)
     await flush(React, 60)
 
     await key(React, wrap, { key: 'f', ctrlKey: true })
@@ -119,7 +127,7 @@ describe('Taol — recherche/remplacement feuille + classeur, graphiques SVG (sm
     expect(div.querySelector('[data-pop="taolsearch"] .tl-muted')?.textContent).toBe('1/1')
     await key(React, q, { key: 'Enter' })
     await flush(React, 60)
-    expect(btn(div, 'Feuille Feuil 2')?.getAttribute('aria-selected')).toBe('true')
+    expect(tabBtn(div, 'Feuille Feuil 2')?.getAttribute('aria-selected')).toBe('true')
     expect(div.querySelector('.tl-status')?.textContent).toContain('Cellule A1')
 
     await key(React, wrap, { key: 'h', ctrlKey: true })
@@ -140,7 +148,7 @@ describe('Taol — recherche/remplacement feuille + classeur, graphiques SVG (sm
     const f2 = st.wbs[0].sheets.find((x) => x.name === 'Feuil 2')
     expect(f2?.cells.A1?.v).toBe('poire')
 
-    await click(React, btn(div, 'Feuille Feuil 1')!)
+    await click(React, tabBtn(div, 'Feuille Feuil 1')!)
     await flush(React, 60)
     await key(React, wrap, { key: 'h', ctrlKey: true })
     await flush(React, 40)
@@ -172,6 +180,7 @@ describe('Taol — recherche/remplacement feuille + classeur, graphiques SVG (sm
     await click(React, btn(div, 'Cellule A1')!)
     await click(React, btn(div, 'Cellule B4')!, { shiftKey: true })
     await flush(React, 40)
+    await openTab(React, div, 'Insertion')
     await click(React, btn(div, 'Graphique sur la sélection')!)
     await flush(React, 60)
     const modal = div.querySelector('[data-pop="taolchart"]') as HTMLElement
