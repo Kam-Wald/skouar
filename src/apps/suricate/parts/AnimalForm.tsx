@@ -54,6 +54,7 @@ export default function AnimalForm({ initial, onSave, onCancel }: Props): JSX.El
       refWeight: rw !== undefined && Number.isFinite(rw) && rw > 0 ? rw : undefined,
       summary: summary.trim() || undefined,
       alertConfig: { suddenLossPct: Number(sudden) || 5, cumulativeLossPct: Number(cumul) || 10 },
+      customKinds: initial?.customKinds,
       createdAt: initial?.createdAt ?? Date.now()
     })
   }

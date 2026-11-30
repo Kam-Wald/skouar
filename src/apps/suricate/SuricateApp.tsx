@@ -9,6 +9,7 @@ import { exportAll, importAll, kv, listAll, parseSuricateExport, put, seedIfEmpt
 import { loadData, type SrData } from './data'
 import AujourdhuiView from './views/AujourdhuiView'
 import AnimauxView from './views/AnimauxView'
+import SuiviView from './views/SuiviView'
 
 const meta = apps.find((a) => a.id === 'suricate')!
 
@@ -240,6 +241,17 @@ export default function SuricateApp(): JSX.Element {
           }}
           onGoSuivi={() => setView('suivi')}
           onNote={() => setNoteOpen(true)}
+        />
+      ) : view === 'suivi' ? (
+        <SuiviView
+          data={data}
+          currentId={currentId}
+          reload={reload}
+          onSelect={(id) => {
+            setCurrentId(id)
+            void kv.saveKV('ui:animal', id)
+          }}
+          onGoView={(v) => setView(v)}
         />
       ) : (
         <div className="sr-view">
