@@ -324,11 +324,12 @@ export function weekTrend(sessions: SessLike[], now = new Date()): { thisMin: nu
   return { thisMin: Math.round(thisMin), prevMin: Math.round(prevMin), pct: prevMin > 0 ? Math.round(((thisMin - prevMin) / prevMin) * 100) : null }
 }
 
-export type SortMode = 'created' | 'due' | 'value' | 'est'
+export type SortMode = 'created' | 'due' | 'value' | 'est' | 'order'
 
-export function sortTasks<T extends { title: string; createdAt: number; due?: string | null; value?: number; estMin: number; tags?: string[] }>(tasks: T[], mode: SortMode, today: string): T[] {
+export function sortTasks<T extends { title: string; createdAt: number; due?: string | null; value?: number; estMin: number; tags?: string[]; order?: number }>(tasks: T[], mode: SortMode, today: string): T[] {
   const out = [...tasks]
-  if (mode === 'due') out.sort((a, b) => (a.due ?? '9999') .localeCompare(b.due ?? '9999') || a.createdAt - b.createdAt)
+  if (mode === 'order') out.sort((a, b) => (a.order ?? a.createdAt) - (b.order ?? b.createdAt) || a.createdAt - b.createdAt)
+  else if (mode === 'due') out.sort((a, b) => (a.due ?? '9999') .localeCompare(b.due ?? '9999') || a.createdAt - b.createdAt)
   else if (mode === 'value') out.sort((a, b) => (b.value ?? 0) - (a.value ?? 0) || a.createdAt - b.createdAt)
   else if (mode === 'est') out.sort((a, b) => b.estMin - a.estMin || a.createdAt - b.createdAt)
   else out.sort((a, b) => a.createdAt - b.createdAt)
@@ -438,4 +439,72 @@ export function frogSuggestion(
   )
   const best = sorted[0]
   return best ? { id: best.id, title: best.title } : null
+}
+
+const WEEKDAYS_FR: Record<string, number> = {
+  dimanche: 0,
+  lundi: 1,
+  mardi: 2,
+  mercredi: 3,
+  jeudi: 4,
+  vendredi: 5,
+  samedi: 6
+}
+
+export function parseDueInput(text: string, today: string, now = new Date()): string | null {
+  const raw = text.trim()
+  if (!raw) return null
+  const s = raw.toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu, '').replace(/['’]/g, '')
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s
+  const [y, m, d] = today.split('-').map(Number)
+  const base = new Date(y, m - 1, d)
+  const plusDays = (n: number): string => dayKey(new Date(base.getFullYear(), base.getMonth(), base.getDate() + n))
+  const mFull = s.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})$/)
+  if (mFull) {
+    const dd = new Date(Number(mFull[3]), Number(mFull[2]) - 1, Number(mFull[1]))
+    if (dd.getFullYear() === Number(mFull[3]) && dd.getMonth() === Number(mFull[2]) - 1 && dd.getDate() === Number(mFull[1])) return dayKey(dd)
+    return null
+  }
+  const mShort = s.match(/^(\d{1,2})[\/\-.](\d{1,2})$/)
+  if (mShort) {
+    const mo = Number(mShort[2])
+    const da = Number(mShort[1])
+    if (mo < 1 || mo > 12 || da < 1 || da > 31) return null
+    let dd = new Date(base.getFullYear(), mo - 1, da)
+    if (dd < base) dd = new Date(base.getFullYear() + 1, mo - 1, da)
+    return dayKey(dd)
+  }
+  if (s === 'aujourdhui') return today
+  if (s === 'demain') return plusDays(1)
+  const mDans = s.match(/^dans (\d{1,3}) ?jours?$/)
+  if (mDans) return plusDays(Number(mDans[1]))
+  if (WEEKDAYS_FR[s] !== undefined) {
+    const add = (WEEKDAYS_FR[s] - base.getDay() + 7) % 7
+    return plusDays(add)
+  }
+  return null
+}
+
+export function moveTask<T extends { id: string; col: string; order?: number; doneAt?: number | null }>(
+  tasks: T[],
+  id: string,
+  toCol: string,
+  toIndex: number,
+  now = Date.now()
+): T[] {
+  const dragged = tasks.find((t) => t.id === id)
+  if (!dragged) return tasks
+  const fromCol = dragged.col
+  const target = tasks.filter((t) => t.id !== id && t.col === toCol)
+  const idx = Math.max(0, Math.min(toIndex, target.length))
+  target.splice(idx, 0, dragged)
+  const source = tasks.filter((t) => t.id !== id && t.col === fromCol)
+  const orderOf = new Map<string, number>()
+  target.forEach((t, i) => orderOf.set(t.id, (i + 1) * 1024))
+  if (fromCol !== toCol) source.forEach((t, i) => orderOf.set(t.id, (i + 1) * 1024))
+  return tasks.map((t) => {
+    if (t.id === id) return { ...t, col: toCol, order: orderOf.get(id), doneAt: toCol === 'done' ? t.doneAt ?? now : null }
+    const o = orderOf.get(t.id)
+    return o === undefined ? t : { ...t, order: o }
+  })
 }

@@ -3,7 +3,7 @@ import AppShell, { AppSkeleton } from '../../shared/AppShell'
 import { notify } from '../../shared/notify'
 import { useDismiss } from '../../shared/useDismiss'
 import { snapshotBeforeImport } from '../../shared/backup'
-import { dayKey, focusByDay, lastDays, spawnRecurring, weekStartOf, WIP_LIMIT, wipExceeded } from './logic'
+import { dayKey, focusByDay, lastDays, moveTask as logicMoveTask, spawnRecurring, weekStartOf, WIP_LIMIT, wipExceeded } from './logic'
 import { notifyOS } from './fx'
 import {
   addSession,
@@ -53,6 +53,7 @@ import {
   type CkTask
 } from './store'
 import TodayView from './views/TodayView'
+import KanbanView from './views/KanbanView'
 
 export type ViewId = 'today' | 'kanban' | 'matrix' | 'review' | 'advice'
 
@@ -74,6 +75,7 @@ export interface CkCtx {
   reload: () => Promise<void>
   saveTask: (t: CkTask) => Promise<void>
   deleteTask: (id: string) => Promise<void>
+  moveTask: (id: string, col: CkTask['col'], index: number) => Promise<void>
   addSess: (s: CkSession) => Promise<void>
   putSess: (s: CkSession) => Promise<void>
   delSess: (id: string) => Promise<void>
@@ -170,7 +172,14 @@ export default function CockpitApp(): JSX.Element {
   const [quickTitle, setQuickTitle] = useState('')
   const [showHelp, setShowHelp] = useState(false)
   const [toast, setToast] = useState('')
+  const [undo, setUndo] = useState<{ label: string; restore: () => Promise<void> } | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
+  const tasksRef = useRef(tasks)
+  tasksRef.current = tasks
+  const subtasksRef = useRef(subtasks)
+  subtasksRef.current = subtasks
+  const sessionsRef = useRef(sessions)
+  sessionsRef.current = sessions
   const todayRef = useRef(today)
   todayRef.current = today
   const todayTaskRef = useRef(todayTask)
@@ -231,6 +240,12 @@ export default function CockpitApp(): JSX.Element {
     const t = setTimeout(() => setToast(''), 2500)
     return () => clearTimeout(t)
   }, [toast])
+
+  useEffect(() => {
+    if (!undo) return
+    const t = setTimeout(() => setUndo(null), 6000)
+    return () => clearTimeout(t)
+  }, [undo])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
@@ -348,6 +363,8 @@ export default function CockpitApp(): JSX.Element {
     }
   }, [])
   const deleteTask = useCallback(async (id: string) => {
+    const t = tasksRef.current.find((x) => x.id === id)
+    const subs = subtasksRef.current.filter((s) => s.taskId === id)
     await delTask(id)
     await delSubtasksOf(id)
     setTasks((prev) => prev.filter((x) => x.id !== id))
@@ -356,6 +373,29 @@ export default function CockpitApp(): JSX.Element {
       await saveKV('todayTask', '')
       setTodayTaskState('')
     }
+    if (t) {
+      setUndo({
+        label: `Tâche « ${t.title} » supprimée`,
+        restore: async () => {
+          await putTask(t)
+          for (const st of subs) await putSubtask(st)
+          setTasks((prev) => [...prev, t].sort((a, b) => a.createdAt - b.createdAt))
+          setSubtasks((prev) => [...prev, ...subs])
+        }
+      })
+    }
+  }, [])
+  const moveTaskCb = useCallback(async (id: string, col: CkTask['col'], index: number) => {
+    const before = tasksRef.current
+    const next = logicMoveTask(before, id, col, index)
+    const changed = next.filter((t) => {
+      const o = before.find((x) => x.id === t.id)
+      return o && (o.col !== t.col || o.order !== t.order || o.doneAt !== t.doneAt)
+    })
+    for (const t of changed) await putTask(t)
+    setTasks(next)
+    const moved = next.find((t) => t.id === id)
+    if (moved) notify(col === 'done' ? 'Tâche terminée 🎉' : 'Tâche déplacée')
   }, [])
   const addSess = useCallback(async (s: CkSession) => {
     await addSession(s)
@@ -366,8 +406,18 @@ export default function CockpitApp(): JSX.Element {
     setSessions((prev) => prev.map((x) => (x.id === s.id ? s : x)))
   }, [])
   const delSess = useCallback(async (id: string) => {
+    const s = sessionsRef.current.find((x) => x.id === id)
     await delSession(id)
     setSessions((prev) => prev.filter((x) => x.id !== id))
+    if (s) {
+      setUndo({
+        label: 'Session supprimée',
+        restore: async () => {
+          await addSession(s)
+          setSessions((prev) => [...prev, s].sort((a, b) => a.at - b.at))
+        }
+      })
+    }
   }, [])
   const toggleCheck = useCallback(
     async (routineId: string, done: boolean) => {
@@ -524,6 +574,7 @@ export default function CockpitApp(): JSX.Element {
     reload,
     saveTask,
     deleteTask,
+    moveTask: moveTaskCb,
     addSess,
     putSess,
     delSess,
@@ -627,6 +678,8 @@ export default function CockpitApp(): JSX.Element {
         </header>
         {view === 'today' ? (
           <TodayView ctx={ctx} />
+        ) : view === 'kanban' ? (
+          <KanbanView ctx={ctx} />
         ) : (
           <section className="ck-empty" aria-label={`Vue ${current.label}`}>
             <div className="ck-empty-icon" aria-hidden>
@@ -691,6 +744,20 @@ export default function CockpitApp(): JSX.Element {
       {toast && (
         <div className="toast" role="status">
           {toast}
+        </div>
+      )}
+      {undo && (
+        <div className="toast" role="status">
+          <span>{undo.label}</span>
+          <button
+            type="button"
+            onClick={() => {
+              void undo.restore()
+              setUndo(null)
+            }}
+          >
+            Annuler
+          </button>
         </div>
       )}
     </AppShell>

@@ -32,7 +32,9 @@ import {
   reviewMarkdown,
   snapTimer,
   resumeTimer,
-  frogSuggestion
+  frogSuggestion,
+  parseDueInput,
+  moveTask
 } from '../src/apps/cockpit/logic'
 
 const at = (y: number, m: number, d: number, h = 10): number => new Date(y, m - 1, d, h, 0, 0).getTime()
@@ -396,5 +398,75 @@ describe('C2 : persistance du minuteur + grenouille', () => {
     expect(frogSuggestion(tasks.filter((t) => t.col !== 'done' && t.id !== 'c'))?.id).toBe('b')
     expect(frogSuggestion([])).toBeNull()
     expect(frogSuggestion([{ id: 'x', title: 'X', col: 'done' }])).toBeNull()
+  })
+})
+
+describe('C3 : dates naturelles + drag & drop kanban', () => {
+  const today = '2025-06-10'
+  const now = new Date(2025, 5, 10, 12)
+  it('parseDueInput : aujourd’hui, demain, dans N jours', () => {
+    expect(parseDueInput('aujourd’hui', today, now)).toBe('2025-06-10')
+    expect(parseDueInput("aujourd'hui", today, now)).toBe('2025-06-10')
+    expect(parseDueInput('demain', today, now)).toBe('2025-06-11')
+    expect(parseDueInput('dans 3 jours', today, now)).toBe('2025-06-13')
+    expect(parseDueInput('Dans 1 JOUR', today, now)).toBe('2025-06-11')
+    expect(parseDueInput('  demain  ', today, now)).toBe('2025-06-11')
+  })
+  it('parseDueInput : jours de semaine (mardi 10/06/2025)', () => {
+    expect(parseDueInput('mardi', today, now)).toBe('2025-06-10')
+    expect(parseDueInput('vendredi', today, now)).toBe('2025-06-13')
+    expect(parseDueInput('lundi', today, now)).toBe('2025-06-16')
+    expect(parseDueInput('dimanche', today, now)).toBe('2025-06-15')
+  })
+  it('parseDueInput : JJ/MM, JJ/MM/AAAA, ISO, invalides', () => {
+    expect(parseDueInput('25/12', today, now)).toBe('2025-12-25')
+    expect(parseDueInput('01/01', today, now)).toBe('2026-01-01')
+    expect(parseDueInput('25/12/2026', today, now)).toBe('2026-12-25')
+    expect(parseDueInput('2025-06-15', today, now)).toBe('2025-06-15')
+    expect(parseDueInput('15-06-2025', today, now)).toBe('2025-06-15')
+    expect(parseDueInput('31/02/2025', today, now)).toBeNull()
+    expect(parseDueInput('bidon', today, now)).toBeNull()
+    expect(parseDueInput('', today, now)).toBeNull()
+    expect(parseDueInput('   ', today, now)).toBeNull()
+  })
+  it('moveTask : déplacement inter-colonnes avec doneAt et réordonnancement', () => {
+    const tasks = [
+      { id: 'a', col: 'todo', order: 1024, doneAt: null },
+      { id: 'b', col: 'todo', order: 2048, doneAt: null },
+      { id: 'c', col: 'todo', order: 3072, doneAt: null }
+    ]
+    const r1 = moveTask(tasks, 'a', 'doing', 0, 1000)
+    const a1 = r1.find((t) => t.id === 'a')!
+    expect(a1.col).toBe('doing')
+    expect(a1.order).toBe(1024)
+    expect(a1.doneAt).toBeNull()
+    expect(r1.find((t) => t.id === 'b')!.order).toBe(1024)
+    expect(r1.find((t) => t.id === 'c')!.order).toBe(2048)
+    const r2 = moveTask(tasks, 'c', 'done', 0, 2000)
+    expect(r2.find((t) => t.id === 'c')!.doneAt).toBe(2000)
+    const r3 = moveTask(tasks, 'unknown', 'todo', 0)
+    expect(r3).toBe(tasks)
+  })
+  it('moveTask : réordonnancement intra-colonne persisté', () => {
+    const tasks = [
+      { id: 'a', col: 'todo', order: 1024, doneAt: null },
+      { id: 'b', col: 'todo', order: 2048, doneAt: null },
+      { id: 'c', col: 'todo', order: 3072, doneAt: null }
+    ]
+    const r = moveTask(tasks, 'c', 'todo', 0)
+    expect(r.find((t) => t.id === 'c')!.order).toBe(1024)
+    expect(r.find((t) => t.id === 'a')!.order).toBe(2048)
+    expect(r.find((t) => t.id === 'b')!.order).toBe(3072)
+    expect(sortTasks(r as never, 'order', today).map((t) => t.id)).toEqual(['c', 'a', 'b'])
+    const r2 = moveTask(tasks, 'a', 'todo', 2)
+    expect(sortTasks(r2 as never, 'order', today).map((t) => t.id)).toEqual(['b', 'c', 'a'])
+  })
+  it('sortTasks : mode « order » (Mon ordre) avec repli sur createdAt', () => {
+    const tasks = [
+      { title: 'x', createdAt: 3, order: 3072 },
+      { title: 'y', createdAt: 1 },
+      { title: 'z', createdAt: 2, order: 1024 }
+    ]
+    expect(sortTasks(tasks as never, 'order', today).map((t) => t.title)).toEqual(['y', 'z', 'x'])
   })
 })

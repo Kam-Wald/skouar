@@ -29,6 +29,7 @@ export interface CkTask {
   tags: string[]
   goalId: string | null
   recur: string | null
+  order?: number
 }
 
 export interface CkSubtask {
