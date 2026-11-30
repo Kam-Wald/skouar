@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { notify } from '../../../shared/notify'
 import { useDismiss } from '../../../shared/useDismiss'
-import { DEFAULT_EDIT, clampFine, fmtBytes, lineAngleDeg, outDims, type EditState } from '../logic'
+import { DEFAULT_EDIT, autoFilter, clampFine, fmtBytes, lineAngleDeg, outDims, type EditState, type UserPreset } from '../logic'
 import { canvasToBlob, loadBitmap, renderEdit } from '../render'
 import { addVersion, kv, loadEdit, putImage, saveEdit, type SkImage } from '../store'
 import { eraseColor, pickColor } from '../magic'
 import CanvasStage, { type StageAction, type StageMode } from './CanvasStage'
 import AjusterPanel from './AjusterPanel'
+import FiltresPanel from './FiltresPanel'
+import CadresPanel from './CadresPanel'
 
 interface Props {
   img: SkImage
@@ -16,8 +18,8 @@ interface Props {
 
 const TABS: { id: string; label: string; icon: string; hint: string }[] = [
   { id: 'ajuster', label: 'Ajuster', icon: '🖼', hint: '' },
-  { id: 'filtres', label: 'Filtres', icon: '🎨', hint: '10 réglages fins + Auto + 20 presets + pack grain & analog + Mes presets — SK4' },
-  { id: 'cadres', label: 'Cadres', icon: '▭', hint: '30 presets procéduraux + réglages fins — SK4' },
+  { id: 'filtres', label: 'Filtres', icon: '🎨', hint: '' },
+  { id: 'cadres', label: 'Cadres', icon: '▭', hint: '' },
   { id: 'calques', label: 'Calques', icon: '🧩', hint: 'Calques typés image/texte/sticker/forme/masque, poignées sur le canevas — SK5' },
   { id: 'exporter', label: 'Exporter', icon: '📤', hint: 'PNG/JPEG/WebP, WebM animé, palette, templates, lot, montage — SK6' }
 ]
@@ -42,6 +44,7 @@ export default function EditorView({ img, onClose, onSaved }: Props): JSX.Elemen
   const [comparePos, setComparePos] = useState(50)
   const [tol, setTol] = useState(24)
   const [colors, setColors] = useState<string[]>([])
+  const [presets, setPresets] = useState<UserPreset[]>([])
   const revertTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   useDismiss('skimginfo', infoOpen, () => setInfoOpen(false))
 
@@ -55,6 +58,9 @@ export default function EditorView({ img, onClose, onSaved }: Props): JSX.Elemen
     setSrc(img.blob)
     void kv.loadKV<string[]>('skcolors').then((c) => {
       if (!dead && c) setColors(c)
+    })
+    void kv.loadKV<UserPreset[]>('skpresets').then((p) => {
+      if (!dead && p) setPresets(p)
     })
     return () => {
       dead = true
@@ -135,6 +141,28 @@ export default function EditorView({ img, onClose, onSaved }: Props): JSX.Elemen
     if (revertTimer.current) clearTimeout(revertTimer.current)
     notify('Remise à zéro annulée ↩')
   }, [revertUndo])
+
+  const onSavePresets = useCallback((next: UserPreset[]): void => {
+    setPresets(next)
+    void kv.saveKV('skpresets', next)
+  }, [])
+
+  const onAuto = useCallback(async (): Promise<void> => {
+    try {
+      const bmp = await loadBitmap(src)
+      const c = document.createElement('canvas')
+      c.width = bmp.width
+      c.height = bmp.height
+      const cx = c.getContext('2d')
+      if (!cx) throw new Error('no ctx')
+      cx.drawImage(bmp, 0, 0)
+      const f = autoFilter(cx.getImageData(0, 0, c.width, c.height).data)
+      apply({ ...st, filter: f })
+      notify(`Amélioration automatique : luminosité ${f.brightness}, contraste ${f.contrast} ✨`)
+    } catch {
+      notify('Auto indisponible sur cette image')
+    }
+  }, [src, st, apply])
 
   const onAction = (a: StageAction): void => {
     if (a.type === 'crop') {
@@ -234,6 +262,10 @@ export default function EditorView({ img, onClose, onSaved }: Props): JSX.Elemen
                   notify(`Couleur copiée : ${hex} 🎨`)
                 }}
               />
+            ) : tab === 'filtres' ? (
+              <FiltresPanel img={img} st={st} apply={apply} onAuto={() => void onAuto()} presets={presets} onSavePresets={onSavePresets} />
+            ) : tab === 'cadres' ? (
+              <CadresPanel img={img} src={src} st={st} apply={apply} />
             ) : (
               <p className="sk-hint">
                 <b>{activeTab.label}</b> — {activeTab.hint}

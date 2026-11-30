@@ -1,4 +1,4 @@
-import { cssFilter, extractPalette, frameGeom, layerDims, layerFont, type EditState, type Layer, type Rect } from './logic'
+import { cssFilter, extractPalette, frameGeom, layerDims, layerFont, type EditState, type GrainParams, type Layer, type Rect } from './logic'
 
 export async function loadBitmap(blob: Blob): Promise<ImageBitmap> {
   return createImageBitmap(blob, { imageOrientation: 'from-image' } as ImageBitmapOptions)
@@ -28,6 +28,54 @@ function jaggedRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: numb
   ctx.lineTo(x, y + h - rnd() * amp)
   for (let py = y + h - step; py > y + step / 2; py -= step) ctx.lineTo(x + rnd() * amp, py)
   ctx.closePath()
+}
+
+export function applyGrain(ctx: CanvasRenderingContext2D, w: number, h: number, grain: GrainParams, seed: number): void {
+  const rand = mulberry32(seed)
+  if (grain.amount > 0) {
+    const img = ctx.getImageData(0, 0, w, h)
+    const d = img.data
+    const amp = grain.amount * 90
+    for (let i = 0; i < d.length; i += 4) {
+      const n = (rand() - 0.5) * amp
+      d[i] += n
+      d[i + 1] += n
+      d[i + 2] += n
+    }
+    ctx.putImageData(img, 0, 0)
+  }
+  if (grain.dust > 0) {
+    const n = Math.round(w * h * 0.0004 * grain.dust)
+    ctx.fillStyle = 'rgba(20,16,10,0.5)'
+    for (let i = 0; i < n; i++) {
+      ctx.beginPath()
+      ctx.arc(rand() * w, rand() * h, 1 + rand() * 2.5, 0, Math.PI * 2)
+      ctx.fill()
+    }
+  }
+  if (grain.scratch > 0) {
+    const n = Math.round(grain.scratch * 14)
+    ctx.strokeStyle = 'rgba(255,255,255,0.35)'
+    for (let i = 0; i < n; i++) {
+      const x = rand() * w
+      ctx.lineWidth = 0.5 + rand()
+      ctx.beginPath()
+      ctx.moveTo(x, 0)
+      ctx.lineTo(x + (rand() - 0.5) * 12, h)
+      ctx.stroke()
+    }
+  }
+  if (grain.halation > 0) {
+    const g = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.2, w / 2, h / 2, Math.max(w, h) * 0.75)
+    g.addColorStop(0, 'rgba(255,240,210,0)')
+    g.addColorStop(1, `rgba(255,235,200,${0.35 * grain.halation})`)
+    ctx.fillStyle = g
+    ctx.fillRect(0, 0, w, h)
+  }
+  if (grain.vhs > 0) {
+    ctx.fillStyle = `rgba(0,0,0,${0.1 * grain.vhs})`
+    for (let y = rand() * 4; y < h; y += 3 + rand() * 4) ctx.fillRect(0, y, w, 1 + rand() * 2)
+  }
 }
 
 function unsharp(canvas: HTMLCanvasElement, amount: number): void {
@@ -124,6 +172,10 @@ export function renderEdit(bmp: ImageBitmap, st: EditState, maxW = 0): HTMLCanva
     octx.filter = 'none'
     octx.fillStyle = 'rgba(0,0,0,0.16)'
     for (let y = 0; y < g.ih; y += 3) octx.fillRect(0, y, g.iw, 1)
+  }
+  if (st.grain) {
+    octx.filter = 'none'
+    applyGrain(octx, g.iw, g.ih, st.grain, (w * 733 + h * 131 + 77) >>> 0)
   }
 
   const canvas = document.createElement('canvas')

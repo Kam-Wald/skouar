@@ -230,6 +230,14 @@ export interface StickerLayer {
 
 export type Layer = TextLayer | StickerLayer
 
+export interface GrainParams {
+  amount: number
+  dust: number
+  scratch: number
+  halation: number
+  vhs: number
+}
+
 export interface EditState {
   filter: FilterParams
   frame: FrameParams
@@ -240,9 +248,10 @@ export interface EditState {
   crop: Rect | null
   size: { w: number; h: number } | null
   layers: Layer[]
+  grain: GrainParams | null
 }
 
-export const DEFAULT_EDIT: EditState = { filter: { ...DEFAULT_FILTERS }, frame: { ...DEFAULT_FRAME }, rot: 0, fineRot: 0, flipH: false, flipV: false, crop: null, size: null, layers: [] }
+export const DEFAULT_EDIT: EditState = { filter: { ...DEFAULT_FILTERS }, frame: { ...DEFAULT_FRAME }, rot: 0, fineRot: 0, flipH: false, flipV: false, crop: null, size: null, layers: [], grain: null }
 
 export function fineBounds(w: number, h: number, fineRot: number): { w: number; h: number } {
   const f = (fineRot * Math.PI) / 180
@@ -535,4 +544,105 @@ export function eraseMask(data: Uint8ClampedArray, w: number, h: number, tr: num
     }
   }
   return n
+}
+
+// --- SK4 : réglages fins, auto (histogramme local), pack grain & analog, mes presets ---
+
+export interface FilterSlider {
+  key: keyof FilterParams
+  label: string
+  min: number
+  max: number
+  step: number
+}
+
+export const FILTER_SLIDERS: FilterSlider[] = [
+  { key: 'brightness', label: 'Luminosité', min: 0.2, max: 2, step: 0.01 },
+  { key: 'contrast', label: 'Contraste', min: 0.2, max: 2, step: 0.01 },
+  { key: 'saturation', label: 'Saturation', min: 0, max: 2, step: 0.01 },
+  { key: 'sepia', label: 'Sépia', min: 0, max: 1, step: 0.01 },
+  { key: 'grayscale', label: 'N&B', min: 0, max: 1, step: 0.01 },
+  { key: 'hue', label: 'Teinte', min: -180, max: 180, step: 1 },
+  { key: 'blur', label: 'Flou', min: 0, max: 6, step: 0.1 },
+  { key: 'invert', label: 'Inversion', min: 0, max: 1, step: 0.01 },
+  { key: 'temp', label: 'Température', min: -100, max: 100, step: 1 },
+  { key: 'sharpen', label: 'Netteté', min: 0, max: 3, step: 0.05 }
+]
+
+export const DEFAULT_GRAIN: GrainParams = { amount: 0, dust: 0, scratch: 0, halation: 0, vhs: 0 }
+
+export interface GrainPreset {
+  id: string
+  label: string
+  icon: string
+  grain: GrainParams
+}
+
+const G = (o: Partial<GrainParams>): GrainParams => ({ ...DEFAULT_GRAIN, ...o })
+
+export const GRAIN_PRESETS: GrainPreset[] = [
+  { id: 'grain', label: 'Grain argentique', icon: '🎞️', grain: G({ amount: 0.5 }) },
+  { id: 'dust', label: 'Poussière', icon: '✨', grain: G({ amount: 0.15, dust: 0.6 }) },
+  { id: 'scratch', label: 'Rayures', icon: '📼', grain: G({ scratch: 0.7, amount: 0.1 }) },
+  { id: 'halation', label: 'Halation', icon: '🌟', grain: G({ halation: 0.8, amount: 0.1 }) },
+  { id: 'vhs', label: 'Magnétoscope', icon: '📺', grain: G({ vhs: 0.8, amount: 0.25 }) },
+  { id: 'lens', label: 'Objectif sale', icon: '🔍', grain: G({ dust: 0.9, scratch: 0.3, halation: 0.2 }) },
+  { id: 'night', label: 'Nuit granuleuse', icon: '🌃', grain: G({ amount: 0.8, vhs: 0.2 }) },
+  { id: 'oldfilm', label: 'Vieux film', icon: '🕰️', grain: G({ amount: 0.6, dust: 0.4, scratch: 0.5, halation: 0.3 }) },
+  { id: 'scratched', label: 'Pellicule rayée', icon: '🎬', grain: G({ scratch: 1, amount: 0.35 }) },
+  { id: 'analog', label: 'Analogique doux', icon: '📷', grain: G({ amount: 0.4, halation: 0.4, dust: 0.2 }) }
+]
+
+export function mulberry32(seed: number): () => number {
+  let a = seed >>> 0
+  return () => {
+    a |= 0
+    a = (a + 0x6d2b79f5) | 0
+    let t = Math.imul(a ^ (a >>> 15), 1 | a)
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+export function lumaStats(px: Uint8ClampedArray): { mean: number; std: number } {
+  let n = 0
+  let sum = 0
+  let sum2 = 0
+  for (let i = 0; i + 3 < px.length; i += 4) {
+    if (px[i + 3] < 128) continue
+    const l = 0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2]
+    sum += l
+    sum2 += l * l
+    n++
+  }
+  if (!n) return { mean: 128, std: 0 }
+  const mean = sum / n
+  return { mean, std: Math.sqrt(Math.max(0, sum2 / n - mean * mean)) }
+}
+
+export const clampN = (v: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, v))
+
+export function autoFilter(px: Uint8ClampedArray): FilterParams {
+  const { mean, std } = lumaStats(px)
+  return {
+    ...DEFAULT_FILTERS,
+    brightness: Math.round(clampN(128 / Math.max(24, mean), 0.6, 1.8) * 100) / 100,
+    contrast: Math.round(clampN(72 / Math.max(10, std), 0.7, 1.6) * 100) / 100
+  }
+}
+
+export function presetKey(f: FilterParams): string {
+  return FILTER_SLIDERS.map((s) => `${s.key}=${f[s.key]}`).join('|')
+}
+
+export interface UserPreset {
+  id: string
+  label: string
+  filter: FilterParams
+}
+
+export function addUserPreset(list: UserPreset[], id: string, label: string, filter: FilterParams, max = 20): UserPreset[] {
+  const clean = label.trim().slice(0, 40) || 'Preset'
+  const key = presetKey(filter)
+  return [{ id, label: clean, filter: { ...filter } }, ...list.filter((p) => p.label !== clean && presetKey(p.filter) !== key)].slice(0, max)
 }
