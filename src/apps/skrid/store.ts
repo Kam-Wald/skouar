@@ -12,6 +12,7 @@ export interface SkridDoc {
   wordTarget?: number
   updatedAt: number
   comments?: Record<string, { text: string; at: number }>
+  footnotes?: Record<string, string>
   kind?: 'chapter' | 'fiche' | 'memo'
   ficheType?: string
   fields?: Record<string, string>
@@ -64,6 +65,9 @@ export interface SkridState {
   pdfNumBottom?: boolean
   pdf?: SkridPdfOpts
   tabs?: SkridTabs
+  pageHeader?: string
+  pageFooter?: string
+  zoom?: number
 }
 
 interface KvRow {

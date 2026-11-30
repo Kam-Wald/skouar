@@ -2,7 +2,12 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { notify } from '../../../shared/notify'
 import { useDismiss } from '../../../shared/useDismiss'
 import { htmlToMarkdown, standaloneHtml, stripHtml, todayKey, wordCount, wordHtml } from '../extra'
-import { cleanHtml, fmtClock, markFindings, replaceInHtml, replaceMarks, searchBook, unmarkFindings, type FindOpts } from '../editor'
+import { cleanHtml, cycleCaseText, extractToc, filterChars, fmtClock, markFindings, replaceInHtml, replaceMarks, searchBook, unmarkFindings, type FindOpts } from '../editor'
+import { filterEmojis } from '../emoji'
+import { chartDataToCsv, chartDivHtml, csvToChartData, DEFAULT_CHART_TABLE, parseChartDiv, tableToChartData, type SkridChart } from '../charts'
+import { resolvePageTokens } from '../pagination'
+import type { ChartType } from '../../taol/logic'
+import PagePreview from '../parts/PagePreview'
 import { uid } from '../store'
 import { loadVersions, pushVersion, savePreRestore, type SkridDoc, type SkridState } from '../store'
 import { exportChapterPdf, pdfOptsFromState } from '../pdf'
@@ -40,6 +45,12 @@ export interface EditorApi {
   toggleTw: () => void
   openHelp: () => void
   addComment: () => void
+  insertFootnote: () => void
+  insertToc: () => void
+  openChart: () => void
+  openEmoji: () => void
+  openChars: () => void
+  setFirstLineIndent: () => void
 }
 
 interface Props {
@@ -108,6 +119,24 @@ export default function DocumentView({ state, current, updateDoc, bumpDaily, und
   const [menIdx, setMenIdx] = useState(0)
   const pendingFindRef = useRef(false)
   const pendingComRef = useRef<Range | null>(null)
+  const pendingInsRef = useRef<Range | null>(null)
+  const [preview, setPreview] = useState(false)
+  const [zoom, setZoom] = useState(() => state.zoom ?? 1)
+  const [fnNew, setFnNew] = useState(false)
+  const [fnText, setFnText] = useState('')
+  const [chartOpen, setChartOpen] = useState(false)
+  const [chartDraft, setChartDraft] = useState<{ type: ChartType; title: string; csv: string }>({ type: 'bar', title: '', csv: chartDataToCsv(tableToChartData(DEFAULT_CHART_TABLE)) })
+  const chartTargetRef = useRef<HTMLElement | null>(null)
+  const [emojiOpen, setEmojiOpen] = useState(false)
+  const [emojiQ, setEmojiQ] = useState('')
+  const [charsOpen, setCharsOpen] = useState(false)
+  const [charsQ, setCharsQ] = useState('')
+  const [hfOpen, setHfOpen] = useState(false)
+  useDismiss('skfn', fnNew, () => setFnNew(false))
+  useDismiss('skchart', chartOpen, () => { setChartOpen(false); chartTargetRef.current = null })
+  useDismiss('skemoji', emojiOpen, () => setEmojiOpen(false))
+  useDismiss('skchars', charsOpen, () => setCharsOpen(false))
+  useDismiss('skhf', hfOpen, () => setHfOpen(false))
   useDismiss('skpdf', pdfOptsOpen, () => setPdfOptsOpen(false))
   useDismiss('skhelp', helpOpen, () => setHelpOpen(false))
   useDismiss('skcom', comOpen !== null || comNew, () => {
@@ -218,6 +247,9 @@ export default function DocumentView({ state, current, updateDoc, bumpDaily, und
         saveContent()
       } else if (e.key === 'Escape' && mode === 'read') {
         setMode('normal')
+      } else if (e.key === 'F3' && e.shiftKey) {
+        e.preventDefault()
+        cycleCaseSelection()
       }
     }
     window.addEventListener('keydown', onKey)
@@ -346,7 +378,7 @@ export default function DocumentView({ state, current, updateDoc, bumpDaily, und
     const title = current.title.trim() || 'Sans titre'
     const date = todayKey()
     if (kind === 'pdf') {
-      exportChapterPdf(title, state.bookTitle, current.content, pdfOptsFromState(state))
+      exportChapterPdf(title, state.bookTitle, current.content, pdfOptsFromState(state), current.footnotes)
       notify('Export PDF 📄')
       return
     }
@@ -440,7 +472,10 @@ export default function DocumentView({ state, current, updateDoc, bumpDaily, und
     if (men) {
       const id = men.getAttribute('data-doc')
       if (id) openDoc(id)
+      return
     }
+    const chart = t.closest?.('.skrid-chart')
+    if (chart) openChart(chart as HTMLElement)
   }
 
   const detectMention = (): void => {
@@ -491,6 +526,160 @@ export default function DocumentView({ state, current, updateDoc, bumpDaily, und
     notify(`@${d.title} inséré`)
   }
 
+  const caretRange = (): Range | null => {
+    const sel = window.getSelection()
+    const el = editorRef.current
+    if (!sel || !sel.rangeCount || !el || !el.contains(sel.anchorNode)) return null
+    return sel.getRangeAt(0).cloneRange()
+  }
+
+  const insertAtCaret = (node: Node): boolean => {
+    const range = pendingInsRef.current ?? caretRange()
+    if (!range) return false
+    range.deleteContents()
+    range.insertNode(node)
+    const after = document.createTextNode(' ')
+    node.parentNode?.insertBefore(after, node.nextSibling)
+    saveContent()
+    return true
+  }
+
+  const insertFootnote = useCallback((): void => {
+    const el = editorRef.current
+    const r = caretRange()
+    if (!el || !r) {
+      notify('Placez le curseur dans la page d’abord')
+      return
+    }
+    pendingInsRef.current = r
+    setFnText('')
+    setFnNew(true)
+  }, [])
+
+  const confirmFootnote = useCallback((): void => {
+    const el = editorRef.current
+    const range = pendingInsRef.current
+    if (!el || !range || !el.contains(range.startContainer)) return
+    const cid = uid()
+    const n = el.querySelectorAll('sup.skrid-fn').length + 1
+    const sup = document.createElement('sup')
+    sup.className = 'skrid-fn'
+    sup.setAttribute('data-fn', cid)
+    sup.textContent = String(n)
+    range.deleteContents()
+    range.insertNode(sup)
+    updateDoc(current.id, { footnotes: { ...(current.footnotes ?? {}), [cid]: fnText.trim() || '…' } })
+    setFnNew(false)
+    saveContent()
+    notify('Note de bas de page ajoutée ¹')
+  }, [current.id, current.footnotes, fnText, updateDoc, saveContent])
+
+  const insertToc = useCallback((): void => {
+    const r = caretRange()
+    if (!r) {
+      notify('Placez le curseur dans la page d’abord')
+      return
+    }
+    pendingInsRef.current = r
+    const div = document.createElement('div')
+    div.className = 'skrid-toc'
+    div.setAttribute('data-toc', '')
+    div.contentEditable = 'false'
+    insertAtCaret(div)
+    notify('Sommaire inséré ☰ — mis à jour automatiquement')
+  }, [])
+
+  const openChart = useCallback((target?: HTMLElement): void => {
+    chartTargetRef.current = target ?? null
+    const c = target ? parseChartDiv(target) : null
+    setChartDraft(c ? { type: c.type, title: c.title, csv: chartDataToCsv(c.data) } : { type: 'bar', title: '', csv: chartDataToCsv(tableToChartData(DEFAULT_CHART_TABLE)) })
+    pendingInsRef.current = caretRange()
+    setChartOpen(true)
+  }, [])
+
+  const applyChart = useCallback((): void => {
+    const data = csvToChartData(chartDraft.csv)
+    const chart: SkridChart = { type: chartDraft.type, title: chartDraft.title.trim() || 'Graphique', data }
+    const enc = encodeURIComponent(JSON.stringify(chart))
+    const target = chartTargetRef.current
+    if (target && editorRef.current?.contains(target)) {
+      target.setAttribute('data-chart', enc)
+      target.setAttribute('data-title', chart.title)
+      saveContent()
+      notify('Graphique mis à jour 📊')
+    } else {
+      const div = document.createElement('div')
+      div.className = 'skrid-chart'
+      div.contentEditable = 'false'
+      div.setAttribute('data-chart', enc)
+      div.setAttribute('data-title', chart.title)
+      if (!insertAtCaret(div)) {
+        notify('Placez le curseur dans la page d’abord')
+        return
+      }
+      notify('Graphique inséré 📊')
+    }
+    setChartOpen(false)
+    chartTargetRef.current = null
+  }, [chartDraft, saveContent])
+
+  const openEmoji = useCallback((): void => {
+    pendingInsRef.current = caretRange()
+    setEmojiQ('')
+    setEmojiOpen(true)
+  }, [])
+
+  const openChars = useCallback((): void => {
+    pendingInsRef.current = caretRange()
+    setCharsQ('')
+    setCharsOpen(true)
+  }, [])
+
+  const insertTextAtCaret = (t: string): void => {
+    if (!insertAtCaret(document.createTextNode(t))) notify('Placez le curseur dans la page d’abord')
+  }
+
+  const setFirstLineIndent = (): void => {
+    eachSelectedBlock((b) => {
+      b.style.textIndent = b.style.textIndent ? '' : '2em'
+    })
+    saveContent()
+  }
+
+  const cycleCaseSelection = (): void => {
+    const sel = window.getSelection()
+    const el = editorRef.current
+    if (!sel || sel.isCollapsed || !el || !sel.rangeCount || !el.contains(sel.anchorNode)) {
+      notify('Sélectionnez du texte d’abord')
+      return
+    }
+    const range = sel.getRangeAt(0)
+    const next = cycleCaseText(range.toString())
+    range.deleteContents()
+    range.insertNode(document.createTextNode(next))
+    saveContent()
+    notify('Casse modifiée (Maj+F3)')
+  }
+
+  const onTocEntryClick = (text: string): void => {
+    const el = editorRef.current
+    if (!el) return
+    const h = Array.from(el.querySelectorAll('h1, h2')).find((x) => (x.textContent ?? '').trim() === text)
+    if (h) {
+      h.scrollIntoView?.({ block: 'center' })
+      h.classList.add('skrid-toc-flash')
+      setTimeout(() => h.classList.remove('skrid-toc-flash'), 1200)
+    }
+  }
+
+  const onWheelZoom = (e: React.WheelEvent): void => {
+    if (!e.ctrlKey) return
+    e.preventDefault()
+    const z = Math.min(1.6, Math.max(0.8, Math.round((zoom + (e.deltaY < 0 ? 0.1 : -0.1)) * 10) / 10))
+    setZoom(z)
+    setState((s2) => ({ ...s2, zoom: z }))
+  }
+
   const openVersions = useCallback((): void => {
     setVerOpen(true)
     setVerDiff(null)
@@ -521,6 +710,17 @@ export default function DocumentView({ state, current, updateDoc, bumpDaily, und
       .then(onImport)
       .catch((err) => notify(`Import impossible : ${String(err)}`))
   }
+
+  const fnList: { n: number; cid: string; text: string }[] = (() => {
+    const holder = document.createElement('div')
+    holder.innerHTML = current.content
+    const out: { n: number; cid: string; text: string }[] = []
+    holder.querySelectorAll('sup.skrid-fn').forEach((sp) => {
+      const cid = sp.getAttribute('data-fn') ?? ''
+      out.push({ n: out.length + 1, cid, text: current.footnotes?.[cid] ?? '' })
+    })
+    return out
+  })()
 
   const chapters = state.docs.filter((d) => d.kind !== 'fiche' && d.kind !== 'memo')
   const chapIdx = chapters.findIndex((d) => d.id === current.id)
@@ -582,7 +782,13 @@ export default function DocumentView({ state, current, updateDoc, bumpDaily, und
     toggleRead: () => setMode((m) => (m === 'read' ? 'normal' : 'read')),
     toggleTw: () => setTw((w) => !w),
     openHelp: () => setHelpOpen(true),
-    addComment
+    addComment,
+    insertFootnote,
+    insertToc,
+    openChart: () => openChart(),
+    openEmoji,
+    openChars,
+    setFirstLineIndent
   }
 
   if (current.kind === 'fiche') {
@@ -614,10 +820,30 @@ export default function DocumentView({ state, current, updateDoc, bumpDaily, und
           value={current.title}
           onChange={(e) => updateDoc(current.id, { title: e.target.value })}
         />
+        <button type="button" className="skrid-mini" aria-label="Aperçu paginé (pages A4)" aria-pressed={preview} title={preview ? 'Retour à l’édition' : 'Aperçu paginé (pages A4)'} onClick={() => setPreview((p2) => !p2)}>
+          {preview ? '✏️' : '📄'}
+        </button>
+        <button type="button" className="skrid-mini" aria-label="En-tête et pied de page" aria-expanded={hfOpen} onClick={() => setHfOpen((o) => !o)}>
+          ▤
+        </button>
         <button type="button" className="skrid-mini" aria-label="Aide-mémoire des raccourcis" aria-expanded={helpOpen} onClick={() => setHelpOpen((o) => !o)}>
           ?
         </button>
       </div>
+      {hfOpen && (
+        <div className="skrid-pop skrid-hf-pop" data-pop="skhf" role="dialog" aria-label="En-tête et pied de page">
+          <h3 className="skrid-pop-title">En-tête & pied de page</h3>
+          <label className="skrid-hf-lbl">
+            En-tête
+            <input className="skrid-input" aria-label="En-tête de page" placeholder="{titre} — {date}" value={state.pageHeader ?? ''} onChange={(e) => setState((s2) => ({ ...s2, pageHeader: e.target.value }))} />
+          </label>
+          <label className="skrid-hf-lbl">
+            Pied de page
+            <input className="skrid-input" aria-label="Pied de page" placeholder="{page} — {titre}" value={state.pageFooter ?? ''} onChange={(e) => setState((s2) => ({ ...s2, pageFooter: e.target.value }))} />
+          </label>
+          <p className="skrid-hint">Jetons : {'{titre}'} titre courant, {'{date}'} date du jour, {'{page}'} numéro de page.</p>
+        </div>
+      )}
       {helpOpen && (
         <div className="skrid-pop skrid-help-pop" data-pop="skhelp" role="dialog" aria-label="Aide-mémoire des raccourcis">
           <h3 className="skrid-pop-title">Raccourcis</h3>
@@ -647,7 +873,17 @@ export default function DocumentView({ state, current, updateDoc, bumpDaily, und
           </button>
         </div>
       )}
-      <div className="skrid-sheet-col">
+      {current.content.includes('skrid-toc') && !preview && (
+        <div className="skrid-toc-bar" aria-label="Sommaire de la page">
+          <strong>☰ Sommaire</strong>
+          {extractToc(current.content).map((e, i) => (
+            <button key={i} type="button" className="skrid-toc-link" style={{ paddingLeft: e.level === 2 ? 14 : 4 }} onClick={() => onTocEntryClick(e.text)}>
+              {e.text}
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="skrid-sheet-col" onWheel={onWheelZoom} style={preview ? undefined : { zoom }}>
         <div className="skrid-ruler-h" aria-hidden>
           {Array.from({ length: 22 }, (_, i) => (
             <span key={i} className={`skrid-tick-h${i % 5 === 0 ? ' major' : ''}`} style={{ left: `${(i / 21) * 100}%` }}>
@@ -713,8 +949,32 @@ export default function DocumentView({ state, current, updateDoc, bumpDaily, und
             </span>
           ) : null}
           <span className="skrid-saved">{savedAt ? `sauvegardé à ${fmtClock(savedAt)}` : '…'}</span>
+          <span className="skrid-hint">Ctrl+molette : zoom {Math.round(zoom * 100)}%</span>
         </div>
+        {fnList.length > 0 && (
+          <div className="skrid-fn-zone">
+            <h4>Notes</h4>
+            {fnList.map((f) => (
+              <p key={f.cid}>
+                <sup>[{f.n}]</sup> {f.text}
+              </p>
+            ))}
+          </div>
+        )}
       </div>
+      {preview && (
+        <PagePreview
+          html={current.content}
+          title={current.title}
+          date={new Date().toLocaleDateString('fr-FR')}
+          header={state.pageHeader ?? ''}
+          footer={state.pageFooter ?? ''}
+          notes={current.footnotes ?? {}}
+          tocEntries={extractToc(current.content)}
+          zoom={zoom}
+          onTocClick={onTocEntryClick}
+        />
+      )}
       <input ref={imgRef} type="file" accept="image/*" aria-label="Fichier image à insérer" className="skrid-file-hidden" onChange={onImgFile} />
       <input ref={impRef} type="file" accept=".docx,.doc,.html,.htm" aria-label="Importer un document (.docx, .doc, .html)" className="skrid-file-hidden" onChange={onImportFile} />
       {pdfOptsOpen && <PdfOptions state={state} setState={setState} />}
@@ -845,6 +1105,71 @@ export default function DocumentView({ state, current, updateDoc, bumpDaily, und
           <div className="skrid-pop-actions">
             <button type="button" className="skrid-mini danger" aria-label="Supprimer le commentaire" onClick={() => deleteComment(comOpen)}>Supprimer</button>
             <button type="button" className="skrid-btn" onClick={() => setComOpen(null)}>Fermer</button>
+          </div>
+        </div>
+      )}
+      {fnNew && (
+        <div className="skrid-pop skrid-com-pop" data-pop="skfn" role="dialog" aria-label="Nouvelle note de bas de page">
+          <h3 className="skrid-pop-title">¹ Note de bas de page</h3>
+          <input className="skrid-input" aria-label="Texte de la note de bas de page" autoFocus placeholder="La note…" value={fnText} onChange={(e) => setFnText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') confirmFootnote() }} />
+          <div className="skrid-pop-actions">
+            <button type="button" className="skrid-btn primary" aria-label="Confirmer la note de bas de page" onClick={confirmFootnote}>OK</button>
+            <button type="button" className="skrid-btn" onClick={() => setFnNew(false)}>Annuler</button>
+          </div>
+        </div>
+      )}
+      {chartOpen && (
+        <div className="skrid-pop skrid-chart-pop" data-pop="skchart" role="dialog" aria-label="Graphique">
+          <h3 className="skrid-pop-title">📊 {chartTargetRef.current ? 'Modifier le graphique' : 'Insérer un graphique'}</h3>
+          <div className="skrid-pdf-sel-row">
+            <label>
+              Type
+              <select className="skrid-select" aria-label="Type de graphique" value={chartDraft.type} onChange={(e) => setChartDraft((c) => ({ ...c, type: e.target.value as ChartType }))}>
+                <option value="bar">Barres</option>
+                <option value="line">Courbe</option>
+                <option value="pie">Camembert</option>
+              </select>
+            </label>
+            <label>
+              Titre
+              <input className="skrid-input" aria-label="Titre du graphique" value={chartDraft.title} onChange={(e) => setChartDraft((c) => ({ ...c, title: e.target.value }))} />
+            </label>
+          </div>
+          <label className="skrid-hf-lbl">
+            Données (CSV « catégorie;valeur… », première ligne = noms des séries)
+            <textarea className="skrid-input skrid-fiche-ta" aria-label="Données du graphique (CSV)" rows={5} value={chartDraft.csv} onChange={(e) => setChartDraft((c) => ({ ...c, csv: e.target.value }))} />
+          </label>
+          <div className="skrid-pop-actions">
+            <button type="button" className="skrid-btn primary" aria-label={chartTargetRef.current ? 'Mettre à jour le graphique' : 'Insérer le graphique'} onClick={applyChart}>
+              {chartTargetRef.current ? 'Mettre à jour' : 'Insérer'}
+            </button>
+            <button type="button" className="skrid-btn" onClick={() => { setChartOpen(false); chartTargetRef.current = null }}>Annuler</button>
+          </div>
+        </div>
+      )}
+      {emojiOpen && (
+        <div className="skrid-pop skrid-emoji-pop" data-pop="skemoji" role="dialog" aria-label="Choisir un émoji">
+          <h3 className="skrid-pop-title">🙂 Émojis</h3>
+          <input className="skrid-input" aria-label="Rechercher un émoji (catégorie)" placeholder="Catégorie… (ex. smileys)" value={emojiQ} onChange={(e) => setEmojiQ(e.target.value)} />
+          <div className="skrid-emoji-grid">
+            {filterEmojis(emojiQ).map((x, i) => (
+              <button key={i} type="button" className="skrid-emoji-btn" aria-label={`Insérer l’émoji ${x.e} (${x.cat})`} title={x.cat} onClick={() => { insertTextAtCaret(x.e); setEmojiOpen(false) }}>
+                {x.e}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+      {charsOpen && (
+        <div className="skrid-pop skrid-emoji-pop" data-pop="skchars" role="dialog" aria-label="Caractères spéciaux français">
+          <h3 className="skrid-pop-title">Ω Caractères spéciaux</h3>
+          <input className="skrid-input" aria-label="Rechercher un caractère spécial" placeholder="Rechercher… (ex. guillemet, euro)" value={charsQ} onChange={(e) => setCharsQ(e.target.value)} />
+          <div className="skrid-emoji-grid">
+            {filterChars(charsQ).map((x) => (
+              <button key={x.c} type="button" className="skrid-emoji-btn" aria-label={`Insérer ${x.label}`} title={x.label} onClick={() => { insertTextAtCaret(x.c); setCharsOpen(false) }}>
+                {x.c}
+              </button>
+            ))}
           </div>
         </div>
       )}

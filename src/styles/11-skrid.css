@@ -1338,3 +1338,218 @@
 .skrid-tw .skrid-editor {
   padding-bottom: 60vh;
 }
+
+/* --- S6 : aperçu paginé, sommaire, notes, graphiques, émojis/palette, chronologie, graphe --- */
+.skrid-preview {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 28px;
+  padding: 24px 0 60px;
+  transform-origin: top center;
+}
+
+.skrid-page {
+  background: #fff;
+  border: 1px solid var(--line);
+  box-shadow: 0 6px 24px rgb(0 0 0 / 0.10);
+  border-radius: 4px;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  flex: none;
+}
+
+.skrid-page-head,
+.skrid-page-foot {
+  flex: none;
+  padding: 10px 56px;
+  font-size: 11px;
+  color: #777;
+  font-family: system-ui, sans-serif;
+}
+
+.skrid-page-head {
+  border-bottom: 1px dashed #e3e3e3;
+  min-height: 18px;
+}
+
+.skrid-page-foot {
+  border-top: 1px dashed #e3e3e3;
+  display: flex;
+  justify-content: space-between;
+  margin-top: auto;
+}
+
+.skrid-page-body {
+  padding: 8px 56px 18px;
+  font-size: 16px;
+  line-height: 1.6;
+  flex: 1;
+}
+
+.skrid-toc-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 6px 12px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  margin: 6px 10px 0;
+  font-size: 12px;
+}
+
+.skrid-toc-link {
+  background: none;
+  border: none;
+  color: var(--accent);
+  cursor: pointer;
+  font-size: 12px;
+  padding: 3px 6px;
+  border-radius: 6px;
+  text-align: left;
+}
+
+.skrid-toc-link:hover {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+.skrid-toc-flash {
+  background: color-mix(in srgb, var(--accent) 25%, transparent);
+  border-radius: 6px;
+}
+
+.skrid-editor .skrid-toc {
+  display: none;
+}
+
+.skrid-editor .skrid-chart {
+  display: block;
+  min-height: 90px;
+  border: 1px dashed var(--accent);
+  border-radius: 10px;
+  margin: 8px 0;
+  cursor: pointer;
+  background: color-mix(in srgb, var(--accent) 6%, transparent);
+}
+
+.skrid-editor .skrid-chart::after {
+  content: "📊 " attr(data-title) " — cliquez pour éditer";
+  display: block;
+  text-align: center;
+  padding: 34px 10px;
+  color: var(--muted);
+  font-size: 13px;
+  font-family: system-ui, sans-serif;
+}
+
+.skrid-fn-zone {
+  border-top: 1px solid var(--line);
+  padding: 8px 16px 14px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.skrid-fn-zone h4 {
+  margin: 4px 0;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.skrid-fn-zone p {
+  margin: 3px 0;
+}
+
+.skrid-chart-pop,
+.skrid-emoji-pop,
+.skrid-hf-pop {
+  min-width: 320px;
+  max-width: 460px;
+}
+
+.skrid-hf-lbl {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.skrid-emoji-grid {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 4px;
+  max-height: 260px;
+  overflow: auto;
+  margin-top: 8px;
+}
+
+.skrid-emoji-btn {
+  font-size: 20px;
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  padding: 6px;
+  cursor: pointer;
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.skrid-emoji-btn:hover {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+
+.skrid-tl-list {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.skrid-graph-wrap {
+  margin-top: 10px;
+}
+
+.skrid-graph {
+  width: 100%;
+  max-width: 800px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.skrid-graph-edge {
+  stroke: var(--muted);
+  stroke-width: 1.5;
+}
+
+.skrid-graph-label {
+  fill: var(--muted);
+  font-size: 11px;
+  font-family: system-ui, sans-serif;
+}
+
+.skrid-graph-node circle {
+  fill: var(--card);
+  stroke: var(--accent);
+  stroke-width: 2;
+  cursor: pointer;
+}
+
+.skrid-graph-node text {
+  fill: var(--text);
+  font-size: 12px;
+  font-family: system-ui, sans-serif;
+  pointer-events: none;
+}
+
+.skrid-graph-node:hover circle {
+  fill: color-mix(in srgb, var(--accent) 18%, var(--card));
+}

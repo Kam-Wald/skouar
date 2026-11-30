@@ -131,7 +131,28 @@ export function htmlToMarkdown(html: string): string {
   return out.join('\n').replace(/\n{3,}/g, '\n\n').trim() + '\n'
 }
 
+export function chartsToInlineSvg(contentHtml: string): string {
+  const div = document.createElement('div')
+  div.innerHTML = contentHtml
+  div.querySelectorAll('.skrid-chart').forEach((el) => {
+    const c = parseChartDiv(el as HTMLElement)
+    if (c) {
+      const svg = renderToStaticMarkup(createElement(ChartView, { data: c.data, type: c.type, title: c.title, w: 560, h: 260 }))
+      const holder = document.createElement('div')
+      holder.innerHTML = svg
+      el.replaceWith(holder.firstElementChild ?? document.createTextNode(''))
+    }
+  })
+  return div.innerHTML
+}
+
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import ChartView from '../taol/parts/ChartView'
+import { parseChartDiv } from './charts'
+
 export function standaloneHtml(title: string, bookTitle: string, contentHtml: string): string {
+  const body = chartsToInlineSvg(contentHtml)
   return `<!DOCTYPE html>
 <html lang="fr">
 <head>
@@ -155,7 +176,7 @@ export function standaloneHtml(title: string, bookTitle: string, contentHtml: st
 <body>
 <header>${esc(bookTitle)} — exporté de Skrid (Skouar) le ${new Date().toLocaleDateString('fr-FR')}</header>
 <h1>${esc(title)}</h1>
-${contentHtml}
+${body}
 </body>
 </html>`
 }

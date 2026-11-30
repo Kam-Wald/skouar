@@ -1,4 +1,6 @@
 import { stripHtml } from './extra'
+import { extractToc } from './editor'
+import { parseChartDiv } from './charts'
 import type { SkridDoc, SkridState } from './store'
 
 const PAGE_W = 595
@@ -203,13 +205,29 @@ export function buildPdf(lines: Line[], opts?: PdfOpts): Uint8Array {
   return bytes
 }
 
-export function htmlToLines(html: string, lines: Line[]): void {
+export interface HtmlToLinesFx {
+  notes?: Record<string, string>
+  tocEntries?: { level: number; text: string }[]
+  footnotesOut?: string[]
+}
+
+export function htmlToLines(html: string, lines: Line[], fx?: HtmlToLinesFx): void {
   const div = document.createElement('div')
   div.innerHTML = html || ''
   const num = { n: 0 }
   const addText = (t: string, size: number, font: 1 | 2 | 3, indent: number, gap: number): void => {
     if (!t.trim()) return
     for (const w of wrap(t.trim(), size, indent)) lines.push({ text: w, size, font, indent, gapBefore: gap })
+  }
+  const inlineText = (el: HTMLElement): string => {
+    const clone = el.cloneNode(true) as HTMLElement
+    clone.querySelectorAll('sup.skrid-fn').forEach((sp) => {
+      const n = (fx?.footnotesOut?.length ?? 0) + 1
+      const cid = sp.getAttribute('data-fn') ?? ''
+      if (fx?.footnotesOut) fx.footnotesOut.push(fx.notes?.[cid] ?? '')
+      sp.replaceWith(document.createTextNode(`[${n}]`))
+    })
+    return stripHtml(clone.innerHTML)
   }
   const walk = (node: ChildNode): void => {
     if (node.nodeType === Node.TEXT_NODE) {
@@ -218,28 +236,63 @@ export function htmlToLines(html: string, lines: Line[]): void {
     }
     const el = node as HTMLElement
     const tag = el.tagName.toLowerCase()
+    if (tag === 'sup' && el.classList.contains('skrid-fn')) {
+      const n = (fx?.footnotesOut?.length ?? 0) + 1
+      const cid = el.getAttribute('data-fn') ?? ''
+      if (fx?.footnotesOut) fx.footnotesOut.push(fx.notes?.[cid] ?? '')
+      addText(`[${n}]`, 8, 1, 0, 0)
+      return
+    }
+    if (tag === 'div' && el.classList.contains('skrid-toc')) {
+      const entries = fx?.tocEntries ?? extractToc(html)
+      if (entries.length) {
+        addText('Sommaire', 13, 2, 0, 8)
+        for (const e of entries) addText(`${e.level === 1 ? '' : '  '}${e.text}`, 10, 1, e.level === 1 ? 8 : 16, 2)
+      }
+      return
+    }
+    if (tag === 'div' && el.classList.contains('skrid-chart')) {
+      const c = parseChartDiv(el)
+      if (c) {
+        if (c.title) addText(c.title, 12, 2, 0, 6)
+        if (c.type === 'pie') {
+          const vals = c.data.series[0]?.values ?? []
+          const total = vals.reduce((a, b) => a + Math.abs(b), 0) || 1
+          c.data.labels.forEach((l, i) => addText(`${l} — ${Math.round((Math.abs(vals[i] ?? 0) / total) * 100)}%`, 10, 1, 8, 1))
+        } else {
+          const maxV = Math.max(1, ...c.data.series.flatMap((s2) => s2.values))
+          c.data.labels.forEach((l, i) => {
+            for (const s2 of c.data.series) {
+              const v = s2.values[i] ?? 0
+              addText(`${l} · ${s2.name} : ${'█'.repeat(Math.max(1, Math.round((Math.abs(v) / maxV) * 24)))} ${v}`, 10, 1, 8, 1)
+            }
+          })
+        }
+      }
+      return
+    }
     if (tag === 'ul' || tag === 'ol' || tag === 'blockquote' || tag === 'div' || tag === 'section' || tag === 'table' || tag === 'tbody' || tag === 'thead') {
       for (const c of Array.from(el.childNodes)) walk(c)
       return
     }
-    if (tag === 'h1') addText(stripHtml(el.innerHTML), 15, 2, 0, 10)
-    else if (tag === 'h2') addText(stripHtml(el.innerHTML), 13, 2, 0, 8)
-    else if (tag === 'h3' || tag === 'h4') addText(stripHtml(el.innerHTML), 12, 2, 0, 6)
-    else if (tag === 'blockquote') addText(stripHtml(el.innerHTML), 11, 1, 16, 4)
+    if (tag === 'h1') addText(inlineText(el), 15, 2, 0, 10)
+    else if (tag === 'h2') addText(inlineText(el), 13, 2, 0, 8)
+    else if (tag === 'h3' || tag === 'h4') addText(inlineText(el), 12, 2, 0, 6)
+    else if (tag === 'blockquote') addText(inlineText(el), 11, 1, 16, 4)
     else if (tag === 'li') {
       const cb = el.querySelector('input[type="checkbox"]')
-      if (cb) addText(`${cb.hasAttribute('checked') || (cb as HTMLInputElement).checked ? '[x]' : '[ ]'} ${stripHtml(el.innerHTML)}`, 11, 1, 16, 0)
+      if (cb) addText(`${cb.hasAttribute('checked') || (cb as HTMLInputElement).checked ? '[x]' : '[ ]'} ${inlineText(el)}`, 11, 1, 16, 0)
       else if (el.closest('ol')) {
         num.n += 1
-        addText(`${num.n}. ${stripHtml(el.innerHTML)}`, 11, 1, 16, 0)
-      } else addText(`• ${stripHtml(el.innerHTML)}`, 11, 1, 16, 0)
+        addText(`${num.n}. ${inlineText(el)}`, 11, 1, 16, 0)
+      } else addText(`• ${inlineText(el)}`, 11, 1, 16, 0)
     } else if (tag === 'pre') {
-      for (const l of stripHtml(el.innerHTML).split('\n')) lines.push({ text: l || ' ', size: 9, font: 3, indent: 12, gapBefore: 0 })
+      for (const l of inlineText(el).split('\n')) lines.push({ text: l || ' ', size: 9, font: 3, indent: 12, gapBefore: 0 })
     } else if (tag === 'hr') lines.push({ text: '------------------------------', size: 10, font: 1, indent: 0, gapBefore: 8 })
     else if (tag === 'img') lines.push({ text: '[Image]', size: 10, font: 1, indent: 0, gapBefore: 4 })
-    else if (tag === 'tr') addText(el.children.length ? Array.from(el.children).map((c) => stripHtml(c.innerHTML).trim()).filter(Boolean).join(' | ') : stripHtml(el.innerHTML), 10, 1, 8, 1)
+    else if (tag === 'tr') addText(el.children.length ? Array.from(el.children).map((c) => inlineText(c as HTMLElement).trim()).filter(Boolean).join(' | ') : inlineText(el), 10, 1, 8, 1)
     else if (tag === 'br') lines.push({ text: '', size: 6, font: 1, indent: 0, gapBefore: 0 })
-    else addText(stripHtml(el.innerHTML), 11, 1, 0, 2)
+    else addText(inlineText(el), 11, 1, 0, 2)
   }
   for (const node of Array.from(div.childNodes)) walk(node)
 }
@@ -265,17 +318,21 @@ export function pdfOptsFromState(state: SkridState): PdfOpts {
   }
 }
 
-export function chapterPdfLines(title: string, bookTitle: string, bodyHtml: string): Line[] {
-  return [
+export function chapterPdfLines(title: string, bookTitle: string, bodyHtml: string, notes?: Record<string, string>): Line[] {
+  const footnotesOut: string[] = []
+  const body: Line[] = []
+  htmlToLines(bodyHtml, body, { notes, tocEntries: extractToc(bodyHtml), footnotesOut })
+  const lines: Line[] = [
     { text: title, size: 20, font: 2, indent: 0, gapBefore: 0 },
     { text: `${bookTitle || 'Livre'} — Skrid · ${new Date().toLocaleDateString('fr-FR')}`, size: 9, font: 1, indent: 0, gapBefore: 4 },
     { text: '', size: 6, font: 1, indent: 0, gapBefore: 8 },
-    ...((): Line[] => {
-      const lines: Line[] = []
-      htmlToLines(bodyHtml, lines)
-      return lines
-    })()
+    ...body
   ]
+  footnotesOut.forEach((t, i) => {
+    if (i === 0) lines.push({ text: 'Notes', size: 12, font: 2, indent: 0, gapBefore: 14 })
+    if (t.trim()) lines.push({ text: `[${i + 1}] ${t.trim()}`, size: 9, font: 1, indent: 8, gapBefore: 2 })
+  })
+  return lines
 }
 
 export function bookPdfLines(state: SkridState, docs: SkridDoc[], totalWords: number): Line[] {
@@ -286,7 +343,7 @@ export function bookPdfLines(state: SkridState, docs: SkridDoc[], totalWords: nu
   docs.forEach((d, i) => {
     lines.push({ text: '', size: 8, font: 1, indent: 0, gapBefore: i === 0 ? 40 : 90 })
     lines.push({ text: d.title.trim() || 'Sans titre', size: 18, font: 2, indent: 0, gapBefore: 0, chapter: d.title.trim() || 'Sans titre' })
-    htmlToLines(d.content, lines)
+    htmlToLines(d.content, lines, { notes: d.footnotes, tocEntries: extractToc(d.content) })
   })
   return lines
 }
@@ -302,8 +359,8 @@ export function downloadPdf(bytes: Uint8Array, filename: string): void {
   URL.revokeObjectURL(url)
 }
 
-export function exportChapterPdf(title: string, bookTitle: string, bodyHtml: string, opts: PdfOpts): void {
-  downloadPdf(buildPdf(chapterPdfLines(title, bookTitle, bodyHtml), { ...opts, toc: false, titlePage: false }), `${safeFileName(title)}.pdf`)
+export function exportChapterPdf(title: string, bookTitle: string, bodyHtml: string, opts: PdfOpts, notes?: Record<string, string>): void {
+  downloadPdf(buildPdf(chapterPdfLines(title, bookTitle, bodyHtml, notes), { ...opts, toc: false, titlePage: false }), `${safeFileName(title)}.pdf`)
 }
 
 export function exportBookPdf(state: SkridState, docs: SkridDoc[], totalWords: number, opts: PdfOpts): void {

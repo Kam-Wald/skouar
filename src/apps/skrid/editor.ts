@@ -134,3 +134,63 @@ export function searchBook(docs: { id: string; title: string; content: string }[
     .map((d) => ({ id: d.id, title: d.title, count: searchInHtml(d.content, query, opts) }))
     .filter((h) => h.count > 0)
 }
+
+export function cycleCaseText(s: string): string {
+  if (!s) return s
+  const lower = s.toLowerCase()
+  const upper = s.toUpperCase()
+  if (s === lower && s !== upper) return upper
+  if (s === upper) return s.charAt(0).toUpperCase() + s.slice(1).toLowerCase()
+  return lower
+}
+
+export function extractToc(html: string): { level: number; text: string }[] {
+  const div = document.createElement('div')
+  div.innerHTML = html || ''
+  const out: { level: number; text: string }[] = []
+  div.querySelectorAll('h1, h2').forEach((h) => {
+    const text = (h.textContent ?? '').trim()
+    if (text) out.push({ level: Number(h.tagName[1]), text })
+  })
+  return out
+}
+
+export const FR_CHARS: { c: string; label: string }[] = [
+  { c: '«', label: 'guillemet ouvrant «' },
+  { c: '»', label: 'guillemet fermant »' },
+  { c: '‹', label: 'chevron ouvrant ‹' },
+  { c: '›', label: 'chevron fermant ›' },
+  { c: '–', label: 'tiret demi-cadratin –' },
+  { c: '—', label: 'tiret cadratin —' },
+  { c: '…', label: 'points de suspension …' },
+  { c: 'œ', label: 'e dans l’o œ' },
+  { c: 'Œ', label: 'E dans l’O Œ' },
+  { c: 'æ', label: 'ae æ' },
+  { c: 'Æ', label: 'AE Æ' },
+  { c: 'ç', label: 'c cédille ç' },
+  { c: 'Ç', label: 'C cédille Ç' },
+  { c: '€', label: 'euro €' },
+  { c: '°', label: 'degré °' },
+  { c: '№', label: 'numéro №' },
+  { c: '±', label: 'plus ou moins ±' },
+  { c: '×', label: 'multiplication ×' },
+  { c: '÷', label: 'division ÷' },
+  { c: '¼', label: 'un quart ¼' },
+  { c: '½', label: 'un demi ½' },
+  { c: '¾', label: 'trois quarts ¾' },
+  { c: '†', label: 'dague †' },
+  { c: '§', label: 'section §' },
+  { c: '¶', label: 'paragraphe ¶' },
+  { c: '→', label: 'flèche →' },
+  { c: '←', label: 'flèche ←' },
+  { c: '↔', label: 'flèche ↔' },
+  { c: '©', label: 'copyright ©' },
+  { c: '®', label: 'marque ®' },
+  { c: '™', label: 'trademark ™' }
+]
+
+export function filterChars(q: string): { c: string; label: string }[] {
+  const query = q.trim().toLowerCase()
+  if (!query) return FR_CHARS
+  return FR_CHARS.filter((x) => x.label.toLowerCase().includes(query) || x.c === q.trim())
+}

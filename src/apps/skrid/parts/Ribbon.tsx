@@ -30,6 +30,10 @@ import {
   MessageSquare,
   Eye,
   Keyboard,
+  BarChart3,
+  Smile,
+  Omega,
+  Pilcrow,
   Target,
   ChevronDown,
   ChevronUp
@@ -175,6 +179,7 @@ export default function Ribbon({ api, collapsed, onToggleCollapse }: { api: Edit
                 {tool('Justifier', () => api.fmt('justifyFull'), <AlignJustify size={15} />)}
                 {tool('Retrait +', () => api.fmt('indent'), <IndentIncrease size={15} />)}
                 {tool('Retrait −', () => api.fmt('outdent'), <IndentDecrease size={15} />)}
+                {tool('Alinéa (retrait de première ligne)', () => api.setFirstLineIndent(), <Pilcrow size={15} />)}
               </div>
               <div className="skrid-ribbon-group">
                 {tool('Liste à puces', () => api.fmt('insertUnorderedList'), <List size={15} />)}
@@ -204,6 +209,13 @@ export default function Ribbon({ api, collapsed, onToggleCollapse }: { api: Edit
               <div className="skrid-ribbon-group">
                 {tool('Rechercher / remplacer (Ctrl+F)', () => api.openFind(), <Search size={15} />)}
                 {tool('Ajouter un commentaire sur la sélection (💬)', () => api.addComment(), <MessageSquare size={15} />)}
+                {tool('Note de bas de page (¹)', () => api.insertFootnote(), <span aria-hidden>¹</span>)}
+                {tool('Insérer un sommaire (☰)', () => api.insertToc(), <span aria-hidden>☰</span>)}
+              </div>
+              <div className="skrid-ribbon-group">
+                {tool('Insérer un graphique (📊)', () => api.openChart(), <BarChart3 size={15} />)}
+                {tool('Insérer un émoji (🙂)', () => api.openEmoji(), <Smile size={15} />)}
+                {tool('Caractères spéciaux français (Ω)', () => api.openChars(), <Omega size={15} />)}
               </div>
             </>
           )}
