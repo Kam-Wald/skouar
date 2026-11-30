@@ -3,7 +3,28 @@ import AppShell, { AppSkeleton } from '../../shared/AppShell'
 import { SidebarResizer, useSidebarWidth } from '../../shared/useSidebarWidth'
 import { notify } from '../../shared/notify'
 import { todayKey } from './extra'
-import { createDoc, docIcon, loadSkrid, loadSkridHistory, orderedDocs, saveSkrid, saveSkridHistory, type SkridDoc, type SkridState } from './store'
+import {
+  createDoc,
+  createBook,
+  deleteBook,
+  docIcon,
+  duplicateBook,
+  loadBooks,
+  loadSkrid,
+  loadSkridHistory,
+  loadVersions,
+  orderedDocs,
+  pushVersion,
+  renameBook,
+  restoreBook,
+  saveSkrid,
+  saveSkridHistory,
+  switchBook,
+  type BookMeta,
+  type SkridDoc,
+  type SkridState
+} from './store'
+import type { ImportResult } from './import'
 import DocumentView from './views/DocumentView'
 import EccrivainView from './views/EcrivainView'
 import StatsView from './views/StatsView'
@@ -20,6 +41,13 @@ export default function SkridApp(): JSX.Element {
   const [st, setSt] = useState<SkridState | null>(null)
   const [titleDraft, setTitleDraft] = useState('')
   const [confirmDel, setConfirmDel] = useState<string | null>(null)
+  const [books, setBooks] = useState<BookMeta[]>([])
+  const [bookId, setBookId] = useState<string | null>(null)
+  const [confirmDelBook, setConfirmDelBook] = useState(false)
+  const [delBookUndo, setDelBookUndo] = useState<{ id: string; title: string; state: SkridState } | null>(null)
+  const snappedRef = useRef<Map<string, string>>(new Map())
+  const verTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const delBookTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [view, setView] = useState<View>('doc')
   const [savedAt, setSavedAt] = useState<number | null>(null)
   const { sideW, setSideW } = useSidebarWidth(240)
@@ -31,6 +59,10 @@ export default function SkridApp(): JSX.Element {
   stRef.current = st
 
   useEffect(() => {
+    void loadBooks().then(({ books, currentBookId }) => {
+      setBooks(books)
+      setBookId(currentBookId)
+    })
     void loadSkrid().then((s) => {
       setSt(s)
       setTitleDraft(s.bookTitle)
@@ -41,10 +73,35 @@ export default function SkridApp(): JSX.Element {
     })
   }, [])
 
+  const snapDoc = useCallback((id: string, title: string, content: string): void => {
+    void loadVersions(id).then((list) => {
+      if (list.length && list[list.length - 1].content === content) {
+        snappedRef.current.set(id, content)
+        return
+      }
+      snappedRef.current.set(id, content)
+      void pushVersion(id, title, content)
+    })
+  }, [])
+
+  useEffect(() => {
+    if (!st) return
+    const cur = st.docs.find((d) => d.id === st.currentId) ?? st.docs[0]
+    if (!cur) return
+    if (verTimer.current) clearTimeout(verTimer.current)
+    const id = cur.id
+    const title = cur.title
+    const content = cur.content
+    verTimer.current = setTimeout(() => snapDoc(id, title, content), 30000)
+    return () => {
+      if (verTimer.current) clearTimeout(verTimer.current)
+    }
+  }, [st, snapDoc])
+
   useEffect(() => {
     if (!st) return
     const t = setTimeout(() => {
-      void saveSkrid(st).then(() => setSavedAt(Date.now()))
+  void saveSkrid(st).then(() => setSavedAt(Date.now()))
     }, 200)
     return () => clearTimeout(t)
   }, [st])
@@ -114,12 +171,17 @@ export default function SkridApp(): JSX.Element {
     notify('Nouvelle page créée 📄')
   }, [])
 
-  const openDoc = useCallback((id: string) => {
-    setSt((s) => (s ? { ...s, currentId: id } : s))
-    setView('doc')
-  }, [])
+  const openDoc = useCallback(
+    (id: string) => {
+      const cur = stRef.current?.docs.find((d) => d.id === stRef.current?.currentId)
+      if (cur) snapDoc(cur.id, cur.title, cur.content)
+      setSt((s) => (s ? { ...s, currentId: id } : s))
+      setView('doc')
+    },
+    [snapDoc]
+  )
 
-  const renameBook = useCallback(() => {
+  const renameBookCb = useCallback(() => {
     setSt((s) => {
       if (!s) return s
       const t = titleDraft.trim()
@@ -127,10 +189,115 @@ export default function SkridApp(): JSX.Element {
         setTitleDraft(s.bookTitle)
         return s
       }
+      if (bookId) void renameBook(bookId, t).then(() => loadBooks().then((b) => { setBooks(b.books); setBookId(b.currentBookId) }))
       notify('Livre renommé')
       return { ...s, bookTitle: t }
     })
-  }, [titleDraft])
+  }, [titleDraft, bookId])
+
+  const reloadBooks = useCallback((): void => {
+    void loadBooks().then((b) => {
+      setBooks(b.books)
+      setBookId(b.currentBookId)
+    })
+  }, [])
+
+  const onSwitchBook = useCallback(
+    (id: string): void => {
+      if (!id || id === bookId) return
+      void switchBook(id).then((s2) => {
+        if (s2) {
+          const cur = stRef.current?.docs.find((d) => d.id === stRef.current?.currentId)
+          if (cur) snapDoc(cur.id, cur.title, cur.content)
+          setSt(s2)
+          setTitleDraft(s2.bookTitle)
+          pastRef.current = []
+          futureRef.current = []
+          void saveSkridHistory([], [])
+          reloadBooks()
+          notify(`Livre « ${s2.bookTitle} » ouvert`)
+        }
+      })
+    },
+    [bookId, reloadBooks, snapDoc]
+  )
+
+  const onNewBook = useCallback((): void => {
+    const cur = stRef.current?.docs.find((d) => d.id === stRef.current?.currentId)
+    if (cur) snapDoc(cur.id, cur.title, cur.content)
+    void createBook('').then(() => {
+      void loadSkrid().then((s2) => {
+        setSt(s2)
+        setTitleDraft(s2.bookTitle)
+        pastRef.current = []
+        futureRef.current = []
+        void saveSkridHistory([], [])
+      })
+      reloadBooks()
+      notify('Nouveau livre créé 📖 — page blanche')
+    })
+  }, [reloadBooks, snapDoc])
+
+  const onDupBook = useCallback((): void => {
+    if (!bookId) return
+    void duplicateBook(bookId).then(() => {
+      void loadSkrid().then((s2) => {
+        setSt(s2)
+        setTitleDraft(s2.bookTitle)
+        pastRef.current = []
+        futureRef.current = []
+        void saveSkridHistory([], [])
+      })
+      reloadBooks()
+      notify('Livre dupliqué ⧉')
+    })
+  }, [bookId, reloadBooks])
+
+  const onDelBook = useCallback((): void => {
+    if (!bookId) return
+    void deleteBook(bookId).then((removed) => {
+      if (removed) {
+        setDelBookUndo({ id: bookId, title: removed.bookTitle, state: removed })
+        if (delBookTimer.current) clearTimeout(delBookTimer.current)
+        delBookTimer.current = setTimeout(() => setDelBookUndo(null), 8000)
+      }
+      setConfirmDelBook(false)
+      void loadSkrid().then((s2) => {
+        setSt(s2)
+        setTitleDraft(s2.bookTitle)
+        pastRef.current = []
+        futureRef.current = []
+        void saveSkridHistory([], [])
+      })
+      reloadBooks()
+      notify('Livre supprimé 🗑')
+    })
+  }, [bookId, reloadBooks])
+
+  const onUndoDelBook = useCallback((): void => {
+    if (!delBookUndo) return
+    void restoreBook(delBookUndo.id, delBookUndo.state).then(() => switchBook(delBookUndo.id)).then((s2) => {
+      if (s2) {
+        setSt(s2)
+        setTitleDraft(s2.bookTitle)
+      }
+      setDelBookUndo(null)
+      if (delBookTimer.current) clearTimeout(delBookTimer.current)
+      reloadBooks()
+      notify('Livre restauré')
+    })
+  }, [delBookUndo, reloadBooks])
+
+  const onImport = useCallback((r: ImportResult): void => {
+    setSt((s) => {
+      if (!s) return s
+      const d = createDoc(r.title)
+      d.content = r.content
+      return { ...s, docs: [...s.docs, d], currentId: d.id }
+    })
+    setView('doc')
+    notify(r.warnings.length ? `Importé 📥 — ${r.warnings.length} élément(s) non converti(s)` : 'Document importé 📥 — nouvelle page créée')
+  }, [])
 
   const duplicateDoc = useCallback((id: string) => {
     setSt((s) => {
@@ -174,11 +341,45 @@ export default function SkridApp(): JSX.Element {
           aria-label="Titre du livre"
           value={titleDraft}
           onChange={(e) => setTitleDraft(e.target.value)}
-          onBlur={renameBook}
+          onBlur={renameBookCb}
           onKeyDown={(e) => {
-            if (e.key === 'Enter') renameBook()
+            if (e.key === 'Enter') renameBookCb()
           }}
         />
+        <div className="skrid-book-row">
+          <select className="skrid-select skrid-book-sel" aria-label="Livre courant" value={bookId ?? ''} onChange={(e) => onSwitchBook(e.target.value)}>
+            {books.map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.title}
+              </option>
+            ))}
+          </select>
+          <button type="button" className="skrid-mini" aria-label="Nouveau livre" title="Nouveau livre" onClick={onNewBook}>
+            ＋
+          </button>
+          <button type="button" className="skrid-mini" aria-label="Dupliquer le livre" title="Dupliquer le livre" onClick={onDupBook}>
+            ⧉
+          </button>
+          {confirmDelBook ? (
+            <>
+              <button
+                type="button"
+                className="skrid-mini danger"
+                aria-label="Confirmer la suppression du livre"
+                onClick={onDelBook}
+              >
+                oui
+              </button>
+              <button type="button" className="skrid-mini" aria-label="Annuler la suppression du livre" onClick={() => setConfirmDelBook(false)}>
+                non
+              </button>
+            </>
+          ) : (
+            <button type="button" className="skrid-mini" aria-label="Supprimer le livre" title={`Supprimer « ${st?.bookTitle ?? ''} »`} onClick={() => setConfirmDelBook(true)}>
+              ✕
+            </button>
+          )}
+        </div>
         <button type="button" className="skrid-new-page" aria-label="Nouvelle page" onClick={addPage}>
           ＋ Nouvelle page
         </button>
@@ -233,6 +434,20 @@ export default function SkridApp(): JSX.Element {
         ))}
         {docs.length === 0 && <p className="skrid-hint">Aucune page — crée-en une avec le bouton du haut.</p>}
       </div>
+      {confirmDelBook && st && (
+        <p className="skrid-hint skrid-del-book-hint">
+          Supprimer « {st.bookTitle} » ({st.docs.length} page{st.docs.length > 1 ? 's' : ''},{' '}
+          {st.docs.filter((d) => d.kind === 'chapter').length} chapitre(s)) ?
+        </p>
+      )}
+      {delBookUndo && (
+        <div className="skrid-book-banner" role="status">
+          Livre « {delBookUndo.title} » supprimé
+          <button type="button" className="skrid-mini" aria-label="Annuler la suppression du livre effectuée" onClick={onUndoDelBook}>
+            Annuler
+          </button>
+        </div>
+      )}
       <SidebarResizer sideW={sideW} onChange={setSideW} />
     </div>
   )
@@ -247,7 +462,18 @@ export default function SkridApp(): JSX.Element {
       mainClass="blocs-main skrid-main"
     >
       {view === 'doc' && current ? (
-        <DocumentView state={st} current={current} updateDoc={updateDoc} bumpDaily={bumpDaily} undo={undo} redo={redo} savedAt={savedAt} openDoc={openDoc} />
+        <DocumentView
+          state={st}
+          current={current}
+          updateDoc={updateDoc}
+          bumpDaily={bumpDaily}
+          undo={undo}
+          redo={redo}
+          savedAt={savedAt}
+          openDoc={openDoc}
+          setState={setState}
+          onImport={onImport}
+        />
       ) : view === 'ecrivain' ? (
         <EccrivainView state={st} updateDoc={updateDoc} setState={setState} openDoc={openDoc} />
       ) : view === 'stats' ? (

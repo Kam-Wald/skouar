@@ -1,6 +1,7 @@
 import { registerDb, uid } from '../../shared/db'
 export { uid }
 import Dexie, { type Table } from 'dexie'
+import { pushVersion as pushVersionList, type SkridVersion } from './versions'
 
 export interface SkridDoc {
   id: string
@@ -134,4 +135,171 @@ export function orderedDocs(docs: SkridDoc[]): SkridDoc[] {
   }
   walk(null)
   return out
+}
+
+// --- Multi-livres (CDC 4.F) : kv 'books' (métadonnées) + 'currentBook' + 'state' (livre courant) + 'book:<id>' (livres parkés) ---
+
+export interface BookMeta {
+  id: string
+  title: string
+  createdAt: number
+}
+
+function seedBlankBook(title: string): SkridState {
+  const d = createDoc('Page 1')
+  d.content = '<p></p>'
+  return { bookTitle: title, docs: [d], currentId: d.id }
+}
+
+export async function loadBooks(): Promise<{ books: BookMeta[]; currentBookId: string | null }> {
+  try {
+    const row = await db.kv.get('books')
+    const cur = await db.kv.get('currentBook')
+    if (row && Array.isArray(row.value)) {
+      const books = row.value as BookMeta[]
+      return { books, currentBookId: (cur?.value as string) ?? books[0]?.id ?? null }
+    }
+    const st = await db.kv.get('state')
+    const id = uid()
+    if (st && isState(st.value)) {
+      const books: BookMeta[] = [{ id, title: (st.value as SkridState).bookTitle || 'Mon livre', createdAt: Date.now() }]
+      await db.kv.put({ key: 'books', value: books })
+      await db.kv.put({ key: 'currentBook', value: id })
+      return { books, currentBookId: id }
+    }
+    const books: BookMeta[] = [{ id, title: 'Mon livre', createdAt: Date.now() }]
+    await db.kv.put({ key: 'books', value: books })
+    await db.kv.put({ key: 'currentBook', value: id })
+    await db.kv.put({ key: 'state', value: seedSkrid() })
+    return { books, currentBookId: id }
+  } catch {
+    const id = uid()
+    return { books: [{ id, title: 'Mon livre', createdAt: Date.now() }], currentBookId: id }
+  }
+}
+
+export async function saveBooksMeta(books: BookMeta[], currentBookId: string | null): Promise<void> {
+  await db.kv.put({ key: 'books', value: books })
+  if (currentBookId) await db.kv.put({ key: 'currentBook', value: currentBookId })
+}
+
+export async function switchBook(id: string, prevIdArg?: string | null): Promise<SkridState | null> {
+  const prevId = prevIdArg !== undefined ? prevIdArg : ((await db.kv.get('currentBook'))?.value as string) ?? null
+  const curState = await db.kv.get('state')
+  if (prevId && prevId !== id && curState && isState(curState.value)) {
+    await db.kv.put({ key: `book:${prevId}`, value: curState.value })
+  }
+  await db.kv.put({ key: 'currentBook', value: id })
+  let row = await db.kv.get(`book:${id}`)
+  if (!row && id === prevId) row = curState
+  if (row && isState(row.value)) {
+    await db.kv.put({ key: 'state', value: row.value })
+    return row.value as SkridState
+  }
+  return null
+}
+
+export async function createBook(title: string): Promise<string> {
+  const { books, currentBookId } = await loadBooks()
+  const id = uid()
+  const t = title.trim() || `Livre ${books.length + 1}`
+  await db.kv.put({ key: `book:${id}`, value: seedBlankBook(t) })
+  await switchBook(id, currentBookId)
+  await saveBooksMeta([...books, { id, title: t, createdAt: Date.now() }], id)
+  return id
+}
+
+export async function renameBook(id: string, title: string): Promise<void> {
+  const { books, currentBookId } = await loadBooks()
+  const t = title.trim()
+  if (!t) return
+  await saveBooksMeta(books.map((b) => (b.id === id ? { ...b, title: t } : b)), currentBookId)
+  if (id === currentBookId) {
+    const st = await db.kv.get('state')
+    if (st && isState(st.value)) await db.kv.put({ key: 'state', value: { ...(st.value as SkridState), bookTitle: t } })
+  }
+}
+
+export function remapDocIds(docs: SkridDoc[]): SkridDoc[] {
+  const map = new Map<string, string>()
+  for (const d of docs) map.set(d.id, uid())
+  return docs.map((d) => ({ ...d, id: map.get(d.id)!, parentId: d.parentId ? map.get(d.parentId) ?? null : d.parentId, updatedAt: Date.now() }))
+}
+
+export async function duplicateBook(id: string): Promise<string> {
+  const { books, currentBookId } = await loadBooks()
+  const src = id === currentBookId ? await db.kv.get('state') : await db.kv.get(`book:${id}`)
+  if (!src || !isState(src.value)) return id
+  const s = src.value as SkridState
+  const nid = uid()
+  const copy: SkridState = { ...s, docs: remapDocIds(s.docs), bookTitle: `${s.bookTitle} (copie)` }
+  copy.currentId = copy.docs[0]?.id ?? null
+  await db.kv.put({ key: `book:${nid}`, value: copy })
+  await switchBook(nid, currentBookId)
+  await saveBooksMeta([...books, { id: nid, title: copy.bookTitle, createdAt: Date.now() }], nid)
+  return nid
+}
+
+export async function deleteBook(id: string): Promise<SkridState | null> {
+  const { books, currentBookId } = await loadBooks()
+  const src = id === currentBookId ? await db.kv.get('state') : await db.kv.get(`book:${id}`)
+  const removed = src && isState(src.value) ? (src.value as SkridState) : null
+  const rest = books.filter((b) => b.id !== id)
+  await db.kv.delete(`book:${id}`)
+  if (id === currentBookId) {
+    await db.kv.delete('state')
+    await db.kv.delete('currentBook')
+    if (rest.length) {
+      await switchBook(rest[0].id, null)
+      await saveBooksMeta(rest, rest[0].id)
+    } else {
+      await saveBooksMeta([], null)
+      await db.kv.put({ key: 'state', value: seedSkrid() })
+      const nid = uid()
+      await saveBooksMeta([{ id: nid, title: 'Mon livre', createdAt: Date.now() }], nid)
+    }
+  } else {
+    await saveBooksMeta(rest, currentBookId)
+  }
+  return removed
+}
+
+export async function restoreBook(id: string, state: SkridState): Promise<void> {
+  const { books, currentBookId } = await loadBooks()
+  await db.kv.put({ key: `book:${id}`, value: state })
+  if (!books.some((b) => b.id === id)) await saveBooksMeta([...books, { id, title: state.bookTitle || 'Mon livre', createdAt: Date.now() }], currentBookId)
+}
+
+// --- Historique de versions par document (CDC 4.D) : kv 'ver:<docId>' (rotation 50) + 'ver:pre:<docId>' (snapshot avant restauration, hors quota) ---
+
+export async function loadVersions(docId: string): Promise<SkridVersion[]> {
+  try {
+    const row = await db.kv.get(`ver:${docId}`)
+    return Array.isArray(row?.value) ? (row.value as SkridVersion[]) : []
+  } catch {
+    return []
+  }
+}
+
+export async function saveVersions(docId: string, list: SkridVersion[]): Promise<void> {
+  await db.kv.put({ key: `ver:${docId}`, value: list })
+}
+
+export async function pushVersion(docId: string, title: string, content: string, label?: string): Promise<SkridVersion[]> {
+  const list = pushVersionList(await loadVersions(docId), { at: Date.now(), title, content, label })
+  await saveVersions(docId, list)
+  return list
+}
+
+export async function loadPreRestore(docId: string): Promise<SkridVersion | null> {
+  try {
+    const row = await db.kv.get(`ver:pre:${docId}`)
+    return row && row.value && typeof row.value === 'object' ? (row.value as SkridVersion) : null
+  } catch {
+    return null
+  }
+}
+
+export async function savePreRestore(docId: string, v: SkridVersion): Promise<void> {
+  await db.kv.put({ key: `ver:pre:${docId}`, value: v })
 }
