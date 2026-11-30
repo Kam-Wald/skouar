@@ -1,27 +1,17 @@
 import ColorSwatches from '../../../shared/ColorSwatches'
 import { EMBEDDED_FONTS, SYSTEM_FONTS } from '../../../shared/fonts'
-import type { BorderSpec, CellStyle, NumFmt, StylePatch } from '../logic'
+import type { CellStyle, NumFmt, StylePatch } from '../logic'
 
 interface Props {
   style: CellStyle | undefined
   onFmt: (patch: StylePatch) => void
   onComment: () => void
-  onSpark: () => void
-  onMerge: () => void
-  onUnmerge: () => void
-  canMerge: boolean
-  mergedHere: boolean
-  onCf: () => void
-  borderCfg: BorderSpec
-  onBorderCfg: (b: BorderSpec) => void
-  onBorders: (mode: 'all' | 'outer' | 'none') => void
-  onQuick: () => void
 }
 
 export default function FormatBar(props: Props): JSX.Element {
-  const { style, onFmt, borderCfg } = props
+  const { style, onFmt } = props
   return (
-    <div className="tl-fmtbar" role="toolbar" aria-label="Mise en forme de la sélection">
+    <div className="tl-fmtbar" role="toolbar" aria-label="Polices et formats de la sélection">
       <select
         className="tl-select tl-font"
         aria-label="Police de la sélection"
@@ -122,58 +112,6 @@ export default function FormatBar(props: Props): JSX.Element {
         onChange={(e) => onFmt({ decimals: e.target.value === '' ? null : Number(e.target.value) })}
       />
       <span className="tl-sep" />
-      <select
-        className="tl-select"
-        aria-label="Style de bordure"
-        value={`${borderCfg.w}|${borderCfg.style ?? 'solid'}`}
-        onChange={(e) => {
-          const [w, st] = e.target.value.split('|')
-          props.onBorderCfg({ ...borderCfg, w: Number(w), style: st as BorderSpec['style'] })
-        }}
-      >
-        <option value="1|solid">Bordure fine</option>
-        <option value="2|solid">Bordure moyenne</option>
-        <option value="3|solid">Bordure épaisse</option>
-        <option value="1|dashed">Pointillée</option>
-        <option value="1|dotted">Pointillée fine</option>
-      </select>
-      <ColorSwatches value={borderCfg.color ?? '#000000'} onChange={(c) => props.onBorderCfg({ ...borderCfg, color: c })} title="Couleur de bordure" />
-      <select
-        className="tl-select"
-        aria-label="Appliquer des bordures"
-        value=""
-        onChange={(e) => {
-          const m = e.target.value
-          if (m) props.onBorders(m as 'all' | 'outer' | 'none')
-        }}
-      >
-        <option value="">Bordures…</option>
-        <option value="all">Toutes les bordures</option>
-        <option value="outer">Contour extérieur</option>
-        <option value="none">Effacer les bordures</option>
-      </select>
-      <span className="tl-sep" />
-      <button
-        type="button"
-        className={`tl-tgl${style?.spark ? ' on' : ''}`}
-        aria-label="Sparkline (barre proportionnelle dans la cellule)"
-        aria-pressed={!!style?.spark}
-        onClick={props.onSpark}
-      >
-        📊
-      </button>
-      <button type="button" className="tl-tgl" aria-label="Fusionner la sélection" disabled={!props.canMerge} onClick={props.onMerge}>
-        Fusionner
-      </button>
-      <button type="button" className="tl-tgl" aria-label="Défusionner la cellule active" disabled={!props.mergedHere} onClick={props.onUnmerge}>
-        Défusionner
-      </button>
-      <button type="button" className="tl-tgl" aria-label="Mise en forme conditionnelle" onClick={props.onCf}>
-        Conditionnelle
-      </button>
-      <button type="button" className="tl-tgl" aria-label="Styles rapides" onClick={props.onQuick}>
-        Styles
-      </button>
       <button type="button" className="tl-tgl" aria-label="Ajouter ou modifier un commentaire" title="Commentaire de la cellule" onClick={props.onComment}>
         💬
       </button>

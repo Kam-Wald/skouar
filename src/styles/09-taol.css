@@ -17,7 +17,6 @@
   overflow: auto;
   border: 1px solid var(--border);
   border-radius: 8px;
-  flex: 1;
   min-height: 200px;
   background: var(--bg);
 }
@@ -477,18 +476,20 @@
 }
 .tl-grid-zone {
   position: relative;
-  display: flex;
-  flex: 1;
-  min-height: 200px;
+  flex: 1 1 auto;
+  min-height: 240px;
   min-width: 0;
+  display: block;
 }
 .tl-grid-zoom {
-  flex: 1;
-  min-width: 0;
-  display: flex;
+  height: 100%;
+  min-height: 0;
 }
 .tl-grid-zoom .tl-grid-wrap {
-  flex: 1;
+  height: 100%;
+}
+.tl-grid {
+  min-width: 100%;
 }
 .tl-chart {
   position: absolute;
@@ -565,4 +566,108 @@
   max-height: 220px;
   overflow: auto;
   width: 100%;
+}
+
+/* UI : sidebar de structure + ruban à onglets (CDC §12.A) */
+.tl-side {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px;
+  overflow-y: auto;
+}
+.tl-side-title {
+  margin: 6px 0 2px;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+}
+.tl-side hr {
+  border: 0;
+  border-top: 1px solid var(--border);
+  margin: 6px 0;
+  width: 100%;
+}
+.tl-side-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text);
+  border-radius: 6px;
+  padding: 6px 8px;
+  min-height: 36px;
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+}
+.tl-side-item:hover {
+  background: var(--hover, rgba(128, 128, 128, 0.12));
+}
+.tl-side-item.active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  font-weight: 600;
+}
+.tl-side-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tl-side-meta {
+  font-size: 11px;
+  color: var(--muted);
+  flex: none;
+}
+.tl-ribbon {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface, var(--bg2, transparent));
+  overflow: hidden;
+}
+.tl-ribbon-tabs {
+  display: flex;
+  gap: 2px;
+  border-bottom: 1px solid var(--border);
+  padding: 2px 6px 0;
+  overflow-x: auto;
+}
+.tl-ribbon-tab {
+  border: 1px solid transparent;
+  border-bottom: 0;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 6px 14px;
+  min-height: 32px;
+  border-radius: 6px 6px 0 0;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.tl-ribbon-tab:hover {
+  color: var(--text);
+  background: var(--hover, rgba(128, 128, 128, 0.12));
+}
+.tl-ribbon-tab.active {
+  background: var(--bg);
+  color: var(--text);
+  border-color: var(--border);
+}
+.tl-ribbon-body {
+  padding: 4px 6px;
+  min-height: 76px;
+}
+.tl-ribbon-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
 }

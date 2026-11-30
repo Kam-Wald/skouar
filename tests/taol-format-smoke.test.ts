@@ -102,7 +102,7 @@ describe('Taol — mise en forme : polices, couleurs, alignements, formats de no
     await flush(React, 40)
     expect(btn(div, 'Cellule B2')?.style.color).toBe('rgb(220, 38, 38)')
     const swatches = Array.from(div.querySelectorAll('button[aria-label="#eab308"]')) as HTMLButtonElement[]
-    expect(swatches.length).toBe(3)
+    expect(swatches.length).toBe(2)
     await click(React, swatches[1])
     await flush(React, 40)
     expect(btn(div, 'Cellule B2')?.style.backgroundColor).toBe('rgb(234, 179, 8)')

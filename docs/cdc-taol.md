@@ -126,7 +126,7 @@ Module de la suite Skouar : tableur local complet, en français, 100 % hors lign
 
 ## 12. Écrans et ergonomie
 
-12.A — Écran principal : sélecteur de classeur en haut, ruban à onglets thématiques (Accueil, Insertion, Données, Style, Affichage), barre de formule, grille au centre, barre d'état en bas, onglets de feuilles en bas.
+12.A — Écran principal (implémenté) : **sidebar de structure à gauche** (jamais vide, cohérente avec les autres applis : liste des classeurs avec nb de feuilles + bouton « + Nouveau classeur », puis liste des feuilles du classeur actif avec nb de cellules, clic = navigation) ; dans le conteneur principal : **barre supérieure fine** (sélecteur de classeur + gestion du classeur : Mes classeurs, Renommer, Dupliquer, Supprimer 2 clics, Exporter/Importer JSON), puis **ruban à onglets thématiques qui reste dans le cadre** (pas de débordement à droite) : Accueil (copier/coller/coller spécial/coller texte + polices, gras/italique/souligné, couleurs, alignements, formats de nombre, commentaire), Insertion (graphique), Données (rechercher Ctrl+F, remplacer Ctrl+H, export/import CSV), Style (bordures, fusion/défusion, sparkline, conditionnelle, styles rapides, effacer la mise en forme), Affichage (figer/libérer les volets, police de la grille, historique des versions, imprimer/PDF) ; barre de formule ; **grille qui remplit tout le conteneur** (zone dédiée flex:1, tableau en largeur mini 100 %, défilement interne, première ligne horizontale normale) ; barre d'état en bas (cellule, stats, sauvegardé à, zoom) ; onglets de feuilles en bas.
 
 12.B — Boîtes et popovers fermables à Échap et au clic extérieur, jamais bloquantes.
 

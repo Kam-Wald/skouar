@@ -53,6 +53,14 @@ const key = async (React: typeof import('react'), target: HTMLElement | Window, 
   })
 }
 
+const openTab = async (React: typeof import('react'), div: HTMLElement, label: string): Promise<void> => {
+  await click(React, btn(div, `Onglet ${label}`)!)
+  await flush(React, 40)
+}
+
+const tabBtn = (div: HTMLElement, label: string): HTMLButtonElement | undefined =>
+  Array.from(div.querySelectorAll('.tl-tabs button')).find((b) => b.getAttribute('aria-label') === label) as HTMLButtonElement | undefined
+
 const setInput = (el: HTMLInputElement | HTMLTextAreaElement, value: string): void => {
   const proto = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype
   Object.getOwnPropertyDescriptor(proto, 'value')!.set!.call(el, value)
@@ -96,6 +104,7 @@ describe('Taol — versions du classeur, CSV FR export/import, impression (smoke
     await typeInCell(React, div, 'T', 'Test')
     expect(btn(div, 'Cellule A1')?.textContent).toBe('Test')
 
+    await openTab(React, div, 'Affichage')
     await click(React, btn(div, 'Historique des versions du classeur')!)
     await flush(React, 150)
     const panel = div.querySelector('[data-pop="taolver"]') as HTMLElement
@@ -133,6 +142,7 @@ describe('Taol — versions du classeur, CSV FR export/import, impression (smoke
       captured = b
       return 'blob:csv'
     }) as typeof URL.createObjectURL
+    await openTab(React, div, 'Données')
     await click(React, btn(div, 'Exporter la feuille active en CSV')!)
     await flush(React, 60)
     expect(captured).toBeTruthy()
@@ -146,6 +156,7 @@ describe('Taol — versions du classeur, CSV FR export/import, impression (smoke
     expect(csv).toContain('Ana;15')
     expect(csv).toContain('Moyenne;13,5')
 
+    await openTab(React, div, 'Données')
     const inp = div.querySelector('input[aria-label="Fichier CSV à importer"]') as HTMLInputElement
     const file = new File(['Nom;Valeur\nx;1,5\ny;29/11/2026\n'], 'data.csv', { type: 'text/csv' })
     await React.act(async () => {
@@ -153,7 +164,7 @@ describe('Taol — versions du classeur, CSV FR export/import, impression (smoke
       inp.dispatchEvent(new Event('change', { bubbles: true }))
     })
     await flush(React, 300)
-    expect(btn(div, 'Feuille data')?.getAttribute('aria-selected')).toBe('true')
+    expect(tabBtn(div, 'Feuille data')?.getAttribute('aria-selected')).toBe('true')
     expect(btn(div, 'Cellule A1')?.textContent).toBe('Nom')
     expect(btn(div, 'Cellule B2')?.textContent).toBe('1.5')
     expect(btn(div, 'Cellule B3')?.textContent).toBe('29/11/2026')
@@ -183,6 +194,7 @@ describe('Taol — versions du classeur, CSV FR export/import, impression (smoke
     await click(React, btn(div, 'Cellule A1')!)
     await click(React, btn(div, 'Cellule B2')!, { shiftKey: true })
     await flush(React, 40)
+    await openTab(React, div, 'Affichage')
     await click(React, btn(div, 'Imprimer ou exporter en PDF')!)
     await flush(React, 40)
     const panel = div.querySelector('[data-pop="taolprint"]') as HTMLElement
