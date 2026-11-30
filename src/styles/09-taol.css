@@ -185,3 +185,107 @@
 .tl-statbtn:hover {
   color: var(--text);
 }
+
+/* Vues : menus en-tête, filtres, feuilles, zoom, volets figés (T4) */
+.tl-colth,
+.tl-rowth {
+  background: var(--surface, var(--bg2, transparent));
+  white-space: nowrap;
+  padding: 0;
+}
+.tl-colth {
+  display: flex;
+  align-items: stretch;
+}
+.tl-colth .tl-colhead {
+  flex: 1;
+}
+.tl-rowth {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 46px;
+}
+.tl-mini {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 9px;
+  min-width: 20px;
+  min-height: 24px;
+  cursor: pointer;
+  padding: 0 3px;
+}
+.tl-mini:hover {
+  color: var(--text);
+  background: var(--hover, rgba(128, 128, 128, 0.12));
+}
+.tl-frozen {
+  background: var(--bg);
+}
+.tl-menu {
+  max-height: 62vh;
+  overflow: auto;
+  min-width: 260px;
+}
+.tl-menu hr {
+  border: 0;
+  border-top: 1px solid var(--border);
+  margin: 4px 0;
+  width: 100%;
+}
+.tl-menu-label {
+  margin: 2px 0 0;
+  padding: 0 10px;
+  font-size: 11px;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.tl-filterrow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 4px 10px;
+  font-size: 13px;
+  color: var(--text);
+  cursor: pointer;
+}
+.tl-filterrow:hover {
+  background: var(--accent-soft);
+}
+.tl-filterrow input[type='checkbox'] {
+  min-width: 18px;
+  min-height: 18px;
+}
+.tl-filterrow input:not([type='checkbox']) {
+  width: 90px;
+  font: inherit;
+  padding: 2px 6px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--text);
+}
+.tl-rename {
+  font: inherit;
+  padding: 4px 10px;
+  min-height: 32px;
+  border: 1px solid var(--accent);
+  border-radius: 6px 6px 0 0;
+  background: var(--bg);
+  color: var(--text);
+}
+.tl-zoom {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.tl-zoom .tl-statbtn {
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 2px 8px;
+  min-height: 24px;
+}

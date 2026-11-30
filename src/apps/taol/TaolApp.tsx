@@ -3,8 +3,35 @@ import AppShell from '../../shared/AppShell'
 import { notify } from '../../shared/notify'
 import { useDismiss } from '../../shared/useDismiss'
 import { apps } from '../registry'
-import { keyOf, parseKey, type Sheet, type Workbook } from './models'
-import { parseInput, recalcWorkbook } from './logic'
+import { indexToCol, keyOf, parseKey, type Sheet, type Workbook } from './models'
+import {
+  columnValues,
+  deleteColsWb,
+  deleteRowsWb,
+  emptyView,
+  insertColsWb,
+  insertRowsWb,
+  parseInput,
+  recalcWorkbook,
+  setColWidth,
+  toggleHidden,
+  unhideAll,
+  usedRange,
+  viewRows,
+  type ViewState
+} from './logic'
+import {
+  addSheet,
+  autoWidthCol,
+  cycleSort,
+  deleteSheet,
+  duplicateSheet,
+  renameSheet,
+  setFilterAll,
+  setSortCriteria,
+  toggleFilterValue,
+  viewOf
+} from './views'
 import {
   boxCells,
   boxOfKey,
@@ -50,7 +77,18 @@ export default function TaolApp(): JSX.Element {
   const [gotoQ, setGotoQ] = useState('')
   const [specOpen, setSpecOpen] = useState(false)
   const [statusMode, setStatusMode] = useState<StatusMode>('somme')
+  const [colMenu, setColMenu] = useState<number | null>(null)
+  const [rowMenu, setRowMenu] = useState<number | null>(null)
+  const [sheetMenu, setSheetMenu] = useState<string | null>(null)
+  const [renaming, setRenaming] = useState<string | null>(null)
+  const [renameVal, setRenameVal] = useState('')
+  const [armedDel, setArmedDel] = useState<string | null>(null)
+  const [zoom, setZoom] = useState<number>(() => Number(localStorage.getItem('skouar:taol:zoom')) || 1)
+  const L = colMenu !== null ? indexToCol(colMenu) : ''
   const anchorRef = useRef<Sel | null>(null)
+  useDismiss('taolcolmenu', colMenu !== null, () => setColMenu(null))
+  useDismiss('taolrowmenu', rowMenu !== null, () => setRowMenu(null))
+  useDismiss('taolsheetmenu', sheetMenu !== null, () => setSheetMenu(null))
   useDismiss('taolgoto', gotoOpen, () => setGotoOpen(false))
   useDismiss('taolpaste', pasteOpen, () => setPasteOpen(false))
   useDismiss('taolspec', specOpen, () => setSpecOpen(false))
@@ -83,6 +121,85 @@ export default function TaolApp(): JSX.Element {
   const activeBox = boxOfKey(activeCell)
   const dims = useMemo(() => (sheet ? gridDims(sheet) : { maxC: 7, maxR: 9 }), [sheet])
   const boxes = sel ? [sel, ...multi] : activeBox ? [activeBox] : []
+  const view: ViewState = sheet ? viewOf(sheet) : emptyView()
+  const displayRows = useMemo(() => {
+    if (!sheet) return []
+    const rows = viewRows(sheet, view)
+    const used = usedRange(sheet)
+    for (let r = used.maxR + 1; r <= dims.maxR; r++) if (!sheet.hiddenRows?.[r]) rows.push(r)
+    return rows
+  }, [sheet, view, dims.maxR])
+
+  const patchSheet = (fn: (sh: Sheet) => void): void => {
+    if (!wb || !sheet) return
+    const nextSheet = { ...sheet, cells: { ...sheet.cells } }
+    fn(nextSheet)
+    commitWb({ ...wb, sheets: wb.sheets.map((s) => (s.id === sheet.id ? nextSheet : s)) })
+  }
+
+  const mutateWb = (fn: (w: Workbook) => void): void => {
+    if (!wb) return
+    const np = pushSnap(past, future, wb)
+    setPast(np.past)
+    setFuture(np.future)
+    const next: Workbook = { ...wb, sheets: wb.sheets.map((s) => ({ ...s, cells: { ...s.cells } })) }
+    fn(next)
+    recalcWorkbook(next)
+    commitWb(next)
+  }
+
+  const onZoom = (d: number): void => {
+    const z = Math.min(2, Math.max(0.5, Math.round((zoom + d) * 100) / 100))
+    setZoom(z)
+    localStorage.setItem('skouar:taol:zoom', String(z))
+  }
+
+  const onFreeze = (): void => {
+    if (!sheet) return
+    const p = parseKey(activeCell)
+    if (!p) return
+    patchSheet((sh) => {
+      const v = viewOf(sh)
+      v.freeze = v.freeze ? null : { c: p.col, r: p.row }
+      sh.view = v
+    })
+  }
+
+  const onDupSheet = (id: string): void => {
+    mutateWb((w) => {
+      const c = duplicateSheet(w, id)
+      if (c) {
+        w.activeSheetId = c.id
+        w.activeCell = 'A1'
+      }
+    })
+    setSheetMenu(null)
+    notify('Feuille dupliquée')
+  }
+
+  const onDelSheet = (id: string): void => {
+    if (armedDel !== id) {
+      setArmedDel(id)
+      return
+    }
+    setArmedDel(null)
+    setSheetMenu(null)
+    const name = wb?.sheets.find((x) => x.id === id)?.name ?? ''
+    mutateWb((w) => {
+      deleteSheet(w, id)
+    })
+    setSel(boxOfKey('A1'))
+    notify(`Feuille « ${name} » supprimée`)
+  }
+
+  const commitRename = (): void => {
+    if (renaming && wb) {
+      mutateWb((w) => {
+        renameSheet(w, renaming, renameVal)
+      })
+    }
+    setRenaming(null)
+  }
 
   const commitWb = (next: Workbook): void => {
     setWbs((prev) => prev.map((w) => (w.id === next.id ? next : w)))
@@ -342,6 +459,14 @@ export default function TaolApp(): JSX.Element {
         <button type="button" className="db-btn" aria-label="Coller du texte (TSV/CSV)" onClick={() => setPasteOpen(true)}>
           Coller du texte…
         </button>
+        <button
+          type="button"
+          className="db-btn"
+          aria-label={view.freeze ? 'Libérer les volets' : 'Figer les volets à la cellule active'}
+          onClick={onFreeze}
+        >
+          {view.freeze ? '🔓 Volets libérés' : '📌 Figer les volets ici'}
+        </button>
         <button type="button" className="db-btn" aria-label="Coller spécial" onClick={() => setSpecOpen((o) => !o)} disabled={!clip || !sel}>
           Coller spécial…
         </button>
@@ -370,8 +495,11 @@ export default function TaolApp(): JSX.Element {
         onCancel={() => setEdit(null)}
       />
       {sheet ? (
+        <div style={{ zoom } as React.CSSProperties}>
         <Grid
           sheet={sheet}
+          view={view}
+          displayRows={displayRows}
           activeCell={activeCell}
           sel={sel}
           multi={multi}
@@ -381,12 +509,15 @@ export default function TaolApp(): JSX.Element {
           onCellClick={onCellClick}
           onColClick={onColClick}
           onRowClick={onRowClick}
+          onColMenu={(c) => setColMenu(c)}
+          onRowMenu={(r) => setRowMenu(r)}
           onEditChange={(v) => setEdit((ed) => (ed ? { ...ed, text: v } : { key: activeCell, text: v }))}
           onCellDbl={(key) => setEdit({ key, text: formulaText(sheet.cells[key]) })}
           onEditCommit={() => edit && commitCell(edit.key, edit.text)}
           onEditCancel={() => setEdit(null)}
           onKeyDown={onKeyDown}
         />
+        </div>
       ) : (
         <p className="tl-muted">Aucun classeur.</p>
       )}
@@ -444,19 +575,151 @@ export default function TaolApp(): JSX.Element {
           </button>
         </div>
       )}
+      {colMenu !== null && sheet && (
+        <div className="kd-pop tl-pop tl-menu" data-pop="taolcolmenu" role="menu" aria-label={`Menu colonne ${indexToCol(colMenu)}`}>
+          <button type="button" role="menuitem" aria-label={`Trier ${L} croissant`} onClick={() => { patchSheet((sh) => { sh.view = cycleSort(viewOf(sh), colMenu) }); setColMenu(null) }}>
+            Trier croissant (A→Z)
+          </button>
+          <button type="button" role="menuitem" aria-label={`Trier ${L} décroissant`} onClick={() => { patchSheet((sh) => { sh.view = cycleSort(viewOf(sh), colMenu) }); setColMenu(null) }}>
+            Trier décroissant (Z→A)
+          </button>
+          <button type="button" role="menuitem" aria-label="Effacer les tris" onClick={() => { patchSheet((sh) => { sh.view = setSortCriteria(viewOf(sh), []) }); setColMenu(null) }}>
+            Effacer les tris
+          </button>
+          <p className="tl-menu-label">Filtrer (valeurs visibles) :</p>
+          <button type="button" role="menuitem" aria-label={`Tout cocher la colonne ${L}`} onClick={() => patchSheet((sh) => { sh.view = setFilterAll(viewOf(sh), colMenu, true) })}>
+            Tout cocher
+          </button>
+          {columnValues(sheet, colMenu).map((v) => (
+            <label key={v} className="tl-filterrow">
+              <input
+                type="checkbox"
+                aria-label={`Filtrer ${L} : ${v === '' ? '(vide)' : v}`}
+                checked={view.filters[colMenu] === undefined || view.filters[colMenu] === null || (view.filters[colMenu]?.includes(v) ?? false)}
+                onChange={() => patchSheet((sh) => { sh.view = toggleFilterValue(viewOf(sh), sh, colMenu, v) })}
+              />
+              {v === '' ? '(vide)' : v}
+            </label>
+          ))}
+          <hr />
+          <button type="button" role="menuitem" aria-label={`Insérer une colonne avant ${L}`} onClick={() => { mutateWb((w) => insertColsWb(w, sheet.id, colMenu, 1)); setColMenu(null) }}>
+            Insérer une colonne avant
+          </button>
+          <button type="button" role="menuitem" aria-label={`Insérer une colonne après ${L}`} onClick={() => { mutateWb((w) => insertColsWb(w, sheet.id, colMenu + 1, 1)); setColMenu(null) }}>
+            Insérer une colonne après
+          </button>
+          <button type="button" role="menuitem" aria-label={`Supprimer la colonne ${L}`} onClick={() => { mutateWb((w) => deleteColsWb(w, sheet.id, colMenu, colMenu)); setColMenu(null) }}>
+            Supprimer la colonne
+          </button>
+          <button type="button" role="menuitem" aria-label={`Masquer la colonne ${L}`} onClick={() => { patchSheet((sh) => toggleHidden(sh, 'col', colMenu)); setColMenu(null) }}>
+            Masquer la colonne
+          </button>
+          <label className="tl-filterrow">
+            Largeur (px){' '}
+            <input
+              aria-label={`Largeur colonne ${L}`}
+              defaultValue={sheet.widths?.[colMenu] ?? ''}
+              onChange={(e) => patchSheet((sh) => setColWidth(sh, colMenu, e.target.value.trim() === '' ? null : Number(e.target.value)))}
+            />
+          </label>
+          <button type="button" role="menuitem" aria-label={`Ajuster la largeur de ${L} au contenu`} onClick={() => { patchSheet((sh) => autoWidthCol(sh, colMenu)); setColMenu(null) }}>
+            Ajuster au contenu
+          </button>
+          {Object.keys(sheet.hiddenCols ?? {}).length > 0 && (
+            <button type="button" role="menuitem" aria-label="Afficher toutes les colonnes" onClick={() => { patchSheet((sh) => unhideAll(sh, 'col')); setColMenu(null) }}>
+              Afficher toutes les colonnes ({Object.keys(sheet.hiddenCols ?? {}).length} masquée(s))
+            </button>
+          )}
+        </div>
+      )}
+      {rowMenu !== null && sheet && (
+        <div className="kd-pop tl-pop tl-menu" data-pop="taolrowmenu" role="menu" aria-label={`Menu ligne ${rowMenu + 1}`}>
+          <button type="button" role="menuitem" aria-label={`Insérer une ligne avant ${rowMenu + 1}`} onClick={() => { mutateWb((w) => insertRowsWb(w, sheet.id, rowMenu, 1)); setRowMenu(null) }}>
+            Insérer une ligne avant
+          </button>
+          <button type="button" role="menuitem" aria-label={`Insérer une ligne après ${rowMenu + 1}`} onClick={() => { mutateWb((w) => insertRowsWb(w, sheet.id, rowMenu + 1, 1)); setRowMenu(null) }}>
+            Insérer une ligne après
+          </button>
+          <button type="button" role="menuitem" aria-label={`Supprimer la ligne ${rowMenu + 1}`} onClick={() => { mutateWb((w) => deleteRowsWb(w, sheet.id, rowMenu, rowMenu)); setRowMenu(null) }}>
+            Supprimer la ligne
+          </button>
+          <button type="button" role="menuitem" aria-label={`Masquer la ligne ${rowMenu + 1}`} onClick={() => { patchSheet((sh) => toggleHidden(sh, 'row', rowMenu)); setRowMenu(null) }}>
+            Masquer la ligne
+          </button>
+          <label className="tl-filterrow">
+            Hauteur (px){' '}
+            <input
+              aria-label={`Hauteur ligne ${rowMenu + 1}`}
+              defaultValue={sheet.rowHeights?.[rowMenu] ?? ''}
+              onChange={(e) =>
+                patchSheet((sh) => {
+                  sh.rowHeights = { ...(sh.rowHeights ?? {}) }
+                  const v = Number(e.target.value)
+                  if (!v || v <= 0) delete sh.rowHeights[rowMenu]
+                  else sh.rowHeights[rowMenu] = Math.max(14, Math.min(200, Math.round(v)))
+                })
+              }
+            />
+          </label>
+          {Object.keys(sheet.hiddenRows ?? {}).length > 0 && (
+            <button type="button" role="menuitem" aria-label="Afficher toutes les lignes" onClick={() => { patchSheet((sh) => unhideAll(sh, 'row')); setRowMenu(null) }}>
+              Afficher toutes les lignes ({Object.keys(sheet.hiddenRows ?? {}).length} masquée(s))
+            </button>
+          )}
+        </div>
+      )}
+      {sheetMenu && wb && (
+        <div className="kd-pop tl-pop tl-menu" data-pop="taolsheetmenu" role="menu" aria-label={`Menu feuille ${wb.sheets.find((x) => x.id === sheetMenu)?.name ?? ''}`}>
+          <button type="button" role="menuitem" aria-label={`Dupliquer la feuille ${wb.sheets.find((x) => x.id === sheetMenu)?.name ?? ''}`} onClick={() => onDupSheet(sheetMenu)}>
+            Dupliquer
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            aria-label={armedDel === sheetMenu ? `Confirmer la suppression de ${wb.sheets.find((x) => x.id === sheetMenu)?.name ?? ''}` : `Supprimer la feuille ${wb.sheets.find((x) => x.id === sheetMenu)?.name ?? ''}`}
+            onClick={() => onDelSheet(sheetMenu)}
+          >
+            {armedDel === sheetMenu ? '⚠ Confirmer la suppression' : 'Supprimer'}
+          </button>
+        </div>
+      )}
       <div className="tl-tabs" role="tablist" aria-label="Feuilles du classeur">
         {wb?.sheets.map((s) => (
-          <button
-            key={s.id}
-            type="button"
-            role="tab"
-            aria-selected={sheet?.id === s.id}
-            className={`tl-tab${sheet?.id === s.id ? ' active' : ''}`}
-            aria-label={`Feuille ${s.name}`}
-            onClick={() => onPickSheet(s.id)}
-          >
-            {s.name}
-          </button>
+          renaming === s.id ? (
+            <input
+              key={s.id}
+              className="tl-rename"
+              aria-label="Renommer la feuille"
+              value={renameVal}
+              autoFocus
+              onChange={(e) => setRenameVal(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') commitRename()
+                else if (e.key === 'Escape') setRenaming(null)
+              }}
+              onBlur={commitRename}
+            />
+          ) : (
+            <button
+              key={s.id}
+              type="button"
+              role="tab"
+              aria-selected={sheet?.id === s.id}
+              className={`tl-tab${sheet?.id === s.id ? ' active' : ''}`}
+              aria-label={`Feuille ${s.name}`}
+              onClick={() => onPickSheet(s.id)}
+              onDoubleClick={() => {
+                setRenaming(s.id)
+                setRenameVal(s.name)
+              }}
+              onContextMenu={(e) => {
+                e.preventDefault()
+                setSheetMenu(s.id)
+              }}
+            >
+              {s.name}
+            </button>
+          )
         ))}
         <button type="button" className="tl-tab" aria-label="Nouvelle feuille" onClick={onNewSheet}>
           +
@@ -467,7 +730,13 @@ export default function TaolApp(): JSX.Element {
         status={status}
         mode={statusMode}
         savedAt={savedAt}
+        zoom={zoom}
         onCycleMode={() => setStatusMode((m) => (m === 'somme' ? 'moyenne' : m === 'moyenne' ? 'nb' : 'somme'))}
+        onZoom={onZoom}
+        onZoomReset={() => {
+          setZoom(1)
+          localStorage.setItem('skouar:taol:zoom', '1')
+        }}
       />
       {toast && (
         <div className="toast" role="status">

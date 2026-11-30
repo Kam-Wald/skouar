@@ -1,8 +1,11 @@
 import { indexToCol, keyOf, type Sheet } from '../models'
 import { displayOf, selContains, type Sel } from '../grid'
+import type { ViewState } from '../logic'
 
 interface Props {
   sheet: Sheet
+  view: ViewState
+  displayRows: number[]
   activeCell: string
   sel: Sel | null
   multi: Sel[]
@@ -13,23 +16,46 @@ interface Props {
   onCellDbl: (key: string) => void
   onColClick: (c: number) => void
   onRowClick: (r: number) => void
+  onColMenu: (c: number) => void
+  onRowMenu: (r: number) => void
   onEditChange: (text: string) => void
   onEditCommit: () => void
   onEditCancel: () => void
   onKeyDown: (e: React.KeyboardEvent) => void
 }
 
+const DEF_COL_W = 76
+const DEF_ROW_H = 27
+const HEAD_H = 26
+const HEAD_W = 46
+
 export default function Grid(props: Props): JSX.Element {
-  const { sheet, activeCell, sel, multi, edit, maxC, maxR } = props
+  const { sheet, view, displayRows, activeCell, sel, multi, edit, maxC } = props
   const boxes = sel ? [sel, ...multi] : []
+  const hiddenCols = sheet.hiddenCols ?? {}
+  const widths = sheet.widths ?? {}
+  const rowHeights = sheet.rowHeights ?? {}
+  const freeze = view.freeze ?? null
+  const visibleCols: number[] = []
+  for (let c = 0; c <= maxC; c++) if (!hiddenCols[c]) visibleCols.push(c)
+  const colLeft = (c: number): number => {
+    let x = HEAD_W
+    for (let i = 0; i < c; i++) x += widths[i] ?? DEF_COL_W
+    return x
+  }
+  const rowTop = (r: number): number => {
+    let y = HEAD_H
+    for (let i = 0; i < r; i++) y += rowHeights[i] ?? DEF_ROW_H
+    return y
+  }
   return (
     <div className="tl-grid-wrap" tabIndex={0} role="grid" aria-label="Grille de la feuille" onKeyDown={props.onKeyDown}>
       <table className="tl-grid">
         <thead>
           <tr>
             <th className="tl-corner" aria-hidden="true" />
-            {Array.from({ length: maxC + 1 }, (_, c) => (
-              <th key={c}>
+            {visibleCols.map((c) => (
+              <th key={c} style={{ width: widths[c] ?? DEF_COL_W, position: 'sticky', top: 0, zIndex: freeze ? 4 : 2 }} className="tl-colth">
                 <button
                   type="button"
                   className={`tl-colhead${sel && c >= sel.c1 && c <= sel.c2 ? ' sel' : ''}`}
@@ -38,14 +64,17 @@ export default function Grid(props: Props): JSX.Element {
                 >
                   {indexToCol(c)}
                 </button>
+                <button type="button" className="tl-mini" aria-label={`Menu colonne ${indexToCol(c)}`} onClick={() => props.onColMenu(c)}>
+                  ▼
+                </button>
               </th>
             ))}
           </tr>
         </thead>
         <tbody>
-          {Array.from({ length: maxR + 1 }, (_, r) => (
-            <tr key={r}>
-              <th>
+          {displayRows.map((r) => (
+            <tr key={r} style={{ height: rowHeights[r] ?? DEF_ROW_H }}>
+              <th style={{ position: 'sticky', left: 0, zIndex: freeze ? 3 : 1 }} className="tl-rowth">
                 <button
                   type="button"
                   className={`tl-rowhead${sel && r >= sel.r1 && r <= sel.r2 ? ' sel' : ''}`}
@@ -54,14 +83,25 @@ export default function Grid(props: Props): JSX.Element {
                 >
                   {r + 1}
                 </button>
+                <button type="button" className="tl-mini" aria-label={`Menu ligne ${r + 1}`} onClick={() => props.onRowMenu(r)}>
+                  ▼
+                </button>
               </th>
-              {Array.from({ length: maxC + 1 }, (_, c) => {
+              {visibleCols.map((c) => {
                 const key = keyOf(c, r)
                 const isActive = activeCell === key
                 const isSel = selContains(boxes, c, r)
                 const cell = sheet.cells[key]
+                const frozen = freeze && c <= freeze.c && r <= freeze.r
+                const style: React.CSSProperties = { width: widths[c] ?? DEF_COL_W }
+                if (frozen) {
+                  style.position = 'sticky'
+                  style.left = colLeft(c)
+                  style.top = rowTop(r)
+                  style.zIndex = 2
+                }
                 return (
-                  <td key={c}>
+                  <td key={c} style={style} className={frozen ? 'tl-frozen' : ''}>
                     {edit && edit.key === key ? (
                       <input
                         className="tl-celledit"
