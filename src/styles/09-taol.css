@@ -289,3 +289,93 @@
   padding: 2px 8px;
   min-height: 24px;
 }
+
+/* Mise en forme : barre de formatage, cellules stylées (T5) */
+.tl-fmtbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 3px 6px;
+}
+.tl-sep {
+  width: 1px;
+  align-self: stretch;
+  background: var(--border);
+  margin: 0 3px;
+}
+.tl-select {
+  font: inherit;
+  font-size: 12px;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  min-height: 28px;
+  max-width: 200px;
+}
+.tl-font {
+  max-width: 170px;
+}
+.tl-size {
+  width: 56px;
+  font: inherit;
+  font-size: 12px;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  min-height: 28px;
+  padding: 0 4px;
+}
+.tl-tgl {
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text);
+  border-radius: 4px;
+  min-width: 30px;
+  min-height: 30px;
+  padding: 0 6px;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.tl-tgl:hover {
+  background: var(--hover, rgba(128, 128, 128, 0.12));
+}
+.tl-tgl.on {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  font-weight: 600;
+}
+.tl-color-label {
+  font-size: 12px;
+  color: var(--muted);
+  padding: 0 2px;
+}
+.tl-cell {
+  position: relative;
+}
+.tl-spark {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 4px;
+  width: 100%;
+  pointer-events: none;
+}
+.tl-spark > span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  opacity: 0.55;
+}
+.tl-comment-mark {
+  position: absolute;
+  top: 0;
+  right: 2px;
+  font-size: 10px;
+  pointer-events: none;
+}

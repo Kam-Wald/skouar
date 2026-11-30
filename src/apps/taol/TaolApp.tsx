@@ -5,6 +5,7 @@ import { useDismiss } from '../../shared/useDismiss'
 import { apps } from '../registry'
 import { indexToCol, keyOf, parseKey, type Sheet, type Workbook } from './models'
 import {
+  applyStyle,
   columnValues,
   deleteColsWb,
   deleteRowsWb,
@@ -18,6 +19,7 @@ import {
   unhideAll,
   usedRange,
   viewRows,
+  type StylePatch,
   type ViewState
 } from './logic'
 import {
@@ -36,7 +38,6 @@ import {
   boxCells,
   boxOfKey,
   copyClip,
-  displayOf,
   fillDown,
   formulaText,
   fillRight,
@@ -55,6 +56,7 @@ import {
 } from './grid'
 import { createWorkbook, loadState, saveWorkbookDebounced, setActiveWb, uid } from './store'
 import Grid from './parts/Grid'
+import FormatBar from './parts/FormatBar'
 import FormulaBar from './parts/FormulaBar'
 import StatusBar, { type StatusMode } from './parts/StatusBar'
 
@@ -84,6 +86,8 @@ export default function TaolApp(): JSX.Element {
   const [renameVal, setRenameVal] = useState('')
   const [armedDel, setArmedDel] = useState<string | null>(null)
   const [zoom, setZoom] = useState<number>(() => Number(localStorage.getItem('skouar:taol:zoom')) || 1)
+  const [commentOpen, setCommentOpen] = useState(false)
+  const [commentText, setCommentText] = useState('')
   const L = colMenu !== null ? indexToCol(colMenu) : ''
   const anchorRef = useRef<Sel | null>(null)
   useDismiss('taolcolmenu', colMenu !== null, () => setColMenu(null))
@@ -92,6 +96,7 @@ export default function TaolApp(): JSX.Element {
   useDismiss('taolgoto', gotoOpen, () => setGotoOpen(false))
   useDismiss('taolpaste', pasteOpen, () => setPasteOpen(false))
   useDismiss('taolspec', specOpen, () => setSpecOpen(false))
+  useDismiss('taolcomment', commentOpen, () => setCommentOpen(false))
 
   useEffect(() => {
     void loadState()
@@ -152,6 +157,26 @@ export default function TaolApp(): JSX.Element {
     const z = Math.min(2, Math.max(0.5, Math.round((zoom + d) * 100) / 100))
     setZoom(z)
     localStorage.setItem('skouar:taol:zoom', String(z))
+  }
+
+  const styleBox = sel ?? activeBox ?? { c1: 0, r1: 0, c2: 0, r2: 0 }
+  const curStyle = sheet?.cells[activeCell]?.s
+
+  const applyFmt = (patch: StylePatch): void => {
+    mutateSheet((sh) => {
+      applyStyle(sh, styleBox, patch)
+    })
+  }
+
+  const openComment = (): void => {
+    setCommentText(curStyle?.comment ?? '')
+    setCommentOpen(true)
+  }
+
+  const commitComment = (): void => {
+    const t = commentText.trim()
+    applyFmt({ comment: t === '' ? null : t })
+    setCommentOpen(false)
   }
 
   const onFreeze = (): void => {
@@ -484,6 +509,7 @@ export default function TaolApp(): JSX.Element {
           </div>
         )}
       </div>
+      <FormatBar style={curStyle} onFmt={applyFmt} onComment={openComment} />
       <FormulaBar
         cellKey={activeCell}
         text={fbarText}
@@ -520,6 +546,14 @@ export default function TaolApp(): JSX.Element {
         </div>
       ) : (
         <p className="tl-muted">Aucun classeur.</p>
+      )}
+      {commentOpen && (
+        <div className="kd-pop tl-pop" data-pop="taolcomment" role="dialog" aria-label="Commentaire de la cellule">
+          <textarea aria-label="Commentaire de la cellule" value={commentText} onChange={(e) => setCommentText(e.target.value)} rows={4} />
+          <button type="button" className="db-btn primary" aria-label="Enregistrer le commentaire" onClick={commitComment}>
+            Enregistrer
+          </button>
+        </div>
       )}
       {gotoOpen && (
         <div className="kd-pop tl-pop" data-pop="taolgoto" role="dialog" aria-label="Atteindre une cellule">

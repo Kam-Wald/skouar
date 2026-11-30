@@ -1,6 +1,7 @@
 import { indexToCol, keyOf, type Sheet } from '../models'
-import { displayOf, selContains, type Sel } from '../grid'
-import type { ViewState } from '../logic'
+import { fmtWithStyle, coveredBy, type Cell, type ViewState } from '../logic'
+import { selContains, type Sel } from '../grid'
+import { borderCss, cfRuleAt, cfStyle, sparkPct, textCss } from '../format'
 
 interface Props {
   sheet: Sheet
@@ -28,6 +29,12 @@ const DEF_COL_W = 76
 const DEF_ROW_H = 27
 const HEAD_H = 26
 const HEAD_W = 46
+
+function showOf(cell: Cell | undefined): string {
+  if (!cell) return ''
+  if (cell.v !== undefined && cell.v !== null && typeof cell.v === 'object') return `#${cell.v.e}`
+  return fmtWithStyle(cell.v ?? null, cell.s)
+}
 
 export default function Grid(props: Props): JSX.Element {
   const { sheet, view, displayRows, activeCell, sel, multi, edit, maxC } = props
@@ -89,19 +96,26 @@ export default function Grid(props: Props): JSX.Element {
               </th>
               {visibleCols.map((c) => {
                 const key = keyOf(c, r)
+                const cover = coveredBy(sheet, c, r)
+                if (cover && cover !== key) return null
+                const mbox = cover ? sheet.merged?.[cover] : undefined
                 const isActive = activeCell === key
                 const isSel = selContains(boxes, c, r)
                 const cell = sheet.cells[key]
                 const frozen = freeze && c <= freeze.c && r <= freeze.r
-                const style: React.CSSProperties = { width: widths[c] ?? DEF_COL_W }
+                const cfRule = cfRuleAt(sheet, c, r)
+                const tdStyle: React.CSSProperties = { width: widths[c] ?? DEF_COL_W, ...borderCss(cell?.s?.borders) }
+                const btnStyle: React.CSSProperties = { ...textCss(cell?.s) }
+                if (cfRule) Object.assign(btnStyle, cfStyle(sheet, cfRule, c, r))
                 if (frozen) {
-                  style.position = 'sticky'
-                  style.left = colLeft(c)
-                  style.top = rowTop(r)
-                  style.zIndex = 2
+                  tdStyle.position = 'sticky'
+                  tdStyle.left = colLeft(c)
+                  tdStyle.top = rowTop(r)
+                  tdStyle.zIndex = 2
                 }
+                const spark = cell?.s?.spark && typeof cell?.v === 'number' ? sparkPct(sheet, c, cell.v) : null
                 return (
-                  <td key={c} style={style} className={frozen ? 'tl-frozen' : ''}>
+                  <td key={c} style={tdStyle} colSpan={mbox ? mbox.c2 - mbox.c1 + 1 : undefined} rowSpan={mbox ? mbox.r2 - mbox.r1 + 1 : undefined} className={frozen ? 'tl-frozen' : ''}>
                     {edit && edit.key === key ? (
                       <input
                         className="tl-celledit"
@@ -126,10 +140,21 @@ export default function Grid(props: Props): JSX.Element {
                         className={`tl-cell${isActive ? ' active' : ''}${isSel ? ' sel' : ''}`}
                         aria-label={`Cellule ${key}`}
                         aria-selected={isActive}
+                        style={btnStyle}
                         onClick={(e) => props.onCellClick(key, e)}
                         onDoubleClick={() => props.onCellDbl(key)}
                       >
-                        {displayOf(cell)}
+                        {showOf(cell)}
+                        {spark !== null && (
+                          <span className="tl-spark" aria-hidden="true">
+                            <span style={{ width: `${spark}%` }} />
+                          </span>
+                        )}
+                        {cell?.s?.comment && (
+                          <span className="tl-comment-mark" title={cell.s.comment}>
+                            💬
+                          </span>
+                        )}
                       </button>
                     )}
                   </td>
