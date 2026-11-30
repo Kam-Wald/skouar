@@ -1,4 +1,4 @@
-import { cssFilter, extractPalette, frameGeom, layerDims, layerFont, type EditState, type GrainParams, type Layer, type Rect } from './logic'
+import { blendOp, cssFilter, extractPalette, frameGeom, layerDims, layerFont, type EditState, type GrainParams, type ImageLayer, type Layer, type MaskLayer, type Rect, type ShapeLayer, type StickerLayer, type TextLayer } from './logic'
 
 export async function loadBitmap(blob: Blob): Promise<ImageBitmap> {
   return createImageBitmap(blob, { imageOrientation: 'from-image' } as ImageBitmapOptions)
@@ -101,15 +101,29 @@ function unsharp(canvas: HTMLCanvasElement, amount: number): void {
   ctx.putImageData(img, 0, 0)
 }
 
-function drawTextLayer(ctx: CanvasRenderingContext2D, l: Extract<Layer, { kind: 'text' }>, g: { ix: number; iy: number; iw: number; ih: number }): void {
-  const px = l.size * g.iw
+const imgCache = new Map<string, ImageBitmap>()
+
+export async function primeImage(imgId: string, blob: Blob): Promise<void> {
+  if (!imgCache.has(imgId)) imgCache.set(imgId, await loadBitmap(blob))
+}
+
+export function getCachedImage(imgId: string): ImageBitmap | undefined {
+  return imgCache.get(imgId)
+}
+
+export function clearImageCache(): void {
+  imgCache.clear()
+}
+
+function drawTextLayer(ctx: CanvasRenderingContext2D, l: TextLayer, g: { W: number; H: number }): void {
+  const px = l.size * g.W
   ctx.font = layerFont(l, px)
   const lines = l.text.split('\n')
   const lineH = px * l.lineHeight
   const blockW = Math.max(1, ...lines.map((ln) => ctx.measureText(ln).width))
   const blockH = lines.length * lineH
-  const bx = g.ix + l.x * g.iw
-  const by = g.iy + l.y * g.ih
+  const bx = l.x * g.W
+  const by = l.y * g.H
   const pad = px * 0.25
   if (l.bgOpacity > 0) {
     ctx.save()
@@ -125,12 +139,93 @@ function drawTextLayer(ctx: CanvasRenderingContext2D, l: Extract<Layer, { kind: 
   lines.forEach((ln, i) => ctx.fillText(ln, tx, by + i * lineH))
 }
 
-function drawStickerLayer(ctx: CanvasRenderingContext2D, l: Extract<Layer, { kind: 'sticker' }>, g: { ix: number; iy: number; iw: number; ih: number }): void {
-  const px = l.size * g.iw
+function drawStickerLayer(ctx: CanvasRenderingContext2D, l: StickerLayer, g: { W: number; H: number }): void {
+  const px = l.size * g.W
   ctx.font = `${Math.round(px)}px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif`
   ctx.textBaseline = 'top'
   ctx.textAlign = 'left'
-  ctx.fillText(l.emoji, g.ix + l.x * g.iw, g.iy + l.y * g.ih)
+  ctx.fillText(l.emoji, l.x * g.W, l.y * g.H)
+}
+
+function drawImageLayer(ctx: CanvasRenderingContext2D, l: ImageLayer, g: { W: number; H: number }): void {
+  const bmp = getCachedImage(l.imgId)
+  if (!bmp) return
+  ctx.drawImage(bmp, l.x * g.W, l.y * g.H, l.w * g.W, l.h * g.H)
+}
+
+function drawShapeLayer(ctx: CanvasRenderingContext2D, l: ShapeLayer, g: { W: number; H: number }): void {
+  const x = l.x * g.W
+  const y = l.y * g.H
+  const w = l.w * g.W
+  const h = l.h * g.H
+  ctx.strokeStyle = l.color
+  ctx.fillStyle = l.color
+  ctx.lineWidth = Math.max(1, l.width * (g.W / 800))
+  if (l.shape === 'arrow') {
+    const yc = y + h / 2
+    ctx.beginPath()
+    ctx.moveTo(x, yc)
+    ctx.lineTo(x + w, yc)
+    ctx.stroke()
+    ctx.beginPath()
+    ctx.moveTo(x + w, yc)
+    ctx.lineTo(x + w - h * 0.9, yc - h * 0.45)
+    ctx.lineTo(x + w - h * 0.9, yc + h * 0.45)
+    ctx.closePath()
+    ctx.fill()
+  } else if (l.shape === 'circle') {
+    ctx.beginPath()
+    ctx.ellipse(x + w / 2, y + h / 2, w / 2, h / 2, 0, 0, Math.PI * 2)
+    ctx.stroke()
+  } else if (l.shape === 'highlight') {
+    ctx.save()
+    ctx.globalAlpha = (ctx.globalAlpha || 1) * 0.4
+    ctx.beginPath()
+    ctx.roundRect(x, y, w, h, h / 3)
+    ctx.fill()
+    ctx.restore()
+  } else {
+    const r = Math.min(w, h) / 2
+    ctx.beginPath()
+    ctx.arc(x + r, y + r, r, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.fillStyle = '#ffffff'
+    ctx.font = `700 ${Math.round(r * 1.1)}px Inter, system-ui, sans-serif`
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.fillText(String(l.num), x + r, y + r + 1)
+  }
+}
+
+function drawMaskLayer(ctx: CanvasRenderingContext2D, canvas: HTMLCanvasElement, l: MaskLayer, g: { W: number; H: number }): void {
+  const x = Math.round(l.x * g.W)
+  const y = Math.round(l.y * g.H)
+  const w = Math.max(2, Math.round(l.w * g.W))
+  const h = Math.max(2, Math.round(l.h * g.H))
+  const tmp = document.createElement('canvas')
+  tmp.width = w
+  tmp.height = h
+  const tctx = tmp.getContext('2d')!
+  tctx.drawImage(canvas, x, y, w, h, 0, 0, w, h)
+  if (l.mode === 'pixel') {
+    const s = Math.max(2, Math.round(Math.min(w, h) / 10))
+    const tiny = document.createElement('canvas')
+    tiny.width = s
+    tiny.height = Math.max(2, Math.round((s * h) / w))
+    const tinyCtx = tiny.getContext('2d')!
+    tinyCtx.imageSmoothingEnabled = false
+    tinyCtx.drawImage(tmp, 0, 0, tiny.width, tiny.height)
+    tctx.imageSmoothingEnabled = false
+    tctx.clearRect(0, 0, w, h)
+    tctx.drawImage(tiny, 0, 0, w, h)
+  } else {
+    ctx.save()
+    ctx.filter = `blur(${Math.max(4, Math.round(Math.min(w, h) * 0.08))}px)`
+    ctx.drawImage(tmp, x, y, w, h)
+    ctx.restore()
+    return
+  }
+  ctx.drawImage(tmp, x, y, w, h)
 }
 
 export function renderEdit(bmp: ImageBitmap, st: EditState, maxW = 0): HTMLCanvasElement {
@@ -440,8 +535,25 @@ export function renderEdit(bmp: ImageBitmap, st: EditState, maxW = 0): HTMLCanva
     ctx.globalAlpha = 1
   }
   for (const l of st.layers) {
+    if (l.visible === false) continue
+    ctx.save()
+    ctx.globalAlpha = l.opacity ?? 1
+    if (l.kind === 'image') ctx.globalCompositeOperation = blendOp(l.blend) as GlobalCompositeOperation
+    const bw = l.kind === 'text' || l.kind === 'sticker' ? layerDims(l, g.W, (t) => t.length * (l.kind === 'text' ? l.size * g.W : l.size * g.W) * 0.5).w : l.w * g.W
+    const bh = l.kind === 'text' || l.kind === 'sticker' ? layerDims(l, g.W, (t) => t.length * l.size * g.W * 0.5).h : l.h * g.H
+    const cx = l.x * g.W + bw / 2
+    const cy = l.y * g.H + bh / 2
+    if (l.rot) {
+      ctx.translate(cx, cy)
+      ctx.rotate((l.rot * Math.PI) / 180)
+      ctx.translate(-cx, -cy)
+    }
     if (l.kind === 'text') drawTextLayer(ctx, l, g)
-    else drawStickerLayer(ctx, l, g)
+    else if (l.kind === 'sticker') drawStickerLayer(ctx, l, g)
+    else if (l.kind === 'image') drawImageLayer(ctx, l, g)
+    else if (l.kind === 'shape') drawShapeLayer(ctx, l, g)
+    else drawMaskLayer(ctx, canvas, l, g)
+    ctx.restore()
   }
   if (g.vig > 0) {
     const grad = ctx.createRadialGradient(g.W / 2, g.H / 2, Math.min(g.W, g.H) * 0.35, g.W / 2, g.H / 2, Math.max(g.W, g.H) * 0.75)
