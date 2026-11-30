@@ -151,6 +151,6 @@ Module de la suite Skouar : cockpit de productivité et de focus, 100 % local. L
 - **C1 — Fondations (réalisé #158)** : tuile cliquable, `docs/cdc-cockpit.md`, store skouar-cockpit v1→v2 + `parseCkExport` (validation) + export de sécurité avant import, logique pure v1 (33 tests), coquille (sidebar stats/nav 5 vues, tâche rapide N, export/import JSON, popover « ? »), `10-cockpit.css`, smoke.
 - **C2 — Aujourd'hui & minuteurs (réalisé #159)** : §6 (4 minuteurs, pastilles du plan, fin de session bip+notif+énergie+interruptions+titre d'onglet+Espace, grenouille 🐸, reprise persistée, checklist 2 col + shutdown 🌙 + rappels 🔔 + objectifs 🎯 + CRUD).
 - **C3 — Kanban (réalisé #160)** : §7 (drag & drop, réordo intra-col persisté, WIP 3, édition carte complète avec dates naturelles, tags, récurrent + spawnRecurring, sous-tâches, tris/filtres, import liste, suppression toast Annuler).
-- **C4 — Matrice Eisenhower** : §8 (4 quadrants + drag).
+- **C4 — Matrice Eisenhower (réalisé #161)** : §8 (4 quadrants + drag).
 - **C5 — Revue + Conseils** : §9 + §10 (barres 7 j, énergie, interruptions, estVsActual, Pareto, weekTrend, reviewSummary + Markdown, goalProgress, sessions éditables, nav semaines ‹›, heatmap 12 mois, adviceFor).
 - **C6 — Transverses** : §11.C palette Ctrl+K, §11.D bruits de couleurs WebAudio, notifications locales, raccourcis « ? » complets.
