@@ -40,6 +40,13 @@ const IDLE: TimerState = { mode: 'pomodoro', running: false, label: 'Prêt', rem
 const R = 52
 const CIRC = 2 * Math.PI * R
 
+const MOODS: { n: number; icon: string; label: string }[] = [
+  { n: 1, icon: '😫', label: 'très fatigué' },
+  { n: 2, icon: '😕', label: 'fatigué' },
+  { n: 3, icon: '🙂', label: 'en forme' },
+  { n: 4, icon: '😄', label: 'très en forme' }
+]
+
 const TECHNIQUES: {
   label: string
   desc: string
@@ -87,6 +94,7 @@ export default function TodayView({ ctx }: { ctx: CkCtx }): JSX.Element {
   const [editGoalId, setEditGoalId] = useState<string | null>(null)
   const [editRemId, setEditRemId] = useState<string | null>(null)
   const [resume, setResume] = useState<{ snap: TimerSnap; remaining: number; expired: boolean } | null>(null)
+  const [mood, setMood] = useState<number | null>(null)
   const [noiseKind, setNoiseKind] = useState<'' | NoiseKind>('')
   const [noiseVol, setNoiseVol] = useState(0.3)
   const noiseStopRef = useRef<(() => void) | null>(null)
@@ -109,6 +117,7 @@ export default function TodayView({ ctx }: { ctx: CkCtx }): JSX.Element {
         if (r) setResume(r)
       }
     })
+    void loadKV<number>(`ck:mood:${ctx.today}`).then((v) => setMood(typeof v === 'number' ? v : null))
     void loadKV<{ kind: string; vol: number }>('ck:noise').then((n) => {
       if (n && (n.kind === 'brown' || n.kind === 'pink' || n.kind === 'white')) {
         setNoiseKind(n.kind)
@@ -309,8 +318,14 @@ export default function TodayView({ ctx }: { ctx: CkCtx }): JSX.Element {
   const todayInt = ctx.sessions.filter((s) => s.kind === 'interrupt' && dayKey(new Date(s.at)) === ctx.today).length
   const goalsWeek = goalProgress(ctx.goals, ctx.tasks, weekStartOf())
 
+  const setMoodDay = (n: number | null): void => {
+    setMood(n)
+    void saveKV(`ck:mood:${ctx.today}`, n)
+  }
+
   const doReset = async (): Promise<void> => {
     await ctx.resetToday()
+    setMoodDay(null)
     setBlanks(2)
   }
 
@@ -527,6 +542,25 @@ export default function TodayView({ ctx }: { ctx: CkCtx }): JSX.Element {
       </section>
 
       <div className="ck-today-side">
+        <section className="ck-card ck-mood">
+          <h3 className="ck-card-title">⚡ Énergie du jour</h3>
+          <div className="ck-mood-row" role="radiogroup" aria-label="Énergie du jour">
+            {MOODS.map((m) => (
+              <button
+                key={m.n}
+                type="button"
+                role="radio"
+                aria-checked={mood === m.n}
+                aria-label={`Énergie du jour ${m.n} sur 4 — ${m.label}`}
+                className={`ck-mood${mood === m.n ? ' active' : ''}`}
+                onClick={() => setMoodDay(mood === m.n ? null : m.n)}
+              >
+                {m.icon}
+              </button>
+            ))}
+          </div>
+          <p className="ck-hint">{mood ? `${MOODS.find((m) => m.n === mood)?.icon} ${MOODS.find((m) => m.n === mood)?.label}` : 'Coche ton niveau (gauche = fatigué, droite = en forme).'}</p>
+        </section>
         {ctx.yesterdayShutdown?.done && ctx.yesterdayShutdown.note && (
           <section className="ck-card ck-yesterday">
             <h3 className="ck-card-title">🌙 Hier soir, tu avais noté</h3>
@@ -602,13 +636,13 @@ export default function TodayView({ ctx }: { ctx: CkCtx }): JSX.Element {
         <section className="ck-card">
           <div className="ck-card-head-row">
             <h3 className="ck-card-title">✅ Checklist du jour</h3>
-            <button type="button" className="ck-mini" aria-label="Tout effacer" title="Tout effacer (décoche les routines, vide les items du jour, laisse 2 cases)" onClick={() => void doReset()}>
-              🧹 Tout effacer
+            <button type="button" className="ck-mini" aria-label="Nouvelle journée" title="Nouvelle journée : décoche les routines, vide les items du jour et l’énergie, laisse 2 cases" onClick={() => void doReset()}>
+              🌅 Nouvelle journée
             </button>
           </div>
           <div className="ck-check-cols">
             <div>
-              <p className="ck-col-sub">Routines</p>
+              <p className="ck-col-sub">🔄 Routines</p>
               <ul className="ck-checks">
                 {ctx.routines.map((r) => {
                   const st = stateOf(r.id)
@@ -700,7 +734,7 @@ export default function TodayView({ ctx }: { ctx: CkCtx }): JSX.Element {
               </div>
             </div>
             <div>
-              <p className="ck-col-sub">Aujourd’hui</p>
+              <p className="ck-col-sub">📌 Aujourd’hui</p>
               <ul className="ck-checks">
                 {ctx.dayItems.map((it) => (
                   <li key={it.id} className="ck-check-row">

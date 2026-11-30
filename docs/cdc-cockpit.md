@@ -54,7 +54,7 @@ Module de la suite Skouar : cockpit de productivité et de focus, 100 % local. L
 
 6.D — Reprise de minuteur : l'état du minuteur en cours est persisté (type, temps écoulé, début, tâche liée) ; à la réouverture, si une session était en cours, proposer « reprendre (12:34 restants) ? » ou « abandonner ». Un minuteur ne meurt jamais à la fermeture d'onglet ou au rafraîchissement.
 
-6.E — Checklist journalière en 2 colonnes (routines persistantes avec compteurs −/+ | items du jour) + 🧹 Tout effacer (décoche, vide, laisse 2 cases) ; rituel de fermeture 🌙 (case + note « prochaine action de demain », note d'hier affichée le matin) ; rappels programmés 🔔 (date+heure+message, notification PWA locale à l'heure dite) ; objectifs de semaine 🎯 ; gestion complète : créer, modifier, supprimer une routine persistante, un item, un objectif ou un rappel.
+6.E — Checklist journalière en 2 panneaux distincts (🔄 routines persistantes avec compteurs −/+ | 📌 items du jour) + 🌅 « Nouvelle journée » (décoche, vide, efface l'énergie du jour, laisse 2 cases) + encart « Énergie du jour » à 4 smileys cochables 😫→😄 (persisté kv `ck:mood:<jour>`) ; rituel de fermeture 🌙 (case + note « prochaine action de demain », note d'hier affichée le matin) ; rappels programmés 🔔 (date+heure+message, notification PWA locale à l'heure dite) ; objectifs de semaine 🎯 ; gestion complète : créer, modifier, supprimer une routine persistante, un item, un objectif ou un rappel.
 
 ## 7. Vue « Kanban »
 
@@ -64,7 +64,7 @@ Module de la suite Skouar : cockpit de productivité et de focus, 100 % local. L
 
 ## 8. Vue « Matrice Eisenhower »
 
-8.A — 4 quadrants (Faire maintenant / Planifier / Déléguer / Supprimer) avec conseil par quadrant, drag & drop entre quadrants (quadOf).
+8.A — 4 quadrants (Faire maintenant / Planifier / Déléguer / Supprimer) en panneaux teintés modernes avec pastille colorée (pas de bordure haute) + conseil par quadrant, drag & drop entre quadrants (quadOf).
 
 ## 9. Vue « Revue »
 
@@ -76,7 +76,7 @@ Module de la suite Skouar : cockpit de productivité et de focus, 100 % local. L
 
 ## 10. Vue « Conseils »
 
-10.A — adviceFor : règles basées sur les propres données de l'utilisateur — découper les grosses tâches (> 2 h), WIP dépassé, règle des 2 minutes, ≥ 3 interruptions aujourd'hui, rituel de fermeture manquant hier, < 25 min de focus aujourd'hui, meilleure heure d'énergie (bestEnergyHour), Pareto — max 5 conseils, sans bullshit.
+10.A — adviceFor : règles basées sur les propres données de l'utilisateur — découper les grosses tâches (> 2 h), WIP dépassé, règle des 2 minutes, ≥ 3 interruptions aujourd'hui, rituel de fermeture manquant hier, < 25 min de focus aujourd'hui, meilleure heure d'énergie (bestEnergyHour), Pareto — max 5 conseils, sans bullshit + 10 conseils généraux fixes.
 
 ## 11. Comportements transverses
 
@@ -110,11 +110,11 @@ Module de la suite Skouar : cockpit de productivité et de focus, 100 % local. L
 
 14.1 — Minuteurs : lancer un Pomodoro 25/5 (titre d'onglet = temps restant, Espace = start/stop), fin de session → bip + notification + énergie demandée ; interruptions 😵 comptées ; chrono et compte à rebours ; respiration 4-7-8 (barre animée, statique si animations réduites).
 
-14.2 — Aujourd'hui : tâche du jour liée au minuteur (temps réel cumulé dessus) ; checklist 2 colonnes (routines avec compteurs, items du jour, 🧹 Tout effacer) ; rituel de fermeture 🌙 (note du jour, note d'hier affichée le matin) ; rappel 🔔 à l'heure dite (notification locale) ; objectifs de semaine.
+14.2 — Aujourd'hui : tâche du jour liée au minuteur (temps réel cumulé dessus) ; checklist en 2 panneaux (routines avec compteurs, items du jour, 🌅 Nouvelle journée) + encart Énergie du jour (4 smileys) ; rituel de fermeture 🌙 (note du jour, note d'hier affichée le matin) ; rappel 🔔 à l'heure dite (notification locale) ; objectifs de semaine.
 
 14.3 — Kanban : drag & drop entre colonnes, WIP 3 → bandeau d'alerte, édition complète de carte (échéance avec pastilles ⚠️, tags, récurrent, sous-tâches), tri et filtres, import de liste (3 lignes → 3 tâches).
 
-14.4 — Matrice : déplacement de tâches entre quadrants (urgent/important mis à jour), conseil affiché par quadrant.
+14.4 — Matrice : panneaux teintés avec pastille colorée, déplacement de tâches entre quadrants (urgent/important mis à jour), conseil affiché par quadrant.
 
 14.5 — Revue : barres de focus 7 jours, énergie, interruptions, prévu vs réel, Pareto, tendance ▲/▼ ; copie Markdown dans le presse-papiers ; édition/suppression d'une session.
 
@@ -153,4 +153,5 @@ Module de la suite Skouar : cockpit de productivité et de focus, 100 % local. L
 - **C3 — Kanban (réalisé #160)** : §7 (drag & drop, réordo intra-col persisté, WIP 3, édition carte complète avec dates naturelles, tags, récurrent + spawnRecurring, sous-tâches, tris/filtres, import liste, suppression toast Annuler).
 - **C4 — Matrice Eisenhower (réalisé #161)** : §8 (4 quadrants + drag).
 - **C5 — Revue + Conseils (réalisé #162)** : §9 + §10 (barres 7 j, énergie, interruptions, estVsActual, Pareto, weekTrend, reviewSummary + Markdown, goalProgress, sessions éditables, nav semaines ‹›, heatmap 12 mois, adviceFor).
+- **Retours utilisateur (réalisé #164)** : +4 conseils généraux (10 au total) ; checklist du jour en deux panneaux distincts (🔄 Routines / 📌 Aujourd’hui) ; encart **Énergie du jour** à 4 smileys cochable (😫→😄, persisté kv `ck:mood:<jour>`) ; le bouton « Tout effacer » devient **« 🌅 Nouvelle journée »** et efface aussi l’énergie du jour ; matrice : quadrants en panneaux teintés modernes avec pastille colorée (plus de bordure haute).
 - **C6 — Transverses (réalisé #163)** : §11.C palette Ctrl+K (recherche floue `fuzzyRank`, Entrée = exécute), §11.D bruits de couleurs WebAudio brun/rose/blanc (volume réglable, coupés avec le minuteur, silencieux par défaut, persistés kv `ck:noise`), notifications locales (bouton d’autorisation + rappels au tick), raccourcis « ? » complets (Espace, N, Ctrl K, Échap). **Cockpit est complet.**

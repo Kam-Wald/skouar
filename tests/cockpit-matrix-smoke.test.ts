@@ -114,6 +114,7 @@ describe('Cockpit — C4 Matrice Eisenhower (smoke jsdom, CDC §8)', () => {
     expect(quadOf(div, 'Faire maintenant').querySelector('.ck-col-count')?.textContent).toBe('1')
     expect(div.textContent).not.toContain('Déjà faite')
     expect(div.querySelectorAll('.ck-quad').length).toBe(4)
+    expect(div.querySelectorAll('.ck-quad-dot').length).toBe(4)
     await React.act(async () => {
       root.unmount()
     })

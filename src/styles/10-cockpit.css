@@ -618,20 +618,37 @@
 }
 
 .ck-quad-do-now {
-  border-top: 3px solid #ef4444;
+  background: color-mix(in srgb, #ef4444 9%, var(--panel));
+  border-color: color-mix(in srgb, #ef4444 38%, var(--border));
 }
 
 .ck-quad-plan {
-  border-top: 3px solid #3b82f6;
+  background: color-mix(in srgb, #3b82f6 9%, var(--panel));
+  border-color: color-mix(in srgb, #3b82f6 38%, var(--border));
 }
 
 .ck-quad-delegate {
-  border-top: 3px solid #eab308;
+  background: color-mix(in srgb, #eab308 11%, var(--panel));
+  border-color: color-mix(in srgb, #eab308 42%, var(--border));
 }
 
 .ck-quad-drop {
-  border-top: 3px solid var(--muted);
+  background: var(--panel-2);
+  border-style: dashed;
 }
+
+.ck-quad-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex: none;
+  align-self: center;
+}
+
+.ck-quad-do-now .ck-quad-dot { background: #ef4444; }
+.ck-quad-plan .ck-quad-dot { background: #3b82f6; }
+.ck-quad-delegate .ck-quad-dot { background: #eab308; }
+.ck-quad-drop .ck-quad-dot { background: var(--muted); }
 
 .ck-quad-head {
   display: flex;
@@ -1033,16 +1050,29 @@
 .ck-check-cols {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 14px;
+  gap: 12px;
+  align-items: start;
+}
+
+.ck-check-cols > div {
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 10px 12px;
 }
 
 .ck-col-sub {
-  margin: 0 0 6px;
+  margin: 0 0 8px;
   font-size: 11px;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.05em;
   color: var(--muted);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-bottom: 6px;
+  border-bottom: 1px dashed var(--border);
 }
 
 .ck-blank {
@@ -1562,3 +1592,33 @@
   width: 110px;
   accent-color: var(--accent);
 }
+
+/* ===== Retours visuels — encart Énergie du jour ===== */
+
+.ck-mood-row {
+  display: flex;
+  gap: 8px;
+}
+
+.ck-mood {
+  flex: 1;
+  min-width: 44px;
+  min-height: 44px;
+  font-size: 22px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--panel-2);
+  cursor: pointer;
+  transition: transform 0.12s ease, background 0.12s ease, border-color 0.12s ease;
+}
+
+.ck-mood:hover {
+  transform: translateY(-2px);
+}
+
+.ck-mood.active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  transform: scale(1.08);
+}
+
