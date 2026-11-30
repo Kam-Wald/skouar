@@ -102,11 +102,20 @@ export function renderEdit(bmp: ImageBitmap, st: EditState, maxW = 0): HTMLCanva
     w = maxW
     h = Math.round(h * s)
   }
-  const g = frameGeom(w, h, st.frame)
+  const fr = ((st.fineRot ?? 0) * Math.PI) / 180
+  const iw0 = w
+  const ih0 = h
+  let bw = w
+  let bh = h
+  if (fr) {
+    bw = Math.round(Math.abs(w * Math.cos(fr)) + Math.abs(h * Math.sin(fr)))
+    bh = Math.round(Math.abs(w * Math.sin(fr)) + Math.abs(h * Math.cos(fr)))
+  }
+  const g = frameGeom(bw, bh, st.frame)
 
   const off = document.createElement('canvas')
-  off.width = g.iw
-  off.height = g.ih
+  off.width = iw0
+  off.height = ih0
   const octx = off.getContext('2d')!
   octx.filter = cssFilter(st.filter)
   octx.drawImage(bmp, crop.x, crop.y, crop.w, crop.h, 0, 0, g.iw, g.ih)
@@ -179,9 +188,9 @@ export function renderEdit(bmp: ImageBitmap, st: EditState, maxW = 0): HTMLCanva
     ctx.shadowOffsetY = 0
   }
   ctx.translate(g.ix + g.iw / 2, g.iy + g.ih / 2)
-  ctx.rotate((st.rot * Math.PI) / 180)
+  ctx.rotate((st.rot * Math.PI) / 180 + fr)
   ctx.scale(st.flipH ? -1 : 1, st.flipV ? -1 : 1)
-  ctx.drawImage(off, -g.iw / 2, -g.ih / 2)
+  ctx.drawImage(off, -iw0 / 2, -ih0 / 2, iw0, ih0)
   ctx.restore()
   if (tornEdge) {
     jaggedRect(ctx, g.ix, g.iy, g.iw, g.ih, g.edge, seed)

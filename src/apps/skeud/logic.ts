@@ -234,6 +234,7 @@ export interface EditState {
   filter: FilterParams
   frame: FrameParams
   rot: 0 | 90 | 180 | 270
+  fineRot: number
   flipH: boolean
   flipV: boolean
   crop: Rect | null
@@ -241,7 +242,13 @@ export interface EditState {
   layers: Layer[]
 }
 
-export const DEFAULT_EDIT: EditState = { filter: { ...DEFAULT_FILTERS }, frame: { ...DEFAULT_FRAME }, rot: 0, flipH: false, flipV: false, crop: null, size: null, layers: [] }
+export const DEFAULT_EDIT: EditState = { filter: { ...DEFAULT_FILTERS }, frame: { ...DEFAULT_FRAME }, rot: 0, fineRot: 0, flipH: false, flipV: false, crop: null, size: null, layers: [] }
+
+export function fineBounds(w: number, h: number, fineRot: number): { w: number; h: number } {
+  const f = (fineRot * Math.PI) / 180
+  if (!f) return { w, h }
+  return { w: Math.round(Math.abs(w * Math.cos(f)) + Math.abs(h * Math.sin(f))), h: Math.round(Math.abs(w * Math.sin(f)) + Math.abs(h * Math.cos(f))) }
+}
 
 export function outDims(imgW: number, imgH: number, st: EditState): { w: number; h: number } {
   const cw = st.crop ? st.crop.w : imgW
@@ -254,7 +261,8 @@ export function outDims(imgW: number, imgH: number, st: EditState): { w: number;
     w = st.size.w
     h = Math.max(1, Math.round(h * s))
   }
-  const g = frameGeom(w, h, st.frame)
+  const fb = fineBounds(w, h, st.fineRot ?? 0)
+  const g = frameGeom(fb.w, fb.h, st.frame)
   return { w: g.W, h: g.H }
 }
 
@@ -484,3 +492,47 @@ export const layerDims = (l: Layer, iw: number, measure: (text: string, px: numb
 
 export const layerFont = (l: TextLayer, px: number): string =>
   `${l.italic ? 'italic ' : ''}${l.bold ? '700 ' : ''}${Math.max(1, Math.round(px))}px ${l.font}`
+
+// --- SK3 : presets réseaux sociaux, couleurs, ligne, gomme magique ---
+
+export const SOCIAL_PRESETS: { label: string; ratio: number }[] = [
+  { label: 'Couverture Facebook', ratio: 851 / 315 },
+  { label: 'Bannière X / Twitter', ratio: 1500 / 500 },
+  { label: 'Pinterest 2:3', ratio: 2 / 3 },
+  { label: 'Miniature YouTube', ratio: 16 / 9 },
+  { label: 'Publication LinkedIn', ratio: 1200 / 627 },
+  { label: 'Story / Réel 9:16', ratio: 9 / 16 }
+]
+
+export function parseHex(h: string): [number, number, number] | null {
+  const m = /^#?([0-9a-fA-F]{2})([0-9a-fA-F]{2})([0-9a-fA-F]{2})$/.exec(h.trim())
+  if (!m) return null
+  return [parseInt(m[1], 16), parseInt(m[2], 16), parseInt(m[3], 16)]
+}
+
+export const hexOf = (r: number, g: number, b: number): string =>
+  `#${[r, g, b].map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('')}`
+
+export function colorDist(t: [number, number, number], r: number, g: number, b: number): number {
+  return Math.sqrt((t[0] - r) ** 2 + (t[1] - g) ** 2 + (t[2] - b) ** 2)
+}
+
+export function lineAngleDeg(x1: number, y1: number, x2: number, y2: number): number {
+  return (Math.atan2(y2 - y1, x2 - x1) * 180) / Math.PI
+}
+
+export const clampFine = (deg: number): number => Math.max(-45, Math.min(45, deg))
+
+export function eraseMask(data: Uint8ClampedArray, w: number, h: number, tr: number, tg: number, tb: number, tol: number): number {
+  let n = 0
+  const t: [number, number, number] = [tr, tg, tb]
+  for (let i = 0; i < w * h; i++) {
+    const o = i * 4
+    const d = colorDist(t, data[o], data[o + 1], data[o + 2])
+    if (d <= tol) {
+      data[o + 3] = 0
+      n++
+    }
+  }
+  return n
+}

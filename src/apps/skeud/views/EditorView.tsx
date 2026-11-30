@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { notify } from '../../../shared/notify'
 import { useDismiss } from '../../../shared/useDismiss'
-import { DEFAULT_EDIT, fmtBytes, outDims, type EditState } from '../logic'
-import { canvasToBlob, fitScale, loadBitmap, renderEdit } from '../render'
-import { addVersion, loadEdit, putImage, saveEdit, type SkImage } from '../store'
+import { DEFAULT_EDIT, clampFine, fmtBytes, lineAngleDeg, outDims, type EditState } from '../logic'
+import { canvasToBlob, loadBitmap, renderEdit } from '../render'
+import { addVersion, kv, loadEdit, putImage, saveEdit, type SkImage } from '../store'
+import { eraseColor, pickColor } from '../magic'
+import CanvasStage, { type StageAction, type StageMode } from './CanvasStage'
+import AjusterPanel from './AjusterPanel'
 
 interface Props {
   img: SkImage
@@ -12,7 +15,7 @@ interface Props {
 }
 
 const TABS: { id: string; label: string; icon: string; hint: string }[] = [
-  { id: 'ajuster', label: 'Ajuster', icon: '🖼', hint: 'Recadrage, rotation, redressement, gomme magique, pipette, redimension — SK3' },
+  { id: 'ajuster', label: 'Ajuster', icon: '🖼', hint: '' },
   { id: 'filtres', label: 'Filtres', icon: '🎨', hint: '10 réglages fins + Auto + 20 presets + pack grain & analog + Mes presets — SK4' },
   { id: 'cadres', label: 'Cadres', icon: '▭', hint: '30 presets procéduraux + réglages fins — SK4' },
   { id: 'calques', label: 'Calques', icon: '🧩', hint: 'Calques typés image/texte/sticker/forme/masque, poignées sur le canevas — SK5' },
@@ -23,6 +26,7 @@ const freshDefault = (): EditState => ({ ...DEFAULT_EDIT, filter: { ...DEFAULT_E
 
 export default function EditorView({ img, onClose, onSaved }: Props): JSX.Element {
   const [st, setSt] = useState<EditState>(freshDefault())
+  const [src, setSrc] = useState<Blob>(img.blob)
   const [past, setPast] = useState<EditState[]>([])
   const [future, setFuture] = useState<EditState[]>([])
   const [tab, setTab] = useState('ajuster')
@@ -33,58 +37,43 @@ export default function EditorView({ img, onClose, onSaved }: Props): JSX.Elemen
   const [busy, setBusy] = useState(false)
   const [infoOpen, setInfoOpen] = useState(false)
   const [revertUndo, setRevertUndo] = useState<EditState | null>(null)
-  const wrapRef = useRef<HTMLDivElement>(null)
-  const cvRef = useRef<HTMLCanvasElement>(null)
+  const [mode, setMode] = useState<StageMode>('none')
+  const [compare, setCompare] = useState(false)
+  const [comparePos, setComparePos] = useState(50)
+  const [tol, setTol] = useState(24)
+  const [colors, setColors] = useState<string[]>([])
   const revertTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   useDismiss('skimginfo', infoOpen, () => setInfoOpen(false))
 
   useEffect(() => {
     let dead = false
     void loadEdit(img.id).then((e) => {
-      if (!dead) setSt(e)
+      if (!dead) setSt({ ...freshDefault(), ...e })
     })
     setPast([])
     setFuture([])
+    setSrc(img.blob)
+    void kv.loadKV<string[]>('skcolors').then((c) => {
+      if (!dead && c) setColors(c)
+    })
     return () => {
       dead = true
     }
-  }, [img.id])
+  }, [img.id, img.blob])
 
   useEffect(() => {
     const id = setTimeout(() => void saveEdit(img.id, st), 400)
     return () => clearTimeout(id)
   }, [img.id, st])
 
-  useEffect(() => {
-    let dead = false
-    void loadBitmap(img.blob)
-      .then((bmp) => {
-        if (dead) return
-        const off = renderEdit(bmp, st, 1600)
-        const d = outDims(img.w, img.h, st)
-        const wrap = wrapRef.current
-        const maxW = wrap && wrap.clientWidth > 0 ? wrap.clientWidth - 32 : 900
-        const maxH = wrap && wrap.clientHeight > 0 ? wrap.clientHeight - 32 : 600
-        const z = zoom === 'fit' ? fitScale(d.w, d.h, maxW, maxH) : zoom
-        const cv = cvRef.current
-        if (!cv) return
-        cv.width = Math.max(1, Math.round(d.w * z))
-        cv.height = Math.max(1, Math.round(d.h * z))
-        const ctx = cv.getContext('2d')
-        if (ctx) ctx.drawImage(off, 0, 0, cv.width, cv.height)
-        setZoomPct(Math.round(z * 100))
-      })
-      .catch(() => undefined)
-    return () => {
-      dead = true
-    }
-  }, [img, st, zoom])
-
-  const apply = useCallback((next: EditState) => {
-    setPast((p) => [...p, st])
-    setFuture([])
-    setSt(next)
-  }, [st])
+  const apply = useCallback(
+    (next: EditState) => {
+      setPast((p) => [...p, st])
+      setFuture([])
+      setSt(next)
+    },
+    [st]
+  )
 
   const undo = useCallback((): void => {
     setPast((p) => {
@@ -110,7 +99,7 @@ export default function EditorView({ img, onClose, onSaved }: Props): JSX.Elemen
     if (busy) return
     setBusy(true)
     try {
-      const bmp = await loadBitmap(img.blob)
+      const bmp = await loadBitmap(src)
       const off = renderEdit(bmp, st, 0)
       const type = img.type === 'image/jpeg' ? 'image/jpeg' : img.type === 'image/webp' ? 'image/webp' : 'image/png'
       const blob = await canvasToBlob(off, type, 0.92)
@@ -124,7 +113,7 @@ export default function EditorView({ img, onClose, onSaved }: Props): JSX.Elemen
       notify('Échec de l’enregistrement')
     }
     setBusy(false)
-  }, [busy, img, st, onSaved])
+  }, [busy, img, src, st, onSaved])
 
   const revertToOriginal = useCallback((): void => {
     setPast((p) => [...p, st])
@@ -133,8 +122,9 @@ export default function EditorView({ img, onClose, onSaved }: Props): JSX.Elemen
     setRevertUndo(st)
     revertTimer.current = setTimeout(() => setRevertUndo(null), 8000)
     setSt(freshDefault())
+    setSrc(img.blob)
     notify(`${img.name} remise à zéro — l’original est intact 🔒`)
-  }, [img.name, st])
+  }, [img, st])
 
   const undoRevert = useCallback((): void => {
     if (!revertUndo) return
@@ -145,6 +135,31 @@ export default function EditorView({ img, onClose, onSaved }: Props): JSX.Elemen
     if (revertTimer.current) clearTimeout(revertTimer.current)
     notify('Remise à zéro annulée ↩')
   }, [revertUndo])
+
+  const onAction = (a: StageAction): void => {
+    if (a.type === 'crop') {
+      apply({ ...st, crop: a.rect })
+    } else if (a.type === 'line') {
+      const ang = Math.round(clampFine(-lineAngleDeg(a.x1, a.y1, a.x2, a.y2)) * 10) / 10
+      apply({ ...st, fineRot: ang })
+      notify(`Redressé de ${ang}° 📏`)
+    } else if (a.type === 'magic') {
+      void eraseColor(src, a.x, a.y, tol).then(({ blob, erased, total }) => {
+        setSrc(blob)
+        notify(erased > 0 ? `Fond effacé : ${erased}/${total} pixels → PNG transparent 🪄` : 'Aucune teinte proche trouvée — augmente la tolérance')
+      })
+    } else if (a.type === 'pipette') {
+      void pickColor(src, a.x, a.y).then((hex) => {
+        if (navigator.clipboard?.writeText) void navigator.clipboard.writeText(hex).catch(() => undefined)
+        setColors((c) => {
+          const next = [hex, ...c.filter((x) => x !== hex)].slice(0, 8)
+          void kv.saveKV('skcolors', next)
+          return next
+        })
+        notify(`Couleur copiée : ${hex} 💉`)
+      })
+    }
+  }
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
@@ -202,25 +217,58 @@ export default function EditorView({ img, onClose, onSaved }: Props): JSX.Elemen
         </div>
         {ribbonOpen && (
           <div className="sk-ribbon-panel" role="tabpanel" aria-label={`Panneau ${activeTab.label}`}>
-            <p className="sk-hint">
-              <b>{activeTab.label}</b> — {activeTab.hint}
-            </p>
+            {tab === 'ajuster' ? (
+              <AjusterPanel
+                img={img}
+                st={st}
+                apply={apply}
+                mode={mode}
+                setMode={setMode}
+                compare={compare}
+                setCompare={setCompare}
+                tol={tol}
+                setTol={setTol}
+                colors={colors}
+                onCopyColor={(hex) => {
+                  if (navigator.clipboard?.writeText) void navigator.clipboard.writeText(hex).catch(() => undefined)
+                  notify(`Couleur copiée : ${hex} 🎨`)
+                }}
+              />
+            ) : (
+              <p className="sk-hint">
+                <b>{activeTab.label}</b> — {activeTab.hint}
+              </p>
+            )}
           </div>
         )}
       </div>
 
-      <div
-        className="sk-canvas-wrap"
-        ref={wrapRef}
-        onWheel={(e) => {
-          if (e.ctrlKey) {
-            e.preventDefault()
-            setZoom((z) => (z === 'fit' ? 1 : Math.min(4, Math.max(0.25, z * (e.deltaY < 0 ? 1.1 : 0.9)))))
-          }
+      <CanvasStage
+        img={img}
+        src={src}
+        orig={img.orig}
+        st={st}
+        zoom={zoom}
+        mode={mode}
+        compare={compare}
+        comparePos={comparePos}
+        onAction={onAction}
+        onZoom={(z) => {
+          setZoom(z)
+          if (z !== 'fit') setZoomPct(Math.round(z * 100))
         }}
-      >
-        <canvas ref={cvRef} className="sk-canvas" aria-label={`Aperçu édité de ${img.name}`} />
-      </div>
+      />
+      {compare && (
+        <input
+          type="range"
+          min={0}
+          max={100}
+          value={comparePos}
+          aria-label="Position du comparatif avant/après"
+          className="sk-compare-slider"
+          onChange={(e) => setComparePos(Number(e.target.value))}
+        />
+      )}
 
       {revertUndo && (
         <div className="sk-banner" role="status">
@@ -237,13 +285,20 @@ export default function EditorView({ img, onClose, onSaved }: Props): JSX.Elemen
           <button type="button" className="sk-btn mini" aria-label="Zoom ajuster (Fit)" onClick={() => setZoom('fit')}>
             Fit
           </button>
-          <button type="button" className="sk-btn mini" aria-label="Zoom 100 %" onClick={() => setZoom(1)}>
+          <button type="button" className="sk-btn mini" aria-label="Zoom 100 %" onClick={() => { setZoom(1); setZoomPct(100) }}>
             100 %
           </button>
-          <button type="button" className="sk-btn mini" aria-label="Zoom 200 %" onClick={() => setZoom(2)}>
+          <button type="button" className="sk-btn mini" aria-label="Zoom 200 %" onClick={() => { setZoom(2); setZoomPct(200) }}>
             200 %
           </button>
-          <input type="range" min={25} max={400} value={zoom === 'fit' ? zoomPct : Math.round(zoom * 100)} aria-label="Niveau de zoom" onChange={(e) => setZoom(Number(e.target.value) / 100)} />
+          <input
+            type="range"
+            min={25}
+            max={400}
+            value={zoom === 'fit' ? zoomPct : Math.round(zoom * 100)}
+            aria-label="Niveau de zoom"
+            onChange={(e) => { const v = Number(e.target.value) / 100; setZoom(v); setZoomPct(Math.round(v * 100)) }}
+          />
           <span>{zoomPct} %</span>
         </span>
         <span className="sk-hint">{savedAt ? `sauvegardé à ${savedAt}` : 'modifications non enregistrées'}</span>

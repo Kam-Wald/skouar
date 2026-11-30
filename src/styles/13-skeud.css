@@ -973,3 +973,123 @@
   border-color: var(--accent);
   color: #fff;
 }
+
+/* SK3 — outils Ajuster, stage, comparatif */
+.sk-panel-col {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.sk-panel {
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.sk-h3 {
+  margin: 0;
+  font-size: 13px;
+}
+.sk-chip-row {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.sk-chip-btn {
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--text);
+  border-radius: 999px;
+  padding: 8px 12px;
+  min-height: 44px;
+  cursor: pointer;
+  font-size: 13px;
+}
+.sk-chip-btn.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+.sk-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.sk-num {
+  width: 90px;
+}
+.sk-crop-nums {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: end;
+}
+.sk-palette {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.sk-pal-swatch {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  min-width: 64px;
+  min-height: 36px;
+  cursor: pointer;
+  font-size: 11px;
+  color: #fff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
+}
+.sk-stage {
+  position: relative;
+}
+.sk-stage-overlay {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+}
+.sk-canvas-wrap.tool-crop,
+.sk-canvas-wrap.tool-line,
+.sk-canvas-wrap.tool-magic,
+.sk-canvas-wrap.tool-pipette {
+  cursor: crosshair;
+}
+.sk-compare {
+  position: relative;
+}
+.sk-compare-top {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  overflow: hidden;
+  border-right: 2px solid var(--accent);
+}
+.sk-compare-top .sk-canvas {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+.sk-compare-slider {
+  width: min(420px, 80%);
+  margin: 4px auto 0;
+  display: block;
+}
+
+.sk-toast {
+  position: fixed;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 90;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px 16px;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.25);
+  font-size: 14px;
+}
