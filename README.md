@@ -17,7 +17,7 @@ Tes données restent sur ton appareil (IndexedDB + localStorage).
 | Marge 📕 | · pdf | en place (CDC : `docs/cdc-marge.md`) — lecture, recherche Ctrl+F, 9 outils d’annotation + undo/redo, notes de page, signatures, formulaires, gestion des pages, comparaison, fiche de lecture, export/import |
 | Skeud 🖼️ | · photos | en reconstruction |
 | Kod 💻 | · éditeur de code | en reconstruction |
-| Cockpit 🎛️ | · productivité & focus | en reconstruction |
+| Cockpit 🎛️ | · productivité & focus | en place (CDC : `docs/cdc-cockpit.md`) — minuteurs Pomodoro/chrono/respiration, kanban + matrice, revue + conseils, rituels, rappels, export/import JSON |
 | Unvez 📐 | · unités & calcul | convertisseur en place, calculatrices/mémos à venir (`docs/cdc-unvez.md`) |
 | Taol 🧮 | · tableur | en reconstruction |
 | Fichorama 👢 | · fiches & notation | squelette en place (CDC : `docs/cdc-fichorama.md`) |
