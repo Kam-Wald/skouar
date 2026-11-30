@@ -28,6 +28,7 @@ import {
 } from './store'
 import { unzipFiles, type ZipEntry } from '../../shared/zip'
 import { parseSkExport } from './store'
+import EditorView from './views/EditorView'
 
 const meta = apps.find((a) => a.id === 'skeud')!
 
@@ -70,6 +71,9 @@ export default function SkeudApp(): JSX.Element {
   const [undo, setUndo] = useState<Undo | null>(null)
   const [helpOpen, setHelpOpen] = useState(false)
   const [histOpen, setHistOpen] = useState(false)
+  const [editor, setEditor] = useState<string | null>(null)
+  const [tabs, setTabs] = useState<string[]>([])
+  const [pickOpen, setPickOpen] = useState(false)
   const [hist, setHist] = useState<SkVersion[]>([])
   const [dragOver, setDragOver] = useState(false)
   const impRef = useRef<HTMLInputElement>(null)
@@ -78,6 +82,7 @@ export default function SkeudApp(): JSX.Element {
   const undoTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   useDismiss('skhelp', helpOpen, () => setHelpOpen(false))
   useDismiss('skhist', histOpen, () => setHistOpen(false))
+  useDismiss('skpick', pickOpen, () => setPickOpen(false))
 
   const reload = useCallback(async (): Promise<void> => {
     const list = await listImages()
@@ -295,6 +300,22 @@ export default function SkeudApp(): JSX.Element {
     notify(`Version « ${v.label} » restaurée ↩`)
   }
 
+  const openEditor = useCallback((id: string): void => {
+    setTabs((prev) => (prev.includes(id) ? prev : [...prev, id]))
+    setEditor(id)
+  }, [])
+
+  const closeTab = useCallback(
+    (id: string): void => {
+      setTabs((prev) => {
+        const n = prev.filter((t) => t !== id)
+        setEditor((e) => (e === id ? (n[n.length - 1] ?? null) : e))
+        return n
+      })
+    },
+    []
+  )
+
   const visible = imgs
     .filter((i) => !query.trim() || i.name.toLowerCase().includes(query.trim().toLowerCase()))
     .sort((a, b) => (sort === 'name' ? a.name.localeCompare(b.name) : sort === 'size' ? b.size - a.size : b.createdAt - a.createdAt))
@@ -440,7 +461,48 @@ export default function SkeudApp(): JSX.Element {
           </button>
         </div>
       )}
-      {current ? (
+      {editor && imgs.find((i) => i.id === editor) ? (
+        <div className="sk-view">
+          <div className="sk-filetabs" role="tablist" aria-label="Images ouvertes dans l’éditeur">
+            {tabs.map((id) => {
+              const im = imgs.find((i) => i.id === id)
+              if (!im) return null
+              return (
+                <span key={id} className={`sk-filetab${editor === id ? ' active' : ''}`}>
+                  <button type="button" role="tab" aria-selected={editor === id} aria-label={`Onglet fichier ${im.name}`} onClick={() => setEditor(id)}>
+                    {im.name}
+                  </button>
+                  <button type="button" className="sk-btn mini" aria-label={`Fermer l’onglet ${im.name}`} onClick={() => closeTab(id)}>
+                    ✕
+                  </button>
+                </span>
+              )
+            })}
+            <button type="button" className="sk-btn mini" aria-label="Ouvrir une autre image dans un onglet" aria-expanded={pickOpen} onClick={() => setPickOpen((o) => !o)}>
+              +
+            </button>
+          </div>
+          {pickOpen && (
+            <div className="sk-pop" data-pop="skpick" role="dialog" aria-label="Ouvrir une autre image">
+              <h3 className="sk-pop-title">Ouvrir une autre image</h3>
+              {imgs.filter((i) => !tabs.includes(i.id)).length === 0 && <p className="sk-hint">Toutes les images sont déjà ouvertes.</p>}
+              <ul className="sk-list">
+                {imgs
+                  .filter((i) => !tabs.includes(i.id))
+                  .map((im) => (
+                    <li key={im.id} className="sk-hist-row">
+                      <span>{im.name}</span>
+                      <button type="button" className="sk-btn mini" aria-label={`Ouvrir ${im.name} dans un onglet`} onClick={() => { openEditor(im.id); setPickOpen(false) }}>
+                        Ouvrir
+                      </button>
+                    </li>
+                  ))}
+              </ul>
+            </div>
+          )}
+          <EditorView img={imgs.find((i) => i.id === editor)!} onClose={() => setEditor(null)} onSaved={reload} />
+        </div>
+      ) : current ? (
         <div className="sk-view">
           <header className="sk-view-head">
             <h1 className="sk-view-title">🖼 {current.name}</h1>
@@ -449,7 +511,7 @@ export default function SkeudApp(): JSX.Element {
               {current.edited ? ` · modifiée le ${new Date(current.updatedAt).toLocaleDateString('fr-FR')} · original conservé 🔒` : ''}
             </p>
             <div className="sk-actions">
-              <button type="button" className="sk-btn primary" aria-label={`Ouvrir ${current.name} dans l’éditeur`} onClick={() => notify('Éditeur : sous-partie SK2 🛠')}>
+              <button type="button" className="sk-btn primary" aria-label={`Ouvrir ${current.name} dans l’éditeur`} onClick={() => openEditor(current.id)}>
                 🛠 Ouvrir dans l’éditeur
               </button>
               <button type="button" className="sk-btn" aria-label="Historique des versions" aria-expanded={histOpen} onClick={() => void openHistory()}>

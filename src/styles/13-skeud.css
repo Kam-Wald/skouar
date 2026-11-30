@@ -834,3 +834,142 @@
   border-bottom: 1px solid var(--line);
   font-size: 13px;
 }
+
+/* SK2 — éditeur : onglets fichiers, ruban, canevas, barre d'état */
+.sk-filetabs {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.sk-filetab {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  border: 1px solid var(--line);
+  border-radius: 8px 8px 0 0;
+  background: var(--card);
+  padding: 2px 4px 2px 10px;
+}
+.sk-filetab.active {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff;
+}
+.sk-filetab button[role="tab"] {
+  border: none;
+  background: none;
+  color: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  min-height: 36px;
+  padding: 4px 6px;
+}
+.sk-ribbon {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+  overflow: hidden;
+}
+.sk-ribbon-tabs {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+.sk-ribbon-btn {
+  border: 1px solid transparent;
+  background: none;
+  color: var(--text);
+  border-radius: 8px;
+  padding: 8px 14px;
+  min-height: 44px;
+  cursor: pointer;
+  font-size: 14px;
+}
+.sk-ribbon-btn:hover {
+  background: var(--bg);
+}
+.sk-ribbon-btn.active {
+  background: var(--accent);
+  color: #fff;
+}
+.sk-ribbon-panel {
+  padding: 10px 14px;
+  min-height: 44px;
+}
+.sk-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  flex: 1;
+  min-height: 0;
+}
+.sk-ed-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.sk-ed-title {
+  font-size: 18px;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sk-canvas-wrap {
+  flex: 1;
+  min-height: 240px;
+  overflow: auto;
+  background:
+    repeating-conic-gradient(rgba(128, 128, 128, 0.12) 0% 25%, transparent 0% 50%) 0 0 / 22px 22px,
+    var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+.sk-canvas {
+  border-radius: 4px;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.28);
+  max-width: none;
+}
+.sk-status {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+  padding: 6px 12px;
+  font-size: 13px;
+}
+.sk-ed-dims {
+  font-weight: 600;
+}
+.sk-zoom {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.sk-zoom input[type="range"] {
+  width: 110px;
+}
+.sk-status-actions {
+  margin-left: auto;
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+.sk-btn.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
