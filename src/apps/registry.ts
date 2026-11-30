@@ -69,7 +69,8 @@ export const apps: AppMeta[] = [
     description: 'Pilotage de ta journée : minuteurs Pomodoro, suivi du temps, kanban, matrice urgent/important, rituels.',
     tag: 'productivité & focus',
     icon: '🎛️',
-    logo: `${import.meta.env.BASE_URL}app-icons/cockpit.svg`
+    logo: `${import.meta.env.BASE_URL}app-icons/cockpit.svg`,
+    component: lazy(() => import('./cockpit/CockpitApp'))
   },
   {
     id: 'unvez',
