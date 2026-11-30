@@ -709,3 +709,59 @@
 .sr-garde-sec {
   margin-top: 8px;
 }
+
+/* SU6 — recherche, rappels, consultation */
+.sr-search .sr-input {
+  width: 100%;
+}
+.sr-search-hits {
+  margin-top: 6px;
+}
+.sr-search-hit {
+  display: block;
+  width: 100%;
+  text-align: left;
+  background: none;
+  border: none;
+  border-bottom: 1px solid var(--line);
+  padding: 6px 2px;
+  cursor: pointer;
+  color: var(--text);
+  font-size: 12px;
+  min-height: 44px;
+}
+.sr-search-hit:hover {
+  background: var(--card);
+}
+.sr-search-hit mark {
+  background: #fde68a;
+  color: #111;
+  border-radius: 2px;
+  padding: 0 1px;
+}
+.sr-consult {
+  max-width: 760px;
+  width: min(760px, 94vw);
+  max-height: 88vh;
+  overflow: auto;
+}
+.sr-consult-preview {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 10px 14px;
+  max-height: 320px;
+  overflow: auto;
+  margin: 12px 0;
+}
+.sr-consult-files {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px 12px;
+  margin: 10px 0;
+}
+.sr-consult-files legend {
+  font-size: 12px;
+  color: var(--muted);
+  padding: 0 6px;
+}

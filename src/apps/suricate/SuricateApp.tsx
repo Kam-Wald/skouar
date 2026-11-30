@@ -4,7 +4,7 @@ import { notify } from '../../shared/notify'
 import { useDismiss } from '../../shared/useDismiss'
 import { snapshotBeforeImport } from '../../shared/backup'
 import { apps } from '../registry'
-import { dayKey, dueReminders, relDate, upcoming } from './logic'
+import { dayKey, dueReminders, relDate, searchAll, upcoming } from './logic'
 import { exportAll, importAll, kv, listAll, parseSuricateExport, put, seedIfEmpty, uid, type SrAnimal, type SrJournal } from './store'
 import { loadData, type SrData } from './data'
 import AujourdhuiView from './views/AujourdhuiView'
@@ -13,6 +13,10 @@ import SuiviView from './views/SuiviView'
 import SanteView from './views/SanteView'
 import AlimentationView from './views/AlimentationView'
 import SoigneursView from './views/SoigneursView'
+import ConsultView from './parts/ConsultView'
+import { askNotifPermission } from './fx'
+import { tickReminders } from './reminders'
+import type { SrReminder } from './store'
 
 const meta = apps.find((a) => a.id === 'suricate')!
 
@@ -58,10 +62,17 @@ export default function SuricateApp(): JSX.Element {
   const [noteOpen, setNoteOpen] = useState(false)
   const [santeFocus, setSanteFocus] = useState(false)
   const [noteText, setNoteText] = useState('')
+  const [remOpen, setRemOpen] = useState(false)
+  const [remAt, setRemAt] = useState('')
+  const [remMsg, setRemMsg] = useState('')
+  const [query, setQuery] = useState('')
+  const [consultFor, setConsultFor] = useState<string | null>(null)
+  const notifiedRef = useRef<Set<string>>(new Set())
   const impRef = useRef<HTMLInputElement>(null)
   useDismiss('srhelp', helpOpen, () => setHelpOpen(false))
   useDismiss('srquick', quickOpen, () => setQuickOpen(false))
   useDismiss('srnote', noteOpen, () => setNoteOpen(false))
+  useDismiss('srrem', remOpen, () => setRemOpen(false))
 
   const reload = useCallback(async (): Promise<void> => {
     await seedIfEmpty()
@@ -84,10 +95,20 @@ export default function SuricateApp(): JSX.Element {
         e.preventDefault()
         setNoteOpen(true)
       }
+      if (e.key.toLowerCase() === 'r' && !e.ctrlKey && !e.metaKey) {
+        e.preventDefault()
+        setRemOpen(true)
+      }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   })
+
+  useEffect(() => {
+    void tickReminders(notifiedRef.current)
+    const id = setInterval(() => void tickReminders(notifiedRef.current), 30000)
+    return () => clearInterval(id)
+  }, [])
 
   const animals = data?.animals ?? []
   const current = animals.find((a) => a.id === currentId) ?? animals[0] ?? null
@@ -106,6 +127,27 @@ export default function SuricateApp(): JSX.Element {
     setNoteOpen(false)
     notify(`Note enregistrée pour ${current.name} 📝`)
   }, [noteText, current])
+
+  const createReminder = useCallback(async (): Promise<void> => {
+    const msg = remMsg.trim()
+    const at = remAt ? new Date(remAt).getTime() : 0
+    if (!msg || !at || !Number.isFinite(at)) {
+      notify('Choisis un message et une date/heure valides')
+      return
+    }
+    const asked = await kv.loadKV<boolean>('notifAsked')
+    if (!asked) {
+      await askNotifPermission()
+      await kv.saveKV('notifAsked', true)
+    }
+    const r: SrReminder = { id: uid(), at, message: msg, animalId: currentId ?? undefined }
+    await put<SrReminder>('reminders', r)
+    setRemMsg('')
+    setRemAt('')
+    setRemOpen(false)
+    await reload()
+    notify(`Rappel programmé 🔔 (${new Date(at).toLocaleString('fr-FR')})`)
+  }, [remMsg, remAt, currentId, reload])
 
   const doExport = useCallback(async (): Promise<void> => {
     const exp = await exportAll()
@@ -146,6 +188,10 @@ export default function SuricateApp(): JSX.Element {
   const nextDue = upcoming(data.schedules, now, 15)
   const activeView = VIEWS.find((v) => v.id === view) ?? VIEWS[0]
 
+  const hits = query.trim().length >= 2 && data ? searchAll(query, data).slice(0, 12) : []
+  const escRe = (q: string): string => q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const hitView = (type: string): View => (type === 'Événement médical' ? 'sante' : type === 'Alimentation' ? 'alimentation' : 'suivi')
+
   const sidebar = (
     <div className="sr-side">
       <nav className="sr-nav" aria-label="Vues de l’appli">
@@ -162,6 +208,38 @@ export default function SuricateApp(): JSX.Element {
           </button>
         ))}
       </nav>
+      <section className="sr-side-sec sr-search" aria-label="Recherche globale">
+        <h3 className="sr-side-h">Recherche</h3>
+        <input className="sr-input" aria-label="Rechercher dans tout l’historique" placeholder="mot, aliment, note…" value={query} onChange={(e) => setQuery(e.target.value)} />
+        {hits.length > 0 && (
+          <ul className="sr-list sr-search-hits">
+            {hits.map((h, i) => (
+              <li key={i}>
+                <button
+                  type="button"
+                  className="sr-search-hit"
+                  aria-label={`${h.type} : ${h.label} (${h.animal})`}
+                  onClick={() => {
+                    const a = data?.animals.find((x) => x.name === h.animal)
+                    if (a) {
+                      setCurrentId(a.id)
+                      void kv.saveKV('ui:animal', a.id)
+                    }
+                    setView(hitView(h.type))
+                  }}
+                >
+                  <span className="sr-hint">{h.type} · {h.animal}{h.at ? ` · ${relDate(h.at, now)}` : ''}</span>
+                  <br />
+                  {h.excerpt.split(new RegExp('(' + escRe(query.trim()) + ')', 'gi')).map((part, j, arr) => (
+                    <span key={j}>{j % 2 === 1 ? <mark>{part}</mark> : part}{j < arr.length - 1 ? '' : ''}</span>
+                  ))}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        {query.trim().length >= 2 && hits.length === 0 && <p className="sr-hint">Aucun résultat.</p>}
+      </section>
       <section className="sr-side-sec" aria-label="Mes compagnons">
         <h3 className="sr-side-h">Mes compagnons</h3>
         {animals.map((a) => (
@@ -221,6 +299,8 @@ export default function SuricateApp(): JSX.Element {
           <h3 className="sr-pop-title">Raccourcis</h3>
           <ul className="sr-help">
             <li><b>N</b> : nouvelle note de journal rapide</li>
+            <li><b>R</b> : nouveau rappel programmé</li>
+            <li><b>Recherche</b> : champ en haut de la sidebar (tout l’historique)</li>
             <li><b>Échap</b> : ferme les popovers</li>
             <li><b>+</b> (bouton flottant) : peser, noter, checklist, rappel</li>
           </ul>
@@ -249,6 +329,9 @@ export default function SuricateApp(): JSX.Element {
           }}
           onGoSuivi={() => setView('suivi')}
           onNote={() => setNoteOpen(true)}
+          onConsult={() => {
+            if (currentId) setConsultFor(currentId)
+          }}
         />
       ) : view === 'sante' ? (
         <SanteView
@@ -261,6 +344,7 @@ export default function SuricateApp(): JSX.Element {
           }}
           focusSignals={santeFocus}
           onFocusDone={() => setSanteFocus(false)}
+          onConsult={(id) => setConsultFor(id)}
         />
       ) : view === 'alimentation' ? (
         <AlimentationView
@@ -316,7 +400,7 @@ export default function SuricateApp(): JSX.Element {
           <button type="button" className="sr-btn" aria-label="Cocher la checklist du jour" onClick={() => { setQuickOpen(false); setView('suivi') }}>
             ✅ Checklist
           </button>
-          <button type="button" className="sr-btn" aria-label="Nouveau rappel" onClick={() => { setQuickOpen(false); setView('sante') }}>
+          <button type="button" className="sr-btn" aria-label="Nouveau rappel" onClick={() => { setQuickOpen(false); setRemOpen(true) }}>
             🔔 Rappel
           </button>
         </div>
@@ -340,6 +424,42 @@ export default function SuricateApp(): JSX.Element {
               Enregistrer
             </button>
             <button type="button" className="sr-btn" onClick={() => setNoteOpen(false)}>
+              Annuler
+            </button>
+          </div>
+        </div>
+      )}
+      {consultFor && data && <ConsultView data={data} animalId={consultFor} onClose={() => setConsultFor(null)} />}
+      {remOpen && (
+        <div className="sr-pop sr-form" data-pop="srrem" role="dialog" aria-label="Nouveau rappel programmé">
+          <h3 className="sr-pop-title">Rappel</h3>
+          <p className="sr-hint">Notification locale à l’heure dite si l’appli est ouverte (jamais de rappel de médicament, §16.7).</p>
+          <div className="sr-form-grid">
+            <label className="sr-f-lbl">
+              Date et heure
+              <input className="sr-input" aria-label="Date et heure du rappel" type="datetime-local" value={remAt} onChange={(e) => setRemAt(e.target.value)} />
+            </label>
+            <label className="sr-f-lbl">
+              Compagnon
+              <select className="sr-input" aria-label="Compagnon concerné par le rappel" value={currentId ?? ''} onChange={(e) => { setCurrentId(e.target.value || null); void kv.saveKV('ui:animal', e.target.value) }}>
+                {animals.length === 0 && <option value="">Aucun compagnon</option>}
+                {animals.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="sr-f-lbl sr-f-wide">
+              Message
+              <input className="sr-input" aria-label="Message du rappel" autoFocus value={remMsg} onChange={(e) => setRemMsg(e.target.value)} placeholder="ex. Peser Moustique, appeler le véto…" />
+            </label>
+          </div>
+          <div className="sr-pop-actions">
+            <button type="button" className="sr-btn primary" aria-label="Créer le rappel" onClick={() => void createReminder()}>
+              Créer le rappel
+            </button>
+            <button type="button" className="sr-btn" onClick={() => setRemOpen(false)}>
               Annuler
             </button>
           </div>

@@ -14,9 +14,10 @@ interface Props {
   onSelect: (id: string | null) => void
   onGoSuivi: () => void
   onNote: () => void
+  onConsult: () => void
 }
 
-export default function AnimauxView({ data, currentId, reload, onSelect, onGoSuivi, onNote }: Props): JSX.Element {
+export default function AnimauxView({ data, currentId, reload, onSelect, onGoSuivi, onNote, onConsult }: Props): JSX.Element {
   const [formOpen, setFormOpen] = useState(false)
   const [editing, setEditing] = useState<SrAnimal | null>(null)
   const [delUndo, setDelUndo] = useState<{ name: string; animal: SrAnimal; rows: Awaited<ReturnType<typeof animalRowsSnapshot>> } | null>(null)
@@ -110,7 +111,7 @@ export default function AnimauxView({ data, currentId, reload, onSelect, onGoSui
             <button type="button" className="sr-btn danger" aria-label={`Supprimer ${animal.name}`} onClick={() => void removeAnimal(animal)}>
               🗑 Supprimer
             </button>
-            <button type="button" className="sr-btn" aria-label={`Préparer la consultation pour ${animal.name}`} onClick={() => notify('Export consultation : sous-partie SU6 ⭐')}>
+            <button type="button" className="sr-btn" aria-label={`Préparer la consultation pour ${animal.name}`} onClick={onConsult}>
               🩺 Consultation ⭐
             </button>
           </div>

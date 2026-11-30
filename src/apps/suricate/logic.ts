@@ -368,3 +368,112 @@ export function gardePdfLines(
   }
   return lines
 }
+
+const SPARK = ' .:-=+*#%@'
+
+export function sparkline(values: number[]): string {
+  if (!values.length) return ''
+  const min = Math.min(...values)
+  const max = Math.max(...values)
+  const range = max - min || 1
+  return values.map((v) => SPARK[Math.min(SPARK.length - 1, Math.round(((v - min) / range) * (SPARK.length - 1)))]).join('')
+}
+
+export interface ConsultOpts {
+  days: number
+  contextNote: string
+  fileIds: string[]
+}
+
+export function consultPdfLines(
+  animal: { id: string; name: string; species: string; breed?: string; birth?: string; refWeight?: number; summary?: string; alertConfig?: { suddenLossPct?: number; cumulativeLossPct?: number } },
+  d: {
+    medEvents: { id: string; at: number; kind: string; motive?: string; clinic?: string; result?: string; prescription?: string; weightMeasured?: number; nextAppt?: number }[]
+    measures: { id: string; at: number; kind: string; value: number; note?: string }[]
+    treatments: { id: string; name: string; active: boolean; dosage?: string; notes?: string; start: number; end?: number }[]
+    journals: { id: string; at: number; text: string }[]
+    checks: { day: string; results: Record<string, boolean> }[]
+    checkItems: { id: string; animalId: string | null; label: string; critical?: boolean }[]
+    contacts: { name: string; usage: string; phone?: string; priority: number }[]
+    files: { id: string; name: string; kind: string; at: number }[]
+  },
+  opts: ConsultOpts,
+  now = Date.now()
+): Line[] {
+  const lines: Line[] = []
+  const head = (t: string): void => {
+    lines.push({ text: t, size: 15, font: 2, indent: 0, gapBefore: 20 })
+  }
+  const sub = (t: string): void => {
+    lines.push({ text: t, size: 12, font: 2, indent: 6, gapBefore: 8 })
+  }
+  const item = (t: string): void => {
+    lines.push({ text: `- ${t}`, size: 11, font: 1, indent: 12, gapBefore: 3 })
+  }
+  const dstr = (at: number): string => new Date(at).toLocaleDateString('fr-FR')
+  const from = now - opts.days * DAY
+
+  lines.push({ text: `Consultation vétérinaire — ${animal.name}`, size: 20, font: 2, indent: 0, gapBefore: 24, center: true })
+  lines.push({ text: `Édité le ${dstr(now)} — Skouar Suricate (données locales)`, size: 10, font: 1, indent: 0, gapBefore: 6, center: true })
+
+  head('Identité')
+  item(`${animal.name} — ${animal.species}${animal.breed ? ` · ${animal.breed}` : ''}${animal.birth ? ` · ${ageOf(animal.birth, now)}` : ''}`)
+  if (animal.refWeight) item(`poids de référence : ${String(animal.refWeight).replace('.', ',')} kg — alerte si perte > ${animal.alertConfig?.suddenLossPct ?? DEFAULT_ALERT_CONFIG.suddenLossPct} % (brutale) ou > ${animal.alertConfig?.cumulativeLossPct ?? DEFAULT_ALERT_CONFIG.cumulativeLossPct} % (cumulée)`)
+  if (animal.summary) item(`particularités : ${animal.summary}`)
+
+  head('Période et contexte')
+  item(`période couverte : du ${dstr(from)} au ${dstr(now)} (${opts.days} jours)`)
+  item(`note de contexte : ${opts.contextNote.trim() || '—'}`)
+
+  head('Historique médical récent')
+  const evs = d.medEvents.filter((e) => e.at >= from).sort((a, b) => b.at - a.at)
+  if (!evs.length) item('Aucun événement sur la période.')
+  for (const e of evs) {
+    item(`${dstr(e.at)} [${e.kind}] ${e.motive ?? ''}${e.clinic ? ` — ${e.clinic}` : ''}`.trim())
+    if (e.result) item(`   résultat : ${e.result}`)
+    if (e.prescription) item(`   prescription : ${e.prescription}`)
+    if (e.weightMeasured !== undefined) item(`   poids mesuré : ${String(e.weightMeasured).replace('.', ',')} kg`)
+    if (e.nextAppt) item(`   prochain RDV : ${dstr(e.nextAppt)}`)
+  }
+
+  head('Mesures récentes et courbe')
+  const ms = d.measures.filter((m) => m.at >= from).sort((a, b) => a.at - b.at)
+  if (!ms.length) item('Aucune mesure sur la période.')
+  for (const m of ms) {
+    const ref = m.kind === 'poids' ? animal.refWeight : undefined
+    const dp = ref ? deltaPct(m.value, ref) : null
+    item(`${dstr(m.at)} · ${m.kind} : ${String(m.value).replace('.', ',')}${m.kind === 'poids' ? ' kg' : ''}${dp !== null ? ` (${dp > 0 ? '+' : ''}${dp.toFixed(1).replace('.', ',')} % vs réf.)` : ''}${m.note ? ` · ${m.note}` : ''}`)
+  }
+  const poids = ms.filter((m) => m.kind === 'poids').map((m) => m.value)
+  if (poids.length >= 2) {
+    item(`courbe du poids (${poids.length} points, du plus ancien au plus récent) :`)
+    lines.push({ text: sparkline(poids), size: 11, font: 3, indent: 12, gapBefore: 4 })
+    item(`min ${String(Math.min(...poids)).replace('.', ',')} kg — max ${String(Math.max(...poids)).replace('.', ',')} kg`)
+  }
+
+  head('Traitements en cours')
+  const trs = d.treatments.filter((t) => t.active)
+  if (!trs.length) item('Aucun traitement en cours.')
+  for (const t of trs) item(`${t.name}${t.dosage ? ` — ${t.dosage}` : ''} (depuis le ${dstr(t.start)})${t.notes ? ` · ${t.notes}` : ''}`)
+
+  head('Signaux observés récemment')
+  const js = d.journals.filter((j) => j.at >= from).sort((a, b) => b.at - a.at)
+  for (const j of js) item(`${dstr(j.at)} · ${j.text}`)
+  for (const it of d.checkItems.filter((i) => i.critical)) {
+    const relevant = d.checks.filter((c) => (it.animalId ? true : true))
+    const s = criticalStreak(relevant, it.id, now)
+    if (s >= 2) item(`point critique « ${it.label} » décoché ${s} jours de suite`)
+  }
+  if (!js.length) item('Aucune note de journal sur la période.')
+
+  head('Contacts utiles')
+  const cs = [...d.contacts].sort((a, b) => (a.usage === 'urgence' ? 0 : 1) - (b.usage === 'urgence' ? 0 : 1) || a.priority - b.priority)
+  if (!cs.length) item('Aucun contact enregistré.')
+  for (const c of cs) item(`${c.name}${c.usage === 'urgence' ? ' [URGENCE]' : ''}${c.phone ? ` — ${c.phone}` : ''}`)
+
+  head('Pièces jointes incluses')
+  const fs = d.files.filter((f) => opts.fileIds.includes(f.id))
+  if (!fs.length) item('Aucune pièce jointe sélectionnée (téléchargeables depuis la timeline Santé).')
+  for (const f of fs) item(`${f.kind === 'pdf' ? 'PDF' : 'image'} · ${f.name} (${dstr(f.at)})`)
+  return lines
+}
