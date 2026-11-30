@@ -55,6 +55,8 @@ import {
 import TodayView from './views/TodayView'
 import KanbanView from './views/KanbanView'
 import MatrixView from './views/MatrixView'
+import ReviewView from './views/ReviewView'
+import AdviceView from './views/AdviceView'
 
 export type ViewId = 'today' | 'kanban' | 'matrix' | 'review' | 'advice'
 
@@ -683,6 +685,10 @@ export default function CockpitApp(): JSX.Element {
           <KanbanView ctx={ctx} />
         ) : view === 'matrix' ? (
           <MatrixView ctx={ctx} />
+        ) : view === 'review' ? (
+          <ReviewView ctx={ctx} />
+        ) : view === 'advice' ? (
+          <AdviceView ctx={ctx} />
         ) : (
           <section className="ck-empty" aria-label={`Vue ${current.label}`}>
             <div className="ck-empty-icon" aria-hidden>

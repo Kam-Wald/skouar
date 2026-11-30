@@ -34,7 +34,12 @@ import {
   resumeTimer,
   frogSuggestion,
   parseDueInput,
-  moveTask
+  moveTask,
+  addDaysKey,
+  weekDaysOf,
+  weekTrendOf,
+  heatmapDays,
+  heatLevel
 } from '../src/apps/cockpit/logic'
 
 const at = (y: number, m: number, d: number, h = 10): number => new Date(y, m - 1, d, h, 0, 0).getTime()
@@ -468,5 +473,42 @@ describe('C3 : dates naturelles + drag & drop kanban', () => {
       { title: 'z', createdAt: 2, order: 1024 }
     ]
     expect(sortTasks(tasks as never, 'order', today).map((t) => t.title)).toEqual(['y', 'z', 'x'])
+  })
+})
+
+describe('C5 : navigation de semaines + heatmap', () => {
+  it('addDaysKey / weekDaysOf', () => {
+    expect(addDaysKey('2025-06-10', 1)).toBe('2025-06-11')
+    expect(addDaysKey('2025-06-30', 3)).toBe('2025-07-03')
+    expect(addDaysKey('2025-01-01', -1)).toBe('2024-12-31')
+    expect(weekDaysOf('2025-06-09')).toEqual(['2025-06-09', '2025-06-10', '2025-06-11', '2025-06-12', '2025-06-13', '2025-06-14', '2025-06-15'])
+  })
+  it('weekTrendOf compare la semaine affichée à la précédente', () => {
+    const sessions = [
+      { kind: 'focus', actualSec: 6000, at: at(2025, 6, 10, 9) },
+      { kind: 'focus', actualSec: 3000, at: at(2025, 6, 3, 9) }
+    ]
+    const t = weekTrendOf(sessions, '2025-06-09')
+    expect(t).toEqual({ thisMin: 100, prevMin: 50, pct: 100 })
+    const t2 = weekTrendOf(sessions, '2025-06-02')
+    expect(t2).toEqual({ thisMin: 50, prevMin: 0, pct: null })
+  })
+  it('heatmapDays : n jours glissants terminant à endDay, focus uniquement', () => {
+    const sessions = [
+      { kind: 'focus', actualSec: 1800, at: at(2025, 6, 10, 9) },
+      { kind: 'pause', actualSec: 9999, at: at(2025, 6, 10, 10) }
+    ]
+    const hm = heatmapDays(sessions, '2025-06-10', 7)
+    expect(hm.length).toBe(7)
+    expect(hm[6]).toEqual({ day: '2025-06-10', min: 30 })
+    expect(hm[0]).toEqual({ day: '2025-06-04', min: 0 })
+  })
+  it('heatLevel 0..4 selon le ratio au max', () => {
+    expect(heatLevel(0, 100)).toBe(0)
+    expect(heatLevel(10, 100)).toBe(1)
+    expect(heatLevel(30, 100)).toBe(2)
+    expect(heatLevel(60, 100)).toBe(3)
+    expect(heatLevel(90, 100)).toBe(4)
+    expect(heatLevel(50, 0)).toBe(0)
   })
 })

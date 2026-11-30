@@ -508,3 +508,29 @@ export function moveTask<T extends { id: string; col: string; order?: number; do
     return o === undefined ? t : { ...t, order: o }
   })
 }
+
+export const addDaysKey = (day: string, n: number): string => {
+  const [y, m, d] = day.split('-').map(Number)
+  return dayKey(new Date(y, m - 1, d + n))
+}
+
+export const weekDaysOf = (weekStart: string): string[] => Array.from({ length: 7 }, (_, i) => addDaysKey(weekStart, i))
+
+export function weekTrendOf(sessions: SessLike[], weekStart: string): { thisMin: number; prevMin: number; pct: number | null } {
+  const thisMin = focusByDay(sessions, weekDaysOf(weekStart)).reduce((a, d) => a + d.min, 0)
+  const prevMin = focusByDay(sessions, weekDaysOf(addDaysKey(weekStart, -7))).reduce((a, d) => a + d.min, 0)
+  return { thisMin: Math.round(thisMin), prevMin: Math.round(prevMin), pct: prevMin > 0 ? Math.round(((thisMin - prevMin) / prevMin) * 100) : null }
+}
+
+export function heatmapDays(sessions: SessLike[], endDay: string, n = 365): { day: string; min: number }[] {
+  return focusByDay(sessions, Array.from({ length: n }, (_, i) => addDaysKey(endDay, i - (n - 1))))
+}
+
+export const heatLevel = (min: number, max: number): number => {
+  if (min <= 0 || max <= 0) return 0
+  const r = min / max
+  if (r > 0.75) return 4
+  if (r > 0.5) return 3
+  if (r > 0.25) return 2
+  return 1
+}
