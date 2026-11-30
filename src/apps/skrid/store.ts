@@ -2,6 +2,7 @@ import { registerDb, uid } from '../../shared/db'
 export { uid }
 import Dexie, { type Table } from 'dexie'
 import { pushVersion as pushVersionList, type SkridVersion } from './versions'
+import type { SkridTabs } from './tabs'
 
 export interface SkridDoc {
   id: string
@@ -62,6 +63,7 @@ export interface SkridState {
   pdfNumTop?: boolean
   pdfNumBottom?: boolean
   pdf?: SkridPdfOpts
+  tabs?: SkridTabs
 }
 
 interface KvRow {

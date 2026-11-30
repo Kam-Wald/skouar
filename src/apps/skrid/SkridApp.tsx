@@ -25,6 +25,7 @@ import {
   type SkridState
 } from './store'
 import type { ImportResult } from './import'
+import { closeTab, nextAfterClose, openTab, reopenTab, reorderTab, tabsOf, togglePinTab } from './tabs'
 import DocumentView from './views/DocumentView'
 import EccrivainView from './views/EcrivainView'
 import StatsView from './views/StatsView'
@@ -45,6 +46,7 @@ export default function SkridApp(): JSX.Element {
   const [bookId, setBookId] = useState<string | null>(null)
   const [confirmDelBook, setConfirmDelBook] = useState(false)
   const [delBookUndo, setDelBookUndo] = useState<{ id: string; title: string; state: SkridState } | null>(null)
+  const [dirty, setDirty] = useState<Record<string, boolean>>({})
   const snappedRef = useRef<Map<string, string>>(new Map())
   const verTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const delBookTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -64,7 +66,7 @@ export default function SkridApp(): JSX.Element {
       setBookId(currentBookId)
     })
     void loadSkrid().then((s) => {
-      setSt(s)
+      setSt(s.currentId ? { ...s, tabs: openTab(tabsOf(s.tabs), s.currentId) } : s)
       setTitleDraft(s.bookTitle)
     })
     void loadSkridHistory().then((h) => {
@@ -101,7 +103,10 @@ export default function SkridApp(): JSX.Element {
   useEffect(() => {
     if (!st) return
     const t = setTimeout(() => {
-  void saveSkrid(st).then(() => setSavedAt(Date.now()))
+      void saveSkrid(st).then(() => {
+        setSavedAt(Date.now())
+        setDirty({})
+      })
     }, 200)
     return () => clearTimeout(t)
   }, [st])
@@ -127,6 +132,7 @@ export default function SkridApp(): JSX.Element {
   const setState = useCallback((fn: (s: SkridState) => SkridState) => setSt((s) => (s ? fn(s) : s)), [])
 
   const updateDoc = useCallback((id: string, patch: Partial<SkridDoc>) => {
+    if ('content' in patch) setDirty((d) => ({ ...d, [id]: true }))
     setSt((s) => (s ? { ...s, docs: s.docs.map((d) => (d.id === id ? { ...d, ...patch, updatedAt: Date.now() } : d)) } : s))
   }, [])
 
@@ -166,7 +172,7 @@ export default function SkridApp(): JSX.Element {
       const n = s.docs.filter((d) => !d.kind && /^Page \d+$/.test(d.title)).length + 1
       const d = createDoc(`Page ${n}`)
       d.content = '<p></p>'
-      return { ...s, docs: [...s.docs, d], currentId: d.id }
+      return { ...s, docs: [...s.docs, d], currentId: d.id, tabs: openTab(tabsOf(s.tabs), d.id) }
     })
     notify('Nouvelle page créée 📄')
   }, [])
@@ -175,11 +181,33 @@ export default function SkridApp(): JSX.Element {
     (id: string) => {
       const cur = stRef.current?.docs.find((d) => d.id === stRef.current?.currentId)
       if (cur) snapDoc(cur.id, cur.title, cur.content)
-      setSt((s) => (s ? { ...s, currentId: id } : s))
+      setSt((s) => (s ? { ...s, currentId: id, tabs: openTab(tabsOf(s.tabs), id) } : s))
       setView('doc')
     },
     [snapDoc]
   )
+
+  const closeTabCb = useCallback((id: string): void => {
+    setSt((s) => {
+      if (!s) return s
+      const t = tabsOf(s.tabs)
+      const nextId = nextAfterClose(t, id, s.currentId)
+      return { ...s, currentId: s.currentId === id ? nextId : s.currentId, tabs: closeTab(t, id) }
+    })
+  }, [])
+
+  const pinTabCb = useCallback((id: string): void => {
+    setSt((s) => (s ? { ...s, tabs: togglePinTab(tabsOf(s.tabs), id) } : s))
+  }, [])
+
+  const reorderTabsCb = useCallback((fromId: string, toId: string): void => {
+    setSt((s) => (s ? { ...s, tabs: reorderTab(tabsOf(s.tabs), fromId, toId) } : s))
+  }, [])
+
+  const reopenTabCb = useCallback((id: string): void => {
+    setSt((s) => (s ? { ...s, currentId: id, tabs: reopenTab(tabsOf(s.tabs), id) } : s))
+    setView('doc')
+  }, [])
 
   const renameBookCb = useCallback(() => {
     setSt((s) => {
@@ -473,6 +501,12 @@ export default function SkridApp(): JSX.Element {
           openDoc={openDoc}
           setState={setState}
           onImport={onImport}
+          tabs={st.tabs}
+          dirty={dirty}
+          onCloseTab={closeTabCb}
+          onPinTab={pinTabCb}
+          onReorderTabs={reorderTabsCb}
+          onReopenTab={reopenTabCb}
         />
       ) : view === 'ecrivain' ? (
         <EccrivainView state={st} updateDoc={updateDoc} setState={setState} openDoc={openDoc} />

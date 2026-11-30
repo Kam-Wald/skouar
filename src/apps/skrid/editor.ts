@@ -75,3 +75,62 @@ export const FONT_SIZES_PX = [10, 11, 12, 13, 14, 15, 16, 18, 20, 24, 28, 32, 40
 
 export const fmtClock = (ts: number): string =>
   new Date(ts).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
+
+export function searchInHtml(html: string, q: string, opts: FindOpts = {}): number {
+  const query = q.trim()
+  if (!query) return 0
+  const div = document.createElement('div')
+  div.innerHTML = html
+  const re = findRe(query, opts)
+  let count = 0
+  const walker = document.createTreeWalker(div, NodeFilter.SHOW_TEXT)
+  let node = walker.nextNode() as Text | null
+  while (node) {
+    const text = node.nodeValue ?? ''
+    re.lastIndex = 0
+    while (re.exec(text)) count++
+    node = walker.nextNode() as Text | null
+  }
+  return count
+}
+
+export function replaceInHtml(html: string, q: string, repl: string, opts: FindOpts = {}): { html: string; count: number } {
+  const query = q.trim()
+  if (!query) return { html, count: 0 }
+  const div = document.createElement('div')
+  div.innerHTML = html
+  const re = findRe(query, opts)
+  let count = 0
+  const walker = document.createTreeWalker(div, NodeFilter.SHOW_TEXT)
+  const todo: Text[] = []
+  let node = walker.nextNode() as Text | null
+  while (node) {
+    todo.push(node)
+    node = walker.nextNode() as Text | null
+  }
+  for (const t of todo) {
+    const text = t.nodeValue ?? ''
+    re.lastIndex = 0
+    if (!re.test(text)) continue
+    re.lastIndex = 0
+    t.nodeValue = text.replace(re, () => {
+      count++
+      return repl
+    })
+  }
+  return { html: div.innerHTML, count }
+}
+
+export interface BookHit {
+  id: string
+  title: string
+  count: number
+}
+
+export function searchBook(docs: { id: string; title: string; content: string }[], q: string, opts: FindOpts = {}): BookHit[] {
+  const query = q.trim()
+  if (!query) return []
+  return docs
+    .map((d) => ({ id: d.id, title: d.title, count: searchInHtml(d.content, query, opts) }))
+    .filter((h) => h.count > 0)
+}
