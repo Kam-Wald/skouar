@@ -375,3 +375,67 @@ export function reviewMarkdown(input: {
   L.push('')
   return L.join('\n')
 }
+
+
+export type TimerMode = 'pomodoro' | 'countdown' | 'chrono' | 'breath'
+
+export interface TimerSnap {
+  mode: TimerMode
+  running: boolean
+  label: string
+  endAt: number
+  totalSec: number
+  plan: PomSegment[]
+  segIdx: number
+  cycles: number
+  phaseIdx: number
+  taskId: string
+  chronoStart: number
+}
+
+export function snapTimer(
+  s: { mode: TimerMode; running: boolean; label: string; remaining: number; total: number; endAt: number; plan: PomSegment[]; segIdx: number; cycles: number; phaseIdx: number; taskId: string; chronoStart: number },
+  now = Date.now()
+): TimerSnap {
+  return {
+    mode: s.mode,
+    running: s.running,
+    label: s.label,
+    endAt: s.mode === 'chrono' ? 0 : s.endAt,
+    totalSec: s.total,
+    plan: s.plan,
+    segIdx: s.segIdx,
+    cycles: s.cycles,
+    phaseIdx: s.phaseIdx,
+    taskId: s.taskId,
+    chronoStart: s.mode === 'chrono' ? s.chronoStart || now : 0
+  }
+}
+
+export function resumeTimer(
+  snap: TimerSnap,
+  now = Date.now()
+): { snap: TimerSnap; remaining: number; expired: boolean } | null {
+  if (!snap.running) return null
+  if (snap.mode === 'chrono') {
+    return { snap, remaining: Math.max(0, Math.round((now - snap.chronoStart) / 1000)), expired: false }
+  }
+  const remaining = Math.max(0, Math.round((snap.endAt - now) / 1000))
+  return { snap, remaining, expired: remaining <= 0 }
+}
+
+export function frogSuggestion(
+  tasks: { id: string; title: string; col: string; value?: number; urgent?: boolean; important?: boolean; createdAt?: number }[]
+): { id: string; title: string } | null {
+  const open = tasks.filter((t) => t.col !== 'done')
+  if (!open.length) return null
+  const sorted = [...open].sort(
+    (a, b) =>
+      (b.value ?? 0) - (a.value ?? 0) ||
+      (b.urgent ? 1 : 0) - (a.urgent ? 1 : 0) ||
+      (b.important ? 1 : 0) - (a.important ? 1 : 0) ||
+      (a.createdAt ?? 0) - (b.createdAt ?? 0)
+  )
+  const best = sorted[0]
+  return best ? { id: best.id, title: best.title } : null
+}

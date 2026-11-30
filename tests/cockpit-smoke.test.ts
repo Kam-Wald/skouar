@@ -95,17 +95,17 @@ describe('Cockpit — coquille C1 (smoke jsdom, CDC §1/§4/§11.A/§13)', () =>
     const h1 = div.querySelector('.ck-view-title')
     expect(h1?.textContent).toContain('Aujourd’hui')
     expect(div.querySelector('.ck-view-sub')?.textContent).toContain('Minuteurs')
-    expect(div.querySelector('.ck-empty')).toBeTruthy()
-    expect(div.querySelector('.ck-empty-title')?.textContent).toContain('Rien de lancé')
+    expect(div.querySelector('.ck-timer-card')).toBeTruthy()
+    expect(div.querySelector('.ck-empty')).toBeFalsy()
 
-    const expected: [string, string][] = [
-      ['Vue Kanban', 'Kanban'],
-      ['Vue Matrice', 'Matrice'],
-      ['Vue Revue', 'Revue'],
-      ['Vue Conseils', 'Conseils'],
-      ['Vue Aujourd’hui', 'Aujourd’hui']
+    const expected: [string, string, string][] = [
+      ['Vue Kanban', 'Kanban', 'Aucune tâche'],
+      ['Vue Matrice', 'Matrice', 'Matrice vide'],
+      ['Vue Revue', 'Revue', 'Pas encore de données'],
+      ['Vue Conseils', 'Conseils', 'Pas encore de conseil'],
+      ['Vue Aujourd’hui', 'Aujourd’hui', '']
     ]
-    for (const [label, title] of expected) {
+    for (const [label, title, emptyTitle] of expected) {
       await click(React, btn(div, label)!)
       await flush(React, 40)
       expect(div.querySelector('.ck-view-title')?.textContent).toContain(title)
@@ -113,6 +113,11 @@ describe('Cockpit — coquille C1 (smoke jsdom, CDC §1/§4/§11.A/§13)', () =>
       expect(active.classList.contains('active')).toBe(true)
       expect(active.getAttribute('aria-current')).toBe('page')
       expect(btn(div, 'Vue Aujourd’hui')!.getAttribute('aria-current')).toBe(label === 'Vue Aujourd’hui' ? 'page' : null)
+      if (emptyTitle) {
+        expect(div.querySelector('.ck-empty-title')?.textContent).toContain(emptyTitle)
+      } else {
+        expect(div.querySelector('.ck-timer-card')).toBeTruthy()
+      }
     }
     await unmount(React, root, div)
   }, 25000)

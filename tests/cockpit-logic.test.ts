@@ -29,7 +29,10 @@ import {
   weekTrend,
   sortTasks,
   filterTasks,
-  reviewMarkdown
+  reviewMarkdown,
+  snapTimer,
+  resumeTimer,
+  frogSuggestion
 } from '../src/apps/cockpit/logic'
 
 const at = (y: number, m: number, d: number, h = 10): number => new Date(y, m - 1, d, h, 0, 0).getTime()
@@ -354,5 +357,44 @@ describe('v3 : compteurs, tendance, tri, markdown', () => {
     expect(md).toContain('2 interruption(s)')
     expect(md).toContain('Rapport — ★5 (80 % cumulé)')
     expect(md).toContain('45 min réelles pour 60 min prévus')
+  })
+})
+
+describe('C2 : persistance du minuteur + grenouille', () => {
+  const base = { mode: 'countdown' as const, running: true, label: 'Compte à rebours', remaining: 754, total: 1500, endAt: 1_000_000 + 754_000, plan: [], segIdx: 0, cycles: 0, phaseIdx: 0, taskId: 't1', chronoStart: 0 }
+  it('snapTimer fige endAt (hors chrono) et chronoStart (chrono)', () => {
+    const s1 = snapTimer(base, 1_000_000)
+    expect(s1.endAt).toBe(base.endAt)
+    expect(s1.chronoStart).toBe(0)
+    const s2 = snapTimer({ ...base, mode: 'chrono', remaining: 0, endAt: 999 }, 5000)
+    expect(s2.endAt).toBe(0)
+    expect(s2.chronoStart).toBe(5000)
+  })
+  it('resumeTimer recalcule le restant depuis endAt, jamais négatif', () => {
+    const snap = snapTimer(base, 1_000_000)
+    const r1 = resumeTimer(snap, 1_000_000)
+    expect(r1?.remaining).toBe(754)
+    expect(r1?.expired).toBe(false)
+    const r2 = resumeTimer(snap, 1_000_000 + 754_000)
+    expect(r2?.remaining).toBe(0)
+    expect(r2?.expired).toBe(true)
+    const r3 = resumeTimer(snap, 1_000_000 + 999_000)
+    expect(r3?.remaining).toBe(0)
+  })
+  it('resumeTimer chrono : écoulé depuis chronoStart ; null si arrêté', () => {
+    const snap = snapTimer({ ...base, mode: 'chrono', remaining: 0, endAt: 0, chronoStart: 100 }, 100)
+    expect(resumeTimer(snap, 100 + 65_000)?.remaining).toBe(65)
+    expect(resumeTimer({ ...snap, running: false }, 99999)).toBeNull()
+  })
+  it('frogSuggestion : meilleure tâche ouverte (valeur, urgent, important), ignore done', () => {
+    const tasks = [
+      { id: 'a', title: 'A', col: 'done', value: 5, createdAt: 1 },
+      { id: 'b', title: 'B', col: 'todo', value: 2, createdAt: 2 },
+      { id: 'c', title: 'C', col: 'doing', value: 5, urgent: true, createdAt: 3 }
+    ]
+    expect(frogSuggestion(tasks)?.id).toBe('c')
+    expect(frogSuggestion(tasks.filter((t) => t.col !== 'done' && t.id !== 'c'))?.id).toBe('b')
+    expect(frogSuggestion([])).toBeNull()
+    expect(frogSuggestion([{ id: 'x', title: 'X', col: 'done' }])).toBeNull()
   })
 })
