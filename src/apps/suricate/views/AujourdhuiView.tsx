@@ -9,9 +9,10 @@ interface Props {
   reload: () => Promise<void>
   onOpenAnimal: (id: string) => void
   onGoView: (v: 'animaux' | 'suivi' | 'sante') => void
+  onGoSignals: () => void
 }
 
-export default function AujourdhuiView({ data, reload, onOpenAnimal, onGoView }: Props): JSX.Element {
+export default function AujourdhuiView({ data, reload, onOpenAnimal, onGoView, onGoSignals }: Props): JSX.Element {
   const now = Date.now()
   const today = dayKey(new Date(now))
   const [, force] = useState(0)
@@ -95,10 +96,10 @@ export default function AujourdhuiView({ data, reload, onOpenAnimal, onGoView }:
             key={a.animalId}
             type="button"
             className="sr-banner red sr-banner-btn"
-            aria-label={`Alerte poids pour ${a.name} : perte ${Math.abs(a.pct)} pourcent ${a.kind} — voir la fiche`}
-            onClick={() => onOpenAnimal(a.animalId)}
+            aria-label={`Alerte poids pour ${a.name} : perte ${Math.abs(a.pct)} pourcent ${a.kind} — voir les signaux « quand appeler »`}
+            onClick={() => onGoSignals()}
           >
-            🚨 <b>{a.name}</b> : perte de poids {a.kind} de {Math.abs(a.pct)} % — appeler le soigneur (voir la fiche → signaux)
+            🚨 <b>{a.name}</b> : perte de poids {a.kind} de {Math.abs(a.pct)} % — appeler le soigneur (voir « quand appeler » →)
           </button>
         ))}
       {criticalBanners.map((c, i) => (

@@ -10,6 +10,7 @@ import { loadData, type SrData } from './data'
 import AujourdhuiView from './views/AujourdhuiView'
 import AnimauxView from './views/AnimauxView'
 import SuiviView from './views/SuiviView'
+import SanteView from './views/SanteView'
 
 const meta = apps.find((a) => a.id === 'suricate')!
 
@@ -53,6 +54,7 @@ export default function SuricateApp(): JSX.Element {
   const [helpOpen, setHelpOpen] = useState(false)
   const [quickOpen, setQuickOpen] = useState(false)
   const [noteOpen, setNoteOpen] = useState(false)
+  const [santeFocus, setSanteFocus] = useState(false)
   const [noteText, setNoteText] = useState('')
   const impRef = useRef<HTMLInputElement>(null)
   useDismiss('srhelp', helpOpen, () => setHelpOpen(false))
@@ -193,6 +195,9 @@ export default function SuricateApp(): JSX.Element {
         ))}
       </section>
       <section className="sr-side-sec sr-side-actions">
+        <button type="button" className="sr-btn sr-btn-alert" aria-label="Signaux d’alerte « quand appeler le soigneur »" onClick={() => { setSanteFocus(true); setView('sante') }}>
+          🚨 Quand appeler ?
+        </button>
         <button type="button" className="sr-btn" aria-label="Exporter les données (JSON)" onClick={() => void doExport()}>
           💾 Exporter (JSON)
         </button>
@@ -229,6 +234,7 @@ export default function SuricateApp(): JSX.Element {
             setView('animaux')
           }}
           onGoView={(v) => setView(v)}
+          onGoSignals={() => { setSanteFocus(true); setView('sante') }}
         />
       ) : view === 'animaux' ? (
         <AnimauxView
@@ -241,6 +247,18 @@ export default function SuricateApp(): JSX.Element {
           }}
           onGoSuivi={() => setView('suivi')}
           onNote={() => setNoteOpen(true)}
+        />
+      ) : view === 'sante' ? (
+        <SanteView
+          data={data}
+          currentId={currentId}
+          reload={reload}
+          onSelect={(id) => {
+            setCurrentId(id)
+            void kv.saveKV('ui:animal', id)
+          }}
+          focusSignals={santeFocus}
+          onFocusDone={() => setSanteFocus(false)}
         />
       ) : view === 'suivi' ? (
         <SuiviView

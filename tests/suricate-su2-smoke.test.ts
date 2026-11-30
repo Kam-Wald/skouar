@@ -182,10 +182,11 @@ describe('Suricate — SU2 (smoke jsdom, CDC §6/§7)', () => {
     expect(todayCheck).toBeTruthy()
     const itemId = (await store.listAll<store.SrCheckItem>('checkItems')).find((i) => i.label === 'Appétit normal')!.id
     expect(todayCheck!.results[itemId]).toBe(true)
-    // clic bandeau rouge → fiche animal
+    // clic bandeau rouge → signaux « quand appeler » (CDC §6.A)
     await click(React, red!)
     await flush(React, 300)
-    expect(div.querySelector('.sr-view-title')!.textContent).toContain('Moustique')
+    expect(div.querySelector('.sr-view-title')!.textContent).toContain('Santé')
+    expect(div.textContent).toContain('Perte de poids brutale')
     await React.act(async () => {
       root.unmount()
     })
