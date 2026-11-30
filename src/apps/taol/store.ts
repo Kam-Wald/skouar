@@ -152,3 +152,58 @@ export function saveWorkbookDebounced(wb: Workbook): void {
       })
   }, 400)
 }
+
+export async function renameWorkbook(id: string, name: string): Promise<void> {
+  const wb = await kv.loadKV<Workbook>(wbKey(id))
+  if (wb) await kv.saveKV(wbKey(id), { ...wb, name: name.trim() || wb.name, updatedAt: Date.now() })
+}
+
+export async function duplicateWorkbook(id: string): Promise<Workbook | null> {
+  const wb = await kv.loadKV<Workbook>(wbKey(id))
+  if (!wb) return null
+  const copy: Workbook = JSON.parse(JSON.stringify(wb)) as Workbook
+  copy.id = uid()
+  copy.name = `${wb.name} — copie`
+  copy.createdAt = Date.now()
+  copy.updatedAt = Date.now()
+  await kv.saveKV(wbKey(copy.id), copy)
+  const order = ((await kv.loadKV<string[]>(ORDER_KEY)) ?? []).concat(copy.id)
+  await kv.saveKV(ORDER_KEY, order)
+  return copy
+}
+
+export async function importWorkbook(wb: Workbook): Promise<Workbook> {
+  const order = ((await kv.loadKV<string[]>(ORDER_KEY)) ?? []).concat(wb.id)
+  await kv.saveKV(wbKey(wb.id), wb)
+  await kv.saveKV(ORDER_KEY, order)
+  return wb
+}
+
+const versionsKey = (wbId: string): string => `taol:versions:${wbId}`
+const preRestoreKey = (wbId: string): string => `taol:preRestore:${wbId}`
+
+export interface StoredVersion {
+  at: number
+  label: string
+  wb: Workbook
+}
+
+export async function listVersions(wbId: string): Promise<StoredVersion[]> {
+  const v = (await kv.loadKV<StoredVersion[]>(versionsKey(wbId))) ?? []
+  return Array.isArray(v) ? v : []
+}
+
+export async function pushVersion(wbId: string, wb: Workbook, label = 'modification'): Promise<void> {
+  const cur = await listVersions(wbId)
+  const next = [...cur, { at: Date.now(), label, wb: JSON.parse(JSON.stringify(wb)) as Workbook }].slice(-50)
+  await kv.saveKV(versionsKey(wbId), next)
+}
+
+export async function savePreRestore(wbId: string, wb: Workbook): Promise<void> {
+  await kv.saveKV(preRestoreKey(wbId), { at: Date.now(), label: 'avant restauration', wb: JSON.parse(JSON.stringify(wb)) as Workbook })
+}
+
+export async function loadPreRestore(wbId: string): Promise<StoredVersion | null> {
+  const v = await kv.loadKV<StoredVersion>(preRestoreKey(wbId))
+  return v && v.wb ? v : null
+}
