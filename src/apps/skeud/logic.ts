@@ -793,3 +793,20 @@ export function addUserPreset(list: UserPreset[], id: string, label: string, fil
   const key = presetKey(filter)
   return [{ id, label: clean, filter: { ...filter } }, ...list.filter((p) => p.label !== clean && presetKey(p.filter) !== key)].slice(0, max)
 }
+
+// --- SK6 : export (formats mémorisés, WebM), lot ZIP, montage ---
+
+export interface ExpPref {
+  type: string
+  quality: number
+}
+
+export const DEFAULT_EXPPREF: ExpPref = { type: 'image/png', quality: 0.92 }
+
+export const webmSupported = (): boolean => typeof MediaRecorder !== 'undefined'
+
+export const batchZipName = (n: number): string => `skeud-lot-${n}images.zip`
+
+export const webmName = (name: string): string => exportName(name, 'webm')
+
+export const montageFileName = (n: number): string => `Montage ${n}.png`

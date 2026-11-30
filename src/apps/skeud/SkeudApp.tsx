@@ -4,13 +4,15 @@ import { notify } from '../../shared/notify'
 import { useDismiss } from '../../shared/useDismiss'
 import { snapshotBeforeImport } from '../../shared/backup'
 import { apps } from '../registry'
-import { DEFAULT_EDIT, fmtBytes } from './logic'
+import { DEFAULT_EDIT, EXPORT_FORMATS, FILTER_PRESETS, MONTAGE_LAYOUTS, batchName, batchZipName, fmtBytes, montageFileName, normalizeEdit, type EditState } from './logic'
 import {
   MAX_IMPORT_BYTES,
   addVersion,
+  blobToU8,
   clearAll,
   delImage,
   exportAll,
+  extOf,
   getImage,
   importAll,
   listImages,
@@ -26,7 +28,8 @@ import {
   type SkImage,
   type SkVersion
 } from './store'
-import { unzipFiles, type ZipEntry } from '../../shared/zip'
+import { unzipFiles, zipFiles, type ZipEntry } from '../../shared/zip'
+import { canvasToBlob, loadBitmap, renderEdit, renderMontage } from './render'
 import { parseSkExport } from './store'
 import EditorView from './views/EditorView'
 
@@ -77,11 +80,21 @@ export default function SkeudApp(): JSX.Element {
   const [toast, setToast] = useState('')
   const [hist, setHist] = useState<SkVersion[]>([])
   const [dragOver, setDragOver] = useState(false)
+  const [batchOpen, setBatchOpen] = useState(false)
+  const [montageOpen, setMontageOpen] = useState(false)
+  const [batchType, setBatchType] = useState('image/jpeg')
+  const [batchQuality, setBatchQuality] = useState(0.85)
+  const [batchPreset, setBatchPreset] = useState('Naturel')
+  const [montageLayout, setMontageLayout] = useState('g4')
+  const [montageGap, setMontageGap] = useState(12)
+  const [montageBg, setMontageBg] = useState('#ffffff')
   const impRef = useRef<HTMLInputElement>(null)
   const zipRef = useRef<HTMLInputElement>(null)
   const repRef = useRef<HTMLInputElement>(null)
   const undoTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   useDismiss('skhelp', helpOpen, () => setHelpOpen(false))
+  useDismiss('skbatch', batchOpen, () => setBatchOpen(false))
+  useDismiss('skmontage', montageOpen, () => setMontageOpen(false))
   useDismiss('skhist', histOpen, () => setHistOpen(false))
   useDismiss('skpick', pickOpen, () => setPickOpen(false))
 
@@ -244,6 +257,54 @@ export default function SkeudApp(): JSX.Element {
     notify(`${img.name} supprimée 🗑`)
   }
 
+  const doBatch = async (): Promise<void> => {
+    const list = imgs.filter((i) => sel.has(i.id))
+    if (list.length < 2) {
+      notify('Sélectionne au moins 2 images pour un lot')
+      return
+    }
+    try {
+      const preset = FILTER_PRESETS.find((p) => p.label === batchPreset)
+      const entries: { name: string; data: Uint8Array }[] = []
+      for (let i = 0; i < list.length; i++) {
+        const im = list[i]
+        const bmp = await loadBitmap(im.blob)
+        const st: EditState = normalizeEdit({ filter: preset ? preset.filter : undefined, layers: [] })
+        const off = renderEdit(bmp, st, 1600)
+        const blob = await canvasToBlob(off, batchType, batchQuality)
+        entries.push({ name: batchName(im.name, extOf(batchType), i, list.length), data: await blobToU8(blob) })
+      }
+      const zip = await zipFiles(entries)
+      downloadBlob(zip, batchZipName(list.length))
+      notify(`Lot de ${list.length} images exporté : ${batchZipName(list.length)} 📦`)
+      setBatchOpen(false)
+    } catch {
+      notify('Lot échoué')
+    }
+  }
+
+  const doMontage = async (): Promise<void> => {
+    const list = imgs.filter((i) => sel.has(i.id)).slice(0, 6)
+    if (list.length < 2) {
+      notify('Sélectionne au moins 2 images pour un montage')
+      return
+    }
+    try {
+      const bmps: ImageBitmap[] = []
+      for (const im of list) bmps.push(await loadBitmap(im.blob))
+      const lay = MONTAGE_LAYOUTS.find((l) => l.id === montageLayout) ?? MONTAGE_LAYOUTS[2]
+      const off = renderMontage(bmps, lay.cols, lay.rows, montageGap, montageBg)
+      const blob = await canvasToBlob(off, 'image/png', 0.92)
+      await putImage({ id: uid(), name: montageFileName(imgs.length + 1), type: 'image/png', size: blob.size, w: off.width, h: off.height, blob, orig: blob, createdAt: Date.now(), updatedAt: Date.now() })
+      notify(`Montage créé (${off.width}×${off.height}) et ajouté à la bibliothèque 🧩`)
+      setMontageOpen(false)
+      setSel(new Set())
+      await reload()
+    } catch {
+      notify('Montage échoué')
+    }
+  }
+
   const removeSelected = async (): Promise<void> => {
     const rows = imgs.filter((i) => sel.has(i.id))
     const snap = await Promise.all(rows.map(async (img) => ({ img, edit: await loadEdit(img.id), vers: await listVersions(img.id) })))
@@ -369,11 +430,69 @@ export default function SkeudApp(): JSX.Element {
             <button type="button" className="sk-btn mini" aria-label="Supprimer la sélection" onClick={() => void removeSelected()}>
               🗑 Supprimer
             </button>
-            <button type="button" className="sk-btn mini" aria-label="Traitement par lot (à venir)" onClick={() => notify('Traitement par lot : sous-partie SK6')}>
+            <button type="button" className={`sk-btn mini${batchOpen ? ' active' : ''}`} aria-label="Traitement par lot" aria-expanded={batchOpen} onClick={() => setBatchOpen((o) => !o)}>
               📦 Lot
             </button>
-            <button type="button" className="sk-btn mini" aria-label="Montage en planche (à venir)" onClick={() => notify('Montage : sous-partie SK6')}>
+            <button type="button" className={`sk-btn mini${montageOpen ? ' active' : ''}`} aria-label="Montage en planche" aria-expanded={montageOpen} onClick={() => setMontageOpen((o) => !o)}>
               🧩 Montage
+            </button>
+          </div>
+        )}
+        {batchOpen && (
+          <div className="sk-pop" data-pop="skbatch" role="dialog" aria-label="Traitement par lot">
+            <h3 className="sk-pop-title">Lot — {sel.size} image(s)</h3>
+            <label className="sk-field">
+              Preset de filtres du lot
+              <select className="sk-input" aria-label="Preset de filtres du lot" value={batchPreset} onChange={(e) => setBatchPreset(e.target.value)}>
+                {FILTER_PRESETS.map((p) => (
+                  <option key={p.label} value={p.label}>
+                    {p.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="sk-field">
+              Format du lot
+              <select className="sk-input" aria-label="Format du lot" value={batchType} onChange={(e) => setBatchType(e.target.value)}>
+                {EXPORT_FORMATS.map((f) => (
+                  <option key={f.type} value={f.type}>
+                    {f.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="sk-field">
+              Qualité du lot : {Math.round(batchQuality * 100)} %
+              <input type="range" min={0.5} max={1} step={0.01} value={batchQuality} aria-label="Qualité du lot" onChange={(e) => setBatchQuality(Number(e.target.value))} />
+            </label>
+            <button type="button" className="sk-btn primary" aria-label="Exporter le lot (ZIP)" onClick={() => void doBatch()}>
+              ⬇ Exporter le lot (ZIP)
+            </button>
+          </div>
+        )}
+        {montageOpen && (
+          <div className="sk-pop" data-pop="skmontage" role="dialog" aria-label="Montage en planche">
+            <h3 className="sk-pop-title">Montage — {Math.min(sel.size, 6)} image(s)</h3>
+            <label className="sk-field">
+              Disposition du montage
+              <select className="sk-input" aria-label="Disposition du montage" value={montageLayout} onChange={(e) => setMontageLayout(e.target.value)}>
+                {MONTAGE_LAYOUTS.map((l) => (
+                  <option key={l.id} value={l.id}>
+                    {l.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="sk-field">
+              Espacement du montage : {montageGap} px
+              <input type="range" min={0} max={40} value={montageGap} aria-label="Espacement du montage" onChange={(e) => setMontageGap(Number(e.target.value))} />
+            </label>
+            <label className="sk-field">
+              Fond du montage
+              <input type="color" className="sk-input sk-color" aria-label="Fond du montage" value={montageBg} onChange={(e) => setMontageBg(e.target.value)} />
+            </label>
+            <button type="button" className="sk-btn primary" aria-label="Créer le montage (PNG)" onClick={() => void doMontage()}>
+              🧩 Créer le montage (PNG)
             </button>
           </div>
         )}

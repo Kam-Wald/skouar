@@ -1,15 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { notify } from '../../../shared/notify'
 import { useDismiss } from '../../../shared/useDismiss'
-import { DEFAULT_EDIT, autoFilter, clampFine, fmtBytes, lineAngleDeg, normalizeEdit, outDims, patchLayer, type EditState, type UserPreset } from '../logic'
-import { canvasToBlob, loadBitmap, primeImage, renderEdit } from '../render'
-import { addVersion, kv, listImages, loadEdit, putImage, saveEdit, type SkImage } from '../store'
+import { DEFAULT_EXPPREF, DEFAULT_EDIT, autoFilter, clampFine, exportName, fmtBytes, lineAngleDeg, normalizeEdit, outDims, patchLayer, webmName, webmSupported, type EditState, type ExpPref, type UserPreset } from '../logic'
+import { canvasToBlob, downloadBlob, exportAnimated, loadBitmap, primeImage, renderEdit } from '../render'
+import { addVersion, extOf, kv, listImages, loadEdit, putImage, saveEdit, type SkImage } from '../store'
 import { eraseColor, pickColor } from '../magic'
 import CanvasStage, { type StageAction, type StageMode } from './CanvasStage'
 import AjusterPanel from './AjusterPanel'
 import FiltresPanel from './FiltresPanel'
 import CadresPanel from './CadresPanel'
 import CalquesPanel from './CalquesPanel'
+import ExporterPanel from './ExporterPanel'
 
 interface Props {
   img: SkImage
@@ -22,7 +23,7 @@ const TABS: { id: string; label: string; icon: string; hint: string }[] = [
   { id: 'filtres', label: 'Filtres', icon: '🎨', hint: '' },
   { id: 'cadres', label: 'Cadres', icon: '▭', hint: '' },
   { id: 'calques', label: 'Calques', icon: '🧩', hint: '' },
-  { id: 'exporter', label: 'Exporter', icon: '📤', hint: 'PNG/JPEG/WebP, WebM animé, palette, templates, lot, montage — SK6' }
+  { id: 'exporter', label: 'Exporter', icon: '📤', hint: '' }
 ]
 
 const freshDefault = (): EditState => ({ ...DEFAULT_EDIT, filter: { ...DEFAULT_EDIT.filter }, frame: { ...DEFAULT_EDIT.frame }, layers: [] })
@@ -49,6 +50,7 @@ export default function EditorView({ img, onClose, onSaved }: Props): JSX.Elemen
   const [sel, setSel] = useState<string | null>(null)
   const [images, setImages] = useState<SkImage[]>([])
   const [cacheTick, setCacheTick] = useState(0)
+  const [exp, setExpState] = useState<ExpPref>(DEFAULT_EXPPREF)
   const revertTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   useDismiss('skimginfo', infoOpen, () => setInfoOpen(false))
 
@@ -73,6 +75,9 @@ export default function EditorView({ img, onClose, onSaved }: Props): JSX.Elemen
     })
     void kv.loadKV<UserPreset[]>('skpresets').then((p) => {
       if (!dead && p) setPresets(p)
+    })
+    void kv.loadKV<ExpPref>('skexp').then((e) => {
+      if (!dead && e) setExpState({ ...DEFAULT_EXPPREF, ...e })
     })
     return () => {
       dead = true
@@ -153,6 +158,48 @@ export default function EditorView({ img, onClose, onSaved }: Props): JSX.Elemen
     if (revertTimer.current) clearTimeout(revertTimer.current)
     notify('Remise à zéro annulée ↩')
   }, [revertUndo])
+
+  const setExp = useCallback((e: ExpPref): void => {
+    setExpState(e)
+    void kv.saveKV('skexp', e)
+  }, [])
+
+  const doExport = useCallback(async (): Promise<void> => {
+    try {
+      const bmp = await loadBitmap(src)
+      const off = renderEdit(bmp, st, 0)
+      const blob = await canvasToBlob(off, exp.type, exp.quality)
+      await downloadBlob(blob, exportName(img.name, extOf(exp.type)))
+      notify(`${img.name} exportée en ${extOf(exp.type).toUpperCase()} (${fmtBytes(blob.size)}) ⬇`)
+    } catch {
+      notify('Export indisponible')
+    }
+  }, [src, st, exp, img.name])
+
+  const doWebm = useCallback(async (): Promise<void> => {
+    if (!webmSupported()) {
+      notify('WebM animé indisponible sur ce navigateur')
+      return
+    }
+    try {
+      const bmp = await loadBitmap(src)
+      const blob = await exportAnimated(bmp, st, 3)
+      await downloadBlob(blob, webmName(img.name))
+      notify(`${img.name} exportée en WebM animé (3 s) 🎞`)
+    } catch {
+      notify('Export WebM échoué')
+    }
+  }, [src, st, img.name])
+
+  const onPickColor = useCallback((hex: string): void => {
+    if (navigator.clipboard?.writeText) void navigator.clipboard.writeText(hex).catch(() => undefined)
+    setColors((c) => {
+      const next = [hex, ...c.filter((x) => x !== hex)].slice(0, 8)
+      void kv.saveKV('skcolors', next)
+      return next
+    })
+    notify(`Couleur copiée : ${hex} 🎨`)
+  }, [])
 
   const onSavePresets = useCallback((next: UserPreset[]): void => {
     setPresets(next)
@@ -288,6 +335,8 @@ export default function EditorView({ img, onClose, onSaved }: Props): JSX.Elemen
               <CadresPanel img={img} src={src} st={st} apply={apply} />
             ) : tab === 'calques' ? (
               <CalquesPanel img={img} st={st} apply={apply} sel={sel} setSel={setSel} images={images} colors={colors} />
+            ) : tab === 'exporter' ? (
+              <ExporterPanel img={img} src={src} st={st} apply={apply} exp={exp} setExp={setExp} onExport={() => void doExport()} onWebm={() => void doWebm()} onPickColor={onPickColor} />
             ) : (
               <p className="sk-hint">
                 <b>{activeTab.label}</b> — {activeTab.hint}
