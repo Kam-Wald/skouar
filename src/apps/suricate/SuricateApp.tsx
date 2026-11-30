@@ -5,7 +5,10 @@ import { useDismiss } from '../../shared/useDismiss'
 import { snapshotBeforeImport } from '../../shared/backup'
 import { apps } from '../registry'
 import { dayKey, dueReminders, relDate, upcoming } from './logic'
-import { exportAll, importAll, kv, listAll, parseSuricateExport, put, seedIfEmpty, uid, type SrAnimal, type SrJournal, type SrReminder, type SrSchedule } from './store'
+import { exportAll, importAll, kv, listAll, parseSuricateExport, put, seedIfEmpty, uid, type SrAnimal, type SrJournal } from './store'
+import { loadData, type SrData } from './data'
+import AujourdhuiView from './views/AujourdhuiView'
+import AnimauxView from './views/AnimauxView'
 
 const meta = apps.find((a) => a.id === 'suricate')!
 
@@ -44,10 +47,8 @@ const readAsText = (f: File): Promise<string> =>
 export default function SuricateApp(): JSX.Element {
   const [ready, setReady] = useState(false)
   const [view, setView] = useState<View>('aujourdhui')
-  const [animals, setAnimals] = useState<SrAnimal[]>([])
+  const [data, setData] = useState<SrData | null>(null)
   const [currentId, setCurrentId] = useState<string | null>(null)
-  const [reminders, setReminders] = useState<SrReminder[]>([])
-  const [schedules, setSchedules] = useState<SrSchedule[]>([])
   const [helpOpen, setHelpOpen] = useState(false)
   const [quickOpen, setQuickOpen] = useState(false)
   const [noteOpen, setNoteOpen] = useState(false)
@@ -59,12 +60,10 @@ export default function SuricateApp(): JSX.Element {
 
   const reload = useCallback(async (): Promise<void> => {
     await seedIfEmpty()
-    const [a, r, s] = await Promise.all([listAll<SrAnimal>('animals'), listAll<SrReminder>('reminders'), listAll<SrSchedule>('schedules')])
-    setAnimals(a.sort((x, y) => x.createdAt - y.createdAt))
-    setReminders(r)
-    setSchedules(s)
+    const d = await loadData()
+    setData(d)
     const cur = await kv.loadKV<string>('ui:animal')
-    setCurrentId(cur && a.some((x) => x.id === cur) ? cur : a[0]?.id ?? null)
+    setCurrentId(cur && d.animals.some((x) => x.id === cur) ? cur : d.animals[0]?.id ?? null)
     setReady(true)
   }, [])
 
@@ -85,6 +84,7 @@ export default function SuricateApp(): JSX.Element {
     return () => window.removeEventListener('keydown', onKey)
   })
 
+  const animals = data?.animals ?? []
   const current = animals.find((a) => a.id === currentId) ?? animals[0] ?? null
 
   const createNote = useCallback(async (): Promise<void> => {
@@ -134,11 +134,11 @@ export default function SuricateApp(): JSX.Element {
     [reload]
   )
 
-  if (!ready) return <AppSkeleton />
+  if (!ready || !data) return <AppSkeleton />
 
   const now = Date.now()
-  const dueToday = dueReminders(reminders, now, 24 * 3600000).sort((a, b) => a.at - b.at)
-  const nextDue = upcoming(schedules, now, 15)
+  const dueToday = dueReminders(data.reminders, now, 24 * 3600000).sort((a, b) => a.at - b.at)
+  const nextDue = upcoming(data.schedules, now, 15)
   const activeView = VIEWS.find((v) => v.id === view) ?? VIEWS[0]
 
   const sidebar = (
@@ -218,20 +218,45 @@ export default function SuricateApp(): JSX.Element {
           </ul>
         </div>
       )}
-      <div className="sr-view">
-        <header className="sr-view-head">
-          <h1 className="sr-view-title">
-            <span aria-hidden>{activeView.icon}</span> {activeView.label}
-          </h1>
-          <p className="sr-view-sub">{activeView.stub}</p>
-        </header>
-        <div className="sr-empty">
-          <p className="sr-empty-big" aria-hidden>
-            {animals.length === 0 ? '🐾' : activeView.icon}
-          </p>
-          <p>{animals.length === 0 ? 'Bienvenue ! Crée ton premier compagnon pour commencer.' : 'Cette vue se remplit à la prochaine sous-partie.'}</p>
+      {view === 'aujourdhui' ? (
+        <AujourdhuiView
+          data={data}
+          reload={reload}
+          onOpenAnimal={(id) => {
+            setCurrentId(id)
+            void kv.saveKV('ui:animal', id)
+            setView('animaux')
+          }}
+          onGoView={(v) => setView(v)}
+        />
+      ) : view === 'animaux' ? (
+        <AnimauxView
+          data={data}
+          currentId={currentId}
+          reload={reload}
+          onSelect={(id) => {
+            setCurrentId(id)
+            if (id) void kv.saveKV('ui:animal', id)
+          }}
+          onGoSuivi={() => setView('suivi')}
+          onNote={() => setNoteOpen(true)}
+        />
+      ) : (
+        <div className="sr-view">
+          <header className="sr-view-head">
+            <h1 className="sr-view-title">
+              <span aria-hidden>{activeView.icon}</span> {activeView.label}
+            </h1>
+            <p className="sr-view-sub">{activeView.stub}</p>
+          </header>
+          <div className="sr-empty">
+            <p className="sr-empty-big" aria-hidden>
+              {animals.length === 0 ? '🐾' : activeView.icon}
+            </p>
+            <p>{animals.length === 0 ? 'Bienvenue ! Crée ton premier compagnon pour commencer.' : 'Cette vue se remplit à la prochaine sous-partie.'}</p>
+          </div>
         </div>
-      </div>
+      )}
       <button type="button" className="sr-fab" aria-label="Action rapide (+)" aria-expanded={quickOpen} onClick={() => setQuickOpen((o) => !o)}>
         +
       </button>

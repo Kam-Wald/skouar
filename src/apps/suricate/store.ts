@@ -38,7 +38,7 @@ export interface SrCheck {
   id: string
   animalId: string | null
   day: string
-  template: 'general' | 'animal'
+  template: 'general' | 'animal' | 'mix'
   results: Record<string, boolean>
 }
 
@@ -215,6 +215,7 @@ class SuricateDb extends Dexie {
   constructor() {
     super('skouar-suricate')
     this.version(1).stores(SCHEMA_V1)
+    this.version(2).stores({ reminders: 'id, at, animalId' })
     registerDb(this)
   }
 }
@@ -299,4 +300,28 @@ export function parseSuricateExport(text: string): SrExport {
     if (!Array.isArray(e.tables[n])) throw new Error(`Fichier invalide : table « ${n} » absente ou invalide`)
   }
   return { app: 'skouar-suricate', version: 1, at: typeof e.at === 'number' ? e.at : Date.now(), tables: e.tables as Record<TableName, unknown[]> }
+}
+
+const ANIMAL_TABLES: TableName[] = ['measures', 'checkItems', 'checks', 'journals', 'medEvents', 'treatments', 'schedules', 'foods', 'reminders', 'files']
+
+export async function deleteAnimalCascade(id: string): Promise<void> {
+  await del('animals', id)
+  for (const n of ANIMAL_TABLES) {
+    const rows = await t<{ id: string; animalId?: string | null }>(n).where('animalId').equals(id).toArray()
+    for (const r of rows) await t(n).delete(r.id)
+  }
+}
+
+export async function restoreAnimalCascade(animal: SrAnimal, rows: Partial<Record<TableName, { id: string }[]>>): Promise<void> {
+  await put('animals', animal)
+  for (const n of ANIMAL_TABLES) {
+    const list = rows[n] ?? []
+    for (const r of list) await t(n).put(r as never)
+  }
+}
+
+export async function animalRowsSnapshot(id: string): Promise<Partial<Record<TableName, { id: string }[]>>> {
+  const out: Partial<Record<TableName, { id: string }[]>> = {}
+  for (const n of ANIMAL_TABLES) out[n] = await t<{ id: string; animalId?: string | null }>(n).where('animalId').equals(id).toArray()
+  return out
 }
