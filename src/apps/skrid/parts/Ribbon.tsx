@@ -27,6 +27,9 @@ import {
   FileUp,
   History,
   Settings2,
+  MessageSquare,
+  Eye,
+  Keyboard,
   Target,
   ChevronDown,
   ChevronUp
@@ -200,6 +203,7 @@ export default function Ribbon({ api, collapsed, onToggleCollapse }: { api: Edit
               </div>
               <div className="skrid-ribbon-group">
                 {tool('Rechercher / remplacer (Ctrl+F)', () => api.openFind(), <Search size={15} />)}
+                {tool('Ajouter un commentaire sur la sélection (💬)', () => api.addComment(), <MessageSquare size={15} />)}
               </div>
             </>
           )}
@@ -243,6 +247,14 @@ export default function Ribbon({ api, collapsed, onToggleCollapse }: { api: Edit
                 />
               </label>
               <span className="skrid-ribbon-hint">{api.wordStats}</span>
+            </div>
+          )}
+          {tab === 'ecriture' && (
+            <div className="skrid-ribbon-group">
+              {tool('Mode focus 🎯 (chrome masqué)', () => api.toggleFocus(), <Target size={15} />, api.mode === 'focus')}
+              {tool('Mode lecture 📖 (A−/A+, Échap quitte)', () => api.toggleRead(), <Eye size={15} />, api.mode === 'read')}
+              {tool('Mode machine à écrire ⌨️ (curseur fixe)', () => api.toggleTw(), <Keyboard size={15} />, api.typewriter)}
+              {tool('Aide-mémoire des raccourcis (?)', () => api.openHelp(), <span aria-hidden>?</span>)}
             </div>
           )}
           {tab === 'export' && (
