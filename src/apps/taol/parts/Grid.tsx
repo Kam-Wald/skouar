@@ -23,6 +23,7 @@ interface Props {
   onRowMenu: (r: number) => void
   onEditChange: (text: string) => void
   valList?: string[]
+  printHide?: (c: number, r: number) => boolean
   onEditCommit: () => void
   onEditCancel: () => void
   onKeyDown: (e: React.KeyboardEvent) => void
@@ -57,7 +58,7 @@ function showOf(cell: Cell | undefined): string {
 }
 
 export default function Grid(props: Props): JSX.Element {
-  const { sheet, view, displayRows, activeCell, sel, multi, edit, maxC, valList } = props
+  const { sheet, view, displayRows, activeCell, sel, multi, edit, maxC, valList, printHide } = props
   const boxes = sel ? [sel, ...multi] : []
   const hiddenCols = sheet.hiddenCols ?? {}
   const widths = sheet.widths ?? {}
@@ -126,7 +127,7 @@ export default function Grid(props: Props): JSX.Element {
                 }
                 const spark = cell?.s?.spark && typeof cell?.v === 'number' ? sparkPct(sheet, c, cell.v) : null
                 return (
-                  <td key={c} style={tdStyle} colSpan={mbox ? mbox.c2 - mbox.c1 + 1 : undefined} rowSpan={mbox ? mbox.r2 - mbox.r1 + 1 : undefined} className={frozen ? 'tl-frozen' : ''}>
+                  <td key={c} style={tdStyle} colSpan={mbox ? mbox.c2 - mbox.c1 + 1 : undefined} rowSpan={mbox ? mbox.r2 - mbox.r1 + 1 : undefined} className={`${frozen ? 'tl-frozen' : ''}${printHide && printHide(c, r) ? ' tl-print-hide' : ''}`}>
                     {edit && edit.key === key ? (
                       <span className="tl-editwrap">
                         <input

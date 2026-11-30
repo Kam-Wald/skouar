@@ -7,6 +7,7 @@ import { apps } from '../registry'
 import { indexToCol, keyOf, parseKey, type Sheet, type Workbook } from './models'
 import {
   applyBorders,
+  csvExport,
   applyStyle,
   columnValues,
   coveredBy,
@@ -38,6 +39,7 @@ import {
 } from './logic'
 import {
   addSheet,
+  nextSheetName,
   autoWidthCol,
   cycleSort,
   deleteSheet,
@@ -70,8 +72,8 @@ import {
 } from './grid'
 import { CLEAR_PATCH, GRID_FONTS, QUICK_STYLES, loadGridFont, saveGridFont } from './format'
 import { insertRef } from './fnmeta'
-import { createWorkbook, deleteWorkbook, duplicateWorkbook, importWorkbook, loadState, renameWorkbook, saveWorkbookDebounced, setActiveWb, uid } from './store'
-import { parseWorkbookFile, safeFileName, serializeWorkbook, wbSizeBytes, csvFileName } from './wbfile'
+import { createWorkbook, deleteWorkbook, duplicateWorkbook, importWorkbook, listVersions, loadPreRestore, loadState, pushVersion, renameWorkbook, savePreRestore, saveWorkbookDebounced, setActiveWb, uid, type StoredVersion } from './store'
+import { csvFileName, csvToSheet, diffWorkbooks, parseWorkbookFile, safeFileName, serializeWorkbook, wbSizeBytes } from './wbfile'
 import { snapshotBeforeImport } from '../../shared/backup'
 import Grid, { gridOffsets } from './parts/Grid'
 import ChartView from './parts/ChartView'
@@ -124,6 +126,14 @@ export default function TaolApp(): JSX.Element {
   const [wbRenameVal, setWbRenameVal] = useState('')
   const [armedWbDel, setArmedWbDel] = useState(false)
   const importRef = useRef<HTMLInputElement | null>(null)
+  const csvRef = useRef<HTMLInputElement | null>(null)
+  const [verOpen, setVerOpen] = useState(false)
+  const [versions, setVersions] = useState<StoredVersion[]>([])
+  const [preRestore, setPreRestore] = useState<StoredVersion | null>(null)
+  const [verConfirm, setVerConfirm] = useState<StoredVersion | null>(null)
+  const [printOpen, setPrintOpen] = useState(false)
+  const [printOpts, setPrintOpts] = useState<{ orientation: 'portrait' | 'landscape'; fit: boolean; repeatHeader: boolean; zone: boolean }>({ orientation: 'portrait', fit: true, repeatHeader: true, zone: false })
+  const [printZone, setPrintZone] = useState<Sel | null>(null)
   const L = colMenu !== null ? indexToCol(colMenu) : ''
   const anchorRef = useRef<Sel | null>(null)
   const pickRef = useRef<string | null>(null)
@@ -142,6 +152,8 @@ export default function TaolApp(): JSX.Element {
   useDismiss('taolchart', chartOpen, () => setChartOpen(false))
   useDismiss('taolwbs', wbsOpen, () => setWbsOpen(false))
   useDismiss('taolwbrename', wbRenameOpen, () => setWbRenameOpen(false))
+  useDismiss('taolver', verOpen, () => { setVerOpen(false); setVerConfirm(null) })
+  useDismiss('taolprint', printOpen, () => setPrintOpen(false))
 
   useEffect(() => {
     void loadState()
@@ -189,6 +201,7 @@ export default function TaolApp(): JSX.Element {
 
   const mutateWb = (fn: (w: Workbook) => void): void => {
     if (!wb) return
+    void pushVersion(wb.id, wb)
     const np = pushSnap(past, future, wb)
     setPast(np.past)
     setFuture(np.future)
@@ -531,6 +544,99 @@ export default function TaolApp(): JSX.Element {
     setPast([])
     setFuture([])
     notify(`Classeur « ${name} » supprimé (${wb.sheets.length} feuille(s))`)
+  }
+
+  const openVersions = async (): Promise<void> => {
+    if (!wb) return
+    setVersions(await listVersions(wb.id))
+    setPreRestore(await loadPreRestore(wb.id))
+    setVerConfirm(null)
+    setVerOpen(true)
+  }
+
+  const confirmRestore = async (): Promise<void> => {
+    if (!wb || !verConfirm) return
+    await savePreRestore(wb.id, wb)
+    const restored: Workbook = { ...verConfirm.wb, id: wb.id, updatedAt: Date.now() }
+    recalcWorkbook(restored)
+    setWbs((prev) => prev.map((w) => (w.id === wb.id ? restored : w)))
+    saveWorkbookDebounced(restored)
+    setSavedAt(Date.now())
+    setSel(boxOfKey(restored.activeCell ?? 'A1'))
+    setVerConfirm(null)
+    setVerOpen(false)
+    notify(`Version du ${new Date(verConfirm.at).toLocaleString('fr-FR')} restaurée (snapshot « avant restauration » créé)`)
+  }
+
+  const onExportCsv = (): void => {
+    if (!sheet) return
+    downloadBlob(new Blob([csvExport(sheet)], { type: 'text/csv;charset=utf-8' }), csvFileName(sheet.name, 'csv'))
+    notify(`Feuille « ${sheet.name} » exportée en CSV (BOM UTF-8, séparateur ;, décimales à virgule)`)
+  }
+
+  const onImportCsv = async (e: React.ChangeEvent<HTMLInputElement>): Promise<void> => {
+    const f = e.target.files?.[0]
+    e.target.value = ''
+    if (!f || !wb) return
+    try {
+      await snapshotBeforeImport()
+      const text =
+        typeof f.text === 'function'
+          ? await f.text()
+          : await new Promise<string>((res, rej) => {
+              const fr = new FileReader()
+              fr.onload = () => res(String(fr.result))
+              fr.onerror = () => rej(fr.error)
+              fr.readAsText(f)
+            })
+      const base = f.name.replace(/\.csv$/i, '').trim() || 'Import'
+      const name = wb.sheets.some((x) => x.name === base) ? nextSheetName(wb, base) : base
+      mutateWb((w) => {
+        const sh = csvToSheet(name, text)
+        w.sheets.push(sh)
+        w.activeSheetId = sh.id
+        w.activeCell = 'A1'
+      })
+      setSel(boxOfKey('A1'))
+      notify(`CSV importé dans une nouvelle feuille « ${name} » — aucune donnée existante modifiée`)
+    } catch (err) {
+      notify(`Import CSV impossible : ${(err as Error).message}`)
+    }
+  }
+
+  const doPrint = (): void => {
+    if (!sheet) return
+    const zone = printOpts.zone && sel && !(sel.c1 === sel.c2 && sel.r1 === sel.r2) ? sel : null
+    setPrintZone(zone)
+    const css = [
+      `@page { size: A4 ${printOpts.orientation}; margin: 12mm; }`,
+      '@media print {',
+      '.tl-top, .tl-fmtbar, .tl-fbar, .tl-tabs, .tl-status, .kd-pop, .toast, .tl-chart, .tl-fnhint { display: none !important; }',
+      '.tl-main { padding: 0 !important; }',
+      '.tl-grid-zone { display: block !important; }',
+      '.tl-grid-zoom { display: block !important; }',
+      '.tl-grid-wrap { overflow: visible !important; border: 0 !important; flex: none !important; }',
+      printOpts.repeatHeader ? '.tl-grid thead { display: table-header-group !important; }' : '.tl-grid thead { display: none !important; }',
+      printOpts.fit ? '.tl-grid { font-size: 9px !important; } .tl-grid .tl-cell { min-width: 0 !important; min-height: 0 !important; }' : '',
+      zone ? '.tl-print-hide { display: none !important; }' : '',
+      '}'
+    ].join('\n')
+    let styleEl = document.getElementById('taol-print-css') as HTMLStyleElement | null
+    if (!styleEl) {
+      styleEl = document.createElement('style')
+      styleEl.id = 'taol-print-css'
+      document.head.appendChild(styleEl)
+    }
+    styleEl.textContent = css
+    const cleanup = (): void => {
+      styleEl?.remove()
+      setPrintZone(null)
+      window.removeEventListener('afterprint', cleanup)
+    }
+    window.addEventListener('afterprint', cleanup)
+    setPrintOpen(false)
+    if (typeof window.print === 'function') window.print()
+    else notify('Impression indisponible dans cet environnement')
   }
 
   const onFreeze = (): void => {
@@ -878,6 +984,19 @@ export default function TaolApp(): JSX.Element {
           Importer…
         </button>
         <input ref={importRef} type="file" accept="application/json,.json" style={{ display: 'none' }} aria-label="Fichier classeur à importer" onChange={(e) => void onImportFile(e)} />
+        <button type="button" className="db-btn" aria-label="Historique des versions du classeur" onClick={() => void openVersions()}>
+          🕘 Historique
+        </button>
+        <button type="button" className="db-btn" aria-label="Exporter la feuille active en CSV" disabled={!sheet} onClick={onExportCsv}>
+          CSV ↓
+        </button>
+        <button type="button" className="db-btn" aria-label="Importer un CSV (nouvelle feuille)" onClick={() => csvRef.current?.click()}>
+          CSV ↑
+        </button>
+        <input ref={csvRef} type="file" accept=".csv,text/csv" style={{ display: 'none' }} aria-label="Fichier CSV à importer" onChange={(e) => void onImportCsv(e)} />
+        <button type="button" className="db-btn" aria-label="Imprimer ou exporter en PDF" onClick={() => setPrintOpen((o) => !o)}>
+          🖨 Imprimer…
+        </button>
         <button type="button" className="db-btn" aria-label="Copier la sélection" onClick={() => doCopy(false)}>
           Copier
         </button>
@@ -967,6 +1086,7 @@ export default function TaolApp(): JSX.Element {
           onEditCancel={() => setEdit(null)}
           onKeyDown={onKeyDown}
           valList={valList}
+          printHide={printZone ? (c, r) => !(c >= printZone.c1 && c <= printZone.c2 && r >= printZone.r1 && r <= printZone.r2) : undefined}
         />
         </div>
         {sheet.charts?.map((ch) => {
@@ -1160,6 +1280,81 @@ export default function TaolApp(): JSX.Element {
           <input aria-label="Nom du classeur" value={wbRenameVal} autoFocus onChange={(e) => setWbRenameVal(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') onRenameWb() }} />
           <button type="button" className="db-btn primary" aria-label="Valider le nouveau nom du classeur" onClick={onRenameWb}>
             Renommer
+          </button>
+        </div>
+      )}
+      {verOpen && wb && (
+        <div className="kd-pop tl-pop tl-menu" data-pop="taolver" role="dialog" aria-label="Historique des versions">
+          <p className="tl-menu-label">Historique — « {wb.name} » ({versions.length}/50) :</p>
+          {preRestore && (
+            <div className="tl-cf-rule">
+              <span className="tl-cf-desc">
+                <b>avant restauration</b> — {new Date(preRestore.at).toLocaleString('fr-FR')} (hors quota)
+              </span>
+              <button type="button" className="tl-mini" aria-label={`Restaurer le snapshot avant restauration du ${new Date(preRestore.at).toLocaleString('fr-FR')}`} onClick={() => setVerConfirm(preRestore)}>
+                Restaurer
+              </button>
+            </div>
+          )}
+          {versions.map((v, i) => (
+            <div key={i} className="tl-cf-rule">
+              <span className="tl-cf-desc">
+                {new Date(v.at).toLocaleString('fr-FR')} — {v.label}
+              </span>
+              <button type="button" className="tl-mini" aria-label={`Restaurer la version du ${new Date(v.at).toLocaleString('fr-FR')}`} onClick={() => setVerConfirm(v)}>
+                Restaurer
+              </button>
+            </div>
+          ))}
+          {versions.length === 0 && !preRestore && <p className="tl-muted">Aucune version enregistrée pour l'instant.</p>}
+          {verConfirm && (
+            <>
+              <hr />
+              <p className="tl-menu-label">Restaurer la version du {new Date(verConfirm.at).toLocaleString('fr-FR')} ? Cellules modifiées :</p>
+              <div className="tl-ver-diff">
+                {diffWorkbooks(wb, verConfirm.wb).slice(0, 30).map((d, i) => (
+                  <div key={i} className="tl-cf-rule">
+                    <span className="tl-cf-desc">
+                      {d.sheet}!{d.key} : {d.before} → {d.after}
+                    </span>
+                  </div>
+                ))}
+                {diffWorkbooks(wb, verConfirm.wb).length === 0 && <p className="tl-muted">Aucune différence.</p>}
+                {diffWorkbooks(wb, verConfirm.wb).length > 30 && <p className="tl-muted">… {diffWorkbooks(wb, verConfirm.wb).length - 30} autres différences.</p>}
+              </div>
+              <div className="tl-search-row">
+                <button type="button" className="db-btn" aria-label="Annuler la restauration" onClick={() => setVerConfirm(null)}>
+                  Annuler
+                </button>
+                <button type="button" className="db-btn primary" aria-label="Confirmer la restauration de la version" onClick={() => void confirmRestore()}>
+                  Confirmer la restauration
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+      )}
+      {printOpen && (
+        <div className="kd-pop tl-pop" data-pop="taolprint" role="dialog" aria-label="Options d'impression">
+          <p className="tl-menu-label">Impression / PDF de « {sheet?.name ?? ''} » :</p>
+          <select className="tl-select" aria-label="Orientation d'impression" value={printOpts.orientation} onChange={(e) => setPrintOpts((o) => ({ ...o, orientation: e.target.value as 'portrait' | 'landscape' }))}>
+            <option value="portrait">Portrait</option>
+            <option value="landscape">Paysage</option>
+          </select>
+          <label className="tl-filterrow">
+            <input type="checkbox" aria-label="Ajuster à la largeur de la page" checked={printOpts.fit} onChange={(e) => setPrintOpts((o) => ({ ...o, fit: e.target.checked }))} />
+            Ajuster à la largeur
+          </label>
+          <label className="tl-filterrow">
+            <input type="checkbox" aria-label="Répéter la ligne d'en-tête sur chaque page" checked={printOpts.repeatHeader} onChange={(e) => setPrintOpts((o) => ({ ...o, repeatHeader: e.target.checked }))} />
+            Répéter l'en-tête
+          </label>
+          <label className="tl-filterrow">
+            <input type="checkbox" aria-label="Imprimer uniquement la sélection" checked={printOpts.zone} disabled={!sel || (sel.c1 === sel.c2 && sel.r1 === sel.r2)} onChange={(e) => setPrintOpts((o) => ({ ...o, zone: e.target.checked }))} />
+            Uniquement la sélection
+          </label>
+          <button type="button" className="db-btn primary" aria-label="Lancer l'impression" onClick={doPrint}>
+            Lancer l'impression
           </button>
         </div>
       )}

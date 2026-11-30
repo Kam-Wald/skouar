@@ -78,6 +78,17 @@ describe('Taol — classeurs : export/import JSON, diff de versions, CSV FR (log
     expect(sh.widths?.[0]).toBeLessThanOrEqual(400)
   })
 
+  it('csvExport : BOM UTF-8 + séparateur ; + virgule décimale + échappement (CDC §11.A)', async () => {
+    const { csvExport } = await import('../src/apps/taol/logic')
+    const sh = mkWb().sheets[0]
+    sh.cells.B2 = { v: 13.5 }
+    sh.cells.C1 = { v: 'a;b "x"' }
+    const csv = csvExport(sh)
+    expect(csv.charCodeAt(0)).toBe(0xfeff)
+    expect(csv).toContain(';13,5;')
+    expect(csv).toContain('"a;b ""x"""')
+  })
+
   it('safeFileName / csvFileName : noms de fichiers sûrs', async () => {
     const { safeFileName, csvFileName } = await import('../src/apps/taol/wbfile')
     expect(safeFileName('a/b:c*d?e"f<g>h|i')).toBe('a-b-c-d-e-f-g-h-i')

@@ -559,3 +559,10 @@
   min-width: 460px;
   max-width: 92vw;
 }
+
+/* T7b : historique des versions */
+.tl-ver-diff {
+  max-height: 220px;
+  overflow: auto;
+  width: 100%;
+}
