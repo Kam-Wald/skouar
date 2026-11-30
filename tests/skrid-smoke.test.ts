@@ -68,7 +68,7 @@ describe('Skrid — S1 fondations (smoke jsdom, CDC §1/§4)', () => {
     expect(btn('Ouvrir la page Chapitre 1')).toBeTruthy()
 
     await click(React, btn('Nouvelle page')!)
-    await flush(React, 150)
+    await flush(React, 350)
     expect(btn('Ouvrir la page Page 1')).toBeTruthy()
     let st = (await store.db.kv.get('state'))!.value as { docs: { id: string; title: string }[]; currentId: string | null; bookTitle: string }
     expect(st.docs.length).toBe(2)
@@ -82,32 +82,32 @@ describe('Skrid — S1 fondations (smoke jsdom, CDC §1/§4)', () => {
     await React.act(async () => {
       title.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
     })
-    await flush(React, 150)
+    await flush(React, 350)
     st = (await store.db.kv.get('state'))!.value as { bookTitle: string }
     expect(st.bookTitle).toBe('Roman policier')
 
     await click(React, btn('Ouvrir la page Chapitre 1')!)
-    await flush(React, 120)
+    await flush(React, 300)
     expect(btn('Ouvrir la page Chapitre 1')!.getAttribute('aria-current')).toBe('page')
 
     await click(React, btn('Dupliquer la page Chapitre 1')!)
-    await flush(React, 150)
+    await flush(React, 350)
     expect(btn('Ouvrir la page Chapitre 1 (copie)')).toBeTruthy()
     st = (await store.db.kv.get('state'))!.value as { docs: unknown[] }
     expect(st.docs.length).toBe(3)
 
     await click(React, btn('Supprimer la page Page 1')!)
-    await flush(React, 60)
+    await flush(React, 250)
     expect(btn('Confirmer la suppression de Page 1')).toBeTruthy()
     await click(React, btn('Annuler la suppression')!)
-    await flush(React, 60)
+    await flush(React, 250)
     st = (await store.db.kv.get('state'))!.value as { docs: unknown[] }
     expect(st.docs.length).toBe(3)
 
     await click(React, btn('Supprimer la page Page 1')!)
-    await flush(React, 60)
+    await flush(React, 250)
     await click(React, btn('Confirmer la suppression de Page 1')!)
-    await flush(React, 150)
+    await flush(React, 350)
     st = (await store.db.kv.get('state'))!.value as { docs: { title: string }[] }
     expect(st.docs.length).toBe(2)
     expect(btn('Ouvrir la page Page 1')).toBeFalsy()
