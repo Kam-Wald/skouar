@@ -132,7 +132,7 @@ describe('Skeud — SK2 (smoke jsdom, CDC §7.0/§8.A/§8.E)', () => {
     // ruban : onglet + repli
     await click(React, btn('Onglet Filtres')!)
     await flush(React, 200)
-    expect(div.textContent).toContain('SK4')
+    expect(div.textContent).toContain('Grain & analog')
     await click(React, btn('Replier le ruban')!)
     await flush(React, 200)
     expect(div.querySelector('.sk-ribbon-panel')).toBeFalsy()
