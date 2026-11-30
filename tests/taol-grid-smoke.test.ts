@@ -138,7 +138,7 @@ describe('Taol — grille & édition (smoke jsdom, CDC §7.A/§7.E/§7.F/§7.G/�
     await click(React, btn(div, 'Cellule A9')!)
     await key(React, wrap, { key: ';', ctrlKey: true })
     await flush(React, 60)
-    expect(btn(div, 'Cellule A9')?.textContent).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+    expect(btn(div, 'Cellule A9')?.textContent).toMatch(/^\d{2}\/\d{2}\/\d{4}$/)
 
     await click(React, btn(div, 'Cellule B2')!)
     await click(React, btn(div, 'Cellule B3')!, { shiftKey: true })
