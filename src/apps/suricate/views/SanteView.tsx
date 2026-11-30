@@ -14,6 +14,7 @@ interface Props {
   onSelect: (id: string) => void
   focusSignals?: boolean
   onFocusDone?: () => void
+  onConsult: (animalId: string) => void
 }
 
 interface Undo {
@@ -25,7 +26,7 @@ const emptySched = (): { label: string; kind: string; every: SrSchedule['every']
 const emptyTr = (): { name: string; start: string; end: string; dosage: string; notes: string } => ({ name: '', start: dayKey(), end: '', dosage: '', notes: '' })
 const emptyAl = (): { signal: string; delay: string; meaning: string } => ({ signal: '', delay: '', meaning: '' })
 
-export default function SanteView({ data, currentId, reload, onSelect, focusSignals, onFocusDone }: Props): JSX.Element {
+export default function SanteView({ data, currentId, reload, onSelect, focusSignals, onFocusDone, onConsult }: Props): JSX.Element {
   const now = Date.now()
   const animal = data.animals.find((a) => a.id === currentId) ?? data.animals[0] ?? null
 
@@ -297,6 +298,11 @@ export default function SanteView({ data, currentId, reload, onSelect, focusSign
             <button type="button" className="sr-btn primary" aria-label="Nouvel événement médical" onClick={() => { setEvEdit(null); setEvOpen(true) }}>
               + Nouvel événement
             </button>
+            {animal && (
+              <button type="button" className="sr-btn" aria-label={`Préparer la consultation pour ${animal.name}`} onClick={() => onConsult(animal.id)}>
+                Consultation ⭐
+              </button>
+            )}
             {byYear.length === 0 && <p className="sr-hint">Aucun événement{filter !== 'all' ? ` de type « ${kindLabel(filter)} »` : ''}.</p>}
             {byYear.map((g) => (
               <div key={g.year} className="sr-year">
