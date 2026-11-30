@@ -1354,3 +1354,64 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ===== C2 — Aujourd’hui : pastilles de plan, reprise de minuteur, grenouille, édition inline ===== */
+
+.ck-pills {
+  display: flex;
+  gap: 6px;
+  justify-content: center;
+  flex-wrap: wrap;
+  padding: 2px 0 4px;
+}
+
+.ck-pill {
+  font-size: 15px;
+  opacity: 0.4;
+  filter: grayscale(0.7);
+  transition: transform 0.15s ease;
+}
+
+.ck-pill.cur {
+  opacity: 1;
+  filter: none;
+  transform: scale(1.2);
+}
+
+.ck-pill.done {
+  opacity: 0.9;
+  filter: none;
+}
+
+.ck-resume {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  border: 1px solid var(--accent);
+  background: var(--accent-soft);
+  border-radius: 12px;
+  padding: 10px 12px;
+  font-size: 14px;
+}
+
+.ck-resume .ck-btn.primary {
+  margin-left: auto;
+}
+
+.ck-suggest {
+  margin: 8px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.ck-goal-pct {
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ck-edit-inline {
+  flex: 1;
+  min-width: 0;
+}

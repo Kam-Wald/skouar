@@ -159,6 +159,7 @@ export const delDayItemsOfDay = async (day: string): Promise<void> => { await da
 export const getShutdown = (day: string): Promise<CkShutdown | undefined> => shutdownsT.get(day)
 export const putShutdown = (s: CkShutdown): Promise<string> => shutdownsT.put(s).then(() => s.day)
 export const listShutdowns = (): Promise<CkShutdown[]> => shutdownsT.toArray()
+export const listRoutines = (): Promise<CkRoutine[]> => routinesT.toArray()
 export const putRoutine = (r: CkRoutine): Promise<string> => routinesT.put(r).then(() => r.id)
 export const delRoutine = (id: string): Promise<void> => routinesT.delete(id)
 export const listGoals = (): Promise<CkGoal[]> => goalsT.toArray()
