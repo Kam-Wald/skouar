@@ -141,15 +141,5 @@ export const apps: AppMeta[] = [
     icon: '🎤',
     logo: `${import.meta.env.BASE_URL}app-icons/klevet.svg`,
     soon: true
-  },
-  {
-    id: 'archant',
-    color: '#16a34a',
-    name: "Arc'hant",
-    description: 'Budget perso : comptes, catégories, graphiques mensuels, export CSV.',
-    tag: 'budget',
-    icon: '💰',
-    logo: `${import.meta.env.BASE_URL}app-icons/archant.svg`,
-    soon: true
   }
 ]

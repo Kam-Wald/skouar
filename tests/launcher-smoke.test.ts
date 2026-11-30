@@ -34,9 +34,9 @@ describe('Launcher (smoke jsdom)', () => {
       expect(html).toContain(needle)
     }
     const tiles = div.querySelectorAll('.app-tile').length
-    expect(tiles).toBe(14)
+    expect(tiles).toBe(13)
     const soon = div.querySelectorAll('.app-tile.soon').length
-    expect(soon).toBe(4)
+    expect(soon).toBe(3)
     const wip = div.querySelectorAll('.app-tile.wip').length
     expect(wip).toBe(4)
     expect(div.textContent).toContain('En chantier')
@@ -64,10 +64,10 @@ describe('Launcher (smoke jsdom)', () => {
     expect(margeTile.classList.contains('soon')).toBe(false)
     expect(margeTile.getAttribute('href')).toBe('/app/marge')
     const text = div.textContent ?? ''
-    for (const tag of ['notes & bdd', 'écriture', 'pdf', 'photos', 'éditeur de code', 'productivité & focus', 'tableur', 'dessin & vectoriel', 'fichiers & zip', 'audio', 'budget', 'unités & calcul', 'fiches & notation', 'santé & humeur']) {
+    for (const tag of ['notes & bdd', 'écriture', 'pdf', 'photos', 'éditeur de code', 'productivité & focus', 'tableur', 'dessin & vectoriel', 'fichiers & zip', 'audio', 'unités & calcul', 'fiches & notation', 'santé & humeur']) {
       expect(text).toContain(tag)
     }
-    expect(div.querySelectorAll('.app-tile-tag').length).toBe(14)
+    expect(div.querySelectorAll('.app-tile-tag').length).toBe(13)
     root.unmount()
   })
 
@@ -125,7 +125,7 @@ describe('Launcher (smoke jsdom)', () => {
     })
     expect(search.value).toBe('')
     expect(document.activeElement).toBe(search)
-    expect(div.querySelectorAll('.app-tile').length).toBe(14)
+    expect(div.querySelectorAll('.app-tile').length).toBe(13)
     await React.act(async () => {
       search.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
     })
