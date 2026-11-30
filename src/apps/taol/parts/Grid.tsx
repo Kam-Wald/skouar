@@ -33,6 +33,23 @@ const DEF_ROW_H = 27
 const HEAD_H = 26
 const HEAD_W = 46
 
+export function gridOffsets(sh: Sheet): { colLeft: (c: number) => number; rowTop: (r: number) => number } {
+  const widths = sh.widths ?? {}
+  const rowHeights = sh.rowHeights ?? {}
+  return {
+    colLeft: (c: number): number => {
+      let x = HEAD_W
+      for (let i = 0; i < c; i++) x += widths[i] ?? DEF_COL_W
+      return x
+    },
+    rowTop: (r: number): number => {
+      let y = HEAD_H
+      for (let i = 0; i < r; i++) y += rowHeights[i] ?? DEF_ROW_H
+      return y
+    }
+  }
+}
+
 function showOf(cell: Cell | undefined): string {
   if (!cell) return ''
   if (cell.v !== undefined && cell.v !== null && typeof cell.v === 'object') return `#${cell.v.e}`
@@ -48,16 +65,7 @@ export default function Grid(props: Props): JSX.Element {
   const freeze = view.freeze ?? null
   const visibleCols: number[] = []
   for (let c = 0; c <= maxC; c++) if (!hiddenCols[c]) visibleCols.push(c)
-  const colLeft = (c: number): number => {
-    let x = HEAD_W
-    for (let i = 0; i < c; i++) x += widths[i] ?? DEF_COL_W
-    return x
-  }
-  const rowTop = (r: number): number => {
-    let y = HEAD_H
-    for (let i = 0; i < r; i++) y += rowHeights[i] ?? DEF_ROW_H
-    return y
-  }
+  const { colLeft, rowTop } = gridOffsets(sheet)
   return (
     <div className="tl-grid-wrap" tabIndex={0} role="grid" aria-label="Grille de la feuille" onKeyDown={props.onKeyDown}>
       <table className="tl-grid">
