@@ -5,13 +5,15 @@ import { notify } from '../../shared/notify'
 import { todayKey } from './extra'
 import { createDoc, docIcon, loadSkrid, loadSkridHistory, orderedDocs, saveSkrid, saveSkridHistory, type SkridDoc, type SkridState } from './store'
 import DocumentView from './views/DocumentView'
+import EccrivainView from './views/EcrivainView'
+import StatsView from './views/StatsView'
 
 type View = 'doc' | 'ecrivain' | 'stats'
 
 const VIEWS: { id: View; label: string; icon: string; stub: string }[] = [
   { id: 'doc', label: 'Document', icon: '📄', stub: '' },
-  { id: 'ecrivain', label: 'Écrivain', icon: '🖋️', stub: 'Le plan du livre, les fiches et les mémos arrivent dans la sous-partie S3.' },
-  { id: 'stats', label: 'Stats', icon: '📊', stub: 'Mots par page, graphe 14 jours et streak 🔥 arrivent dans la sous-partie S3.' }
+  { id: 'ecrivain', label: 'Écrivain', icon: '🖋️', stub: '' },
+  { id: 'stats', label: 'Stats', icon: '📊', stub: '' }
 ]
 
 export default function SkridApp(): JSX.Element {
@@ -65,9 +67,7 @@ export default function SkridApp(): JSX.Element {
     return () => clearTimeout(t)
   }, [st])
 
-  const persist = useCallback(async (next: SkridState) => {
-    setSt(next)
-  }, [])
+  const setState = useCallback((fn: (s: SkridState) => SkridState) => setSt((s) => (s ? fn(s) : s)), [])
 
   const updateDoc = useCallback((id: string, patch: Partial<SkridDoc>) => {
     setSt((s) => (s ? { ...s, docs: s.docs.map((d) => (d.id === id ? { ...d, ...patch, updatedAt: Date.now() } : d)) } : s))
@@ -248,6 +248,10 @@ export default function SkridApp(): JSX.Element {
     >
       {view === 'doc' && current ? (
         <DocumentView state={st} current={current} updateDoc={updateDoc} bumpDaily={bumpDaily} undo={undo} redo={redo} savedAt={savedAt} openDoc={openDoc} />
+      ) : view === 'ecrivain' ? (
+        <EccrivainView state={st} updateDoc={updateDoc} setState={setState} openDoc={openDoc} />
+      ) : view === 'stats' ? (
+        <StatsView state={st} />
       ) : (
         <div className="skrid-doc-stub">
           <h1 className="skrid-doc-title">

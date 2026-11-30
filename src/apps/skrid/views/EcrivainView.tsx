@@ -1,0 +1,282 @@
+import { useRef, useState } from 'react'
+import { notify } from '../../../shared/notify'
+import { useDismiss } from '../../../shared/useDismiss'
+import { wordCount } from '../extra'
+import { createDoc, docIcon, ficheTypeOf, FICHE_TYPES, orderedDocs, uid, type SkridDoc, type SkridState } from '../store'
+import { SKRID_TEMPLATES } from '../templates'
+
+interface Props {
+  state: SkridState
+  updateDoc: (id: string, patch: Partial<SkridDoc>) => void
+  setState: (fn: (s: SkridState) => SkridState) => void
+  openDoc: (id: string) => void
+}
+
+export default function EccrivainView({ state, updateDoc, setState, openDoc }: Props): JSX.Element {
+  const [dragId, setDragId] = useState<string | null>(null)
+  const [overId, setOverId] = useState<string | null>(null)
+  const [confirmDel, setConfirmDel] = useState<string | null>(null)
+  const [tplOpen, setTplOpen] = useState(false)
+  const [ficheType, setFicheType] = useState('perso')
+  const dragIdRef = useRef('')
+  useDismiss('tplsk', tplOpen, () => setTplOpen(false))
+
+  const plan = orderedDocs(state.docs.filter((d) => d.kind !== 'fiche' && d.kind !== 'memo'))
+  const annexes = state.docs.filter((d) => d.kind === 'fiche' || d.kind === 'memo')
+
+  const addChapter = (parentId: string | null = null): void => {
+    setState((s) => {
+      const d = createDoc('Nouveau chapitre', parentId)
+      d.kind = 'chapter'
+      return { ...s, docs: [...s.docs, d], currentId: d.id }
+    })
+    notify('Chapitre ajouté')
+  }
+
+  const addAnnexe = (kind: 'fiche' | 'memo'): void => {
+    setState((s) => {
+      const d = createDoc(kind === 'memo' ? 'Nouveau mémo' : 'Nouvelle fiche')
+      d.kind = kind
+      if (kind === 'fiche') d.ficheType = ficheType
+      return { ...s, docs: [...s.docs, d], currentId: d.id }
+    })
+    notify(kind === 'memo' ? 'Mémo créé 📝' : 'Fiche créée')
+  }
+
+  const promote = (id: string): void => {
+    updateDoc(id, { kind: 'chapter' })
+    notify('Page promue en chapitre 🖋️')
+  }
+
+  const moveSibling = (id: string, dir: -1 | 1): void => {
+    setState((s) => {
+      const d = s.docs.find((x) => x.id === id)
+      if (!d) return s
+      const siblings = s.docs.filter((x) => (x.parentId ?? null) === (d.parentId ?? null))
+      const i = siblings.findIndex((x) => x.id === id)
+      const j = i + dir
+      if (j < 0 || j >= siblings.length) return s
+      const docs = [...s.docs]
+      const a = docs.findIndex((x) => x.id === siblings[i].id)
+      const b = docs.findIndex((x) => x.id === siblings[j].id)
+      ;[docs[a], docs[b]] = [docs[b], docs[a]]
+      return { ...s, docs }
+    })
+  }
+
+  const descendants = (docs: SkridDoc[], id: string): SkridDoc[] => {
+    const out: SkridDoc[] = []
+    const walk = (pid: string): void => {
+      for (const d of docs.filter((x) => (x.parentId ?? null) === pid)) {
+        out.push(d)
+        walk(d.id)
+      }
+    }
+    walk(id)
+    return out
+  }
+
+  const moveDocTo = (id: string, targetId: string): void => {
+    setState((s) => {
+      const d = s.docs.find((x) => x.id === id)
+      const t = s.docs.find((x) => x.id === targetId)
+      if (!d || !t || d.id === t.id) return s
+      if (descendants(s.docs, id).some((x) => x.id === targetId)) return s
+      const docs = s.docs.filter((x) => x.id !== id)
+      if ((d.parentId ?? null) === (t.parentId ?? null)) {
+        const i = docs.findIndex((x) => x.id === targetId)
+        docs.splice(i, 0, { ...d, updatedAt: Date.now() })
+      } else {
+        docs.push({ ...d, parentId: t.id, updatedAt: Date.now() })
+      }
+      return { ...s, docs }
+    })
+    notify('Plan réordonné')
+  }
+
+  const deleteDoc = (id: string): void => {
+    setState((s) => {
+      const sub = [s.docs.find((d) => d.id === id), ...descendants(s.docs, id)].filter(Boolean) as SkridDoc[]
+      return {
+        ...s,
+        docs: s.docs.filter((d) => !sub.some((x) => x.id === d.id)),
+        currentId: sub.some((x) => x.id === s.currentId) ? (s.docs.find((d) => !sub.some((x) => x.id === d.id))?.id ?? null) : s.currentId
+      }
+    })
+    setConfirmDel(null)
+    notify('Supprimé')
+  }
+
+  const useTemplate = (t: (typeof SKRID_TEMPLATES)[number]): void => {
+    setState((s) => {
+      const d: SkridDoc = { id: uid(), title: t.title, content: t.content, updatedAt: Date.now() }
+      return { ...s, docs: [...s.docs, d], currentId: d.id }
+    })
+    setTplOpen(false)
+    notify(`Page créée depuis « ${t.name} » 📋`)
+  }
+
+  const renderRow = (d: SkridDoc, depth: number): JSX.Element => (
+    <li key={d.id}>
+      <div
+        className={`skrid-plan-row${overId === d.id ? ' over' : ''}`}
+        style={{ paddingLeft: depth * 18 }}
+        draggable
+        onDragStart={(e) => {
+          dragIdRef.current = d.id
+          setDragId(d.id)
+          if (e.dataTransfer) e.dataTransfer.setData('text/plain', d.id)
+        }}
+        onDragOver={(e) => {
+          e.preventDefault()
+          setOverId(d.id)
+        }}
+        onDrop={(e) => {
+          e.preventDefault()
+          const id = dragIdRef.current || e.dataTransfer?.getData('text/plain') || ''
+          setOverId(null)
+          setDragId(null)
+          if (id && id !== d.id) moveDocTo(id, d.id)
+        }}
+        onDragEnd={() => {
+          setDragId(null)
+          setOverId(null)
+        }}
+      >
+        <span className="skrid-drag" aria-hidden>
+          ⸬
+        </span>
+        <button type="button" className="skrid-plan-item" aria-label={`Ouvrir ${d.title}`} onClick={() => openDoc(d.id)}>
+          <span className="skrid-doc-count">{wordCount(d.content)}</span>
+          {d.title.trim() || 'Sans titre'}
+          {d.kind !== 'chapter' && <em className="skrid-page-tag">page</em>}
+        </button>
+        <input
+          className="skrid-input skrid-target-row"
+          aria-label={`Objectif de mots de ${d.title}`}
+          type="number"
+          min={0}
+          max={999999}
+          title="Objectif de mots 🎯"
+          value={d.wordTarget ?? 0}
+          onChange={(e) => updateDoc(d.id, { wordTarget: Math.max(0, Number(e.target.value)) })}
+        />
+        <button type="button" className="skrid-mini" aria-label={`Monter ${d.title}`} onClick={() => moveSibling(d.id, -1)}>
+          ↑
+        </button>
+        <button type="button" className="skrid-mini" aria-label={`Descendre ${d.title}`} onClick={() => moveSibling(d.id, 1)}>
+          ↓
+        </button>
+        {!d.kind && (
+          <button type="button" className="skrid-mini" aria-label={`Promouvoir ${d.title} en chapitre`} title="Promouvoir en chapitre" onClick={() => promote(d.id)}>
+            🖋️
+          </button>
+        )}
+        <button type="button" className="skrid-mini" aria-label={`Nouveau sous-chapitre de ${d.title}`} onClick={() => addChapter(d.id)}>
+          ＋
+        </button>
+        {confirmDel === d.id ? (
+          <>
+            <button type="button" className="skrid-mini danger" aria-label={`Confirmer la suppression de ${d.title}`} onClick={() => deleteDoc(d.id)}>
+              oui
+            </button>
+            <button type="button" className="skrid-mini" aria-label="Annuler la suppression" onClick={() => setConfirmDel(null)}>
+              non
+            </button>
+          </>
+        ) : (
+          <button type="button" className="skrid-mini" aria-label={`Supprimer ${d.title}`} onClick={() => setConfirmDel(d.id)}>
+            ✕
+          </button>
+        )}
+      </div>
+      <ul className="skrid-plan-sub">{state.docs.filter((x) => x.parentId === d.id && x.kind !== 'fiche' && x.kind !== 'memo').map((c) => renderRow(c, depth + 1))}</ul>
+    </li>
+  )
+
+  return (
+    <div className="skrid-ecrivain">
+      <section className="skrid-card">
+        <div className="skrid-card-head">
+          <h2 className="skrid-card-title">🖋️ Plan du livre — {state.bookTitle}</h2>
+          <div className="skrid-card-actions">
+            <button type="button" className="skrid-btn primary" aria-label="Nouveau chapitre" onClick={() => addChapter(null)}>
+              ＋ Nouveau chapitre
+            </button>
+            <button type="button" className="skrid-btn" aria-label="Ouvrir la galerie de templates" onClick={() => setTplOpen(true)}>
+              📋 Templates ({SKRID_TEMPLATES.length})
+            </button>
+          </div>
+        </div>
+        <ul className="skrid-plan">{plan.map((d) => renderRow(d, 0))}</ul>
+        {plan.length === 0 && <p className="skrid-hint">Aucune page — crée un chapitre ou une page depuis la vue Document.</p>}
+      </section>
+
+      <section className="skrid-card">
+        <div className="skrid-card-head">
+          <h2 className="skrid-card-title">🗂️ Fiches & mémos ({annexes.length})</h2>
+          <div className="skrid-card-actions">
+            <select className="skrid-select" aria-label="Type de la nouvelle fiche" value={ficheType} onChange={(e) => setFicheType(e.target.value)}>
+              {FICHE_TYPES.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.icon} {t.label}
+                </option>
+              ))}
+            </select>
+            <button type="button" className="skrid-btn" aria-label="Nouvelle fiche" onClick={() => addAnnexe('fiche')}>
+              ＋ Fiche
+            </button>
+            <button type="button" className="skrid-btn" aria-label="Nouveau mémo" onClick={() => addAnnexe('memo')}>
+              ＋ Mémo 📝
+            </button>
+          </div>
+        </div>
+        <div className="skrid-annexes">
+          {annexes.map((d) => (
+            <button
+              key={d.id}
+              type="button"
+              className="skrid-annexe-card"
+              aria-label={`Ouvrir ${d.kind === 'memo' ? 'le mémo' : 'la fiche'} ${d.title}`}
+              onClick={() => openDoc(d.id)}
+            >
+              <span className="skrid-annexe-ic" aria-hidden>
+                {docIcon(d)}
+              </span>
+              <span className="skrid-annexe-title">{d.title.trim() || 'Sans titre'}</span>
+              <span className="skrid-annexe-meta">
+                {d.kind === 'fiche' ? ficheTypeOf(d).label : 'Mémo'}
+                {d.pinned ? ' 📌' : ''}
+              </span>
+              {d.color && <span className="skrid-dot" style={{ background: d.color }} aria-hidden />}
+            </button>
+          ))}
+          {annexes.length === 0 && <p className="skrid-hint">Aucune fiche ni mémo — crée-en un ci-dessus.</p>}
+        </div>
+      </section>
+
+      {tplOpen && (
+        <div className="skrid-pop-backdrop">
+          <div className="skrid-pop skrid-tpl-pop" data-pop="tplsk" role="dialog" aria-label="Galerie de templates">
+            <h3>📋 Templates ({SKRID_TEMPLATES.length})</h3>
+            <p className="skrid-hint">Crée une nouvelle page pré-remplie dans le livre courant.</p>
+            <div className="skrid-tpl-grid">
+              {SKRID_TEMPLATES.map((t) => (
+                <button key={t.name} type="button" className="skrid-tpl-card" aria-label={`Créer depuis le template ${t.name}`} onClick={() => useTemplate(t)}>
+                  <span aria-hidden>{t.icon}</span>
+                  <strong>{t.name}</strong>
+                  <em>{t.tag}</em>
+                </button>
+              ))}
+            </div>
+            <div className="skrid-pop-actions">
+              <button type="button" className="skrid-btn" onClick={() => setTplOpen(false)}>
+                Fermer
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}

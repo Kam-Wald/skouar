@@ -607,3 +607,394 @@
 .skrid-file-hidden {
   display: none;
 }
+
+/* ===== S3 — Écrivain (plan, fiches, mémos, templates) + Stats ===== */
+
+.skrid-ecrivain,
+.skrid-stats {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px 24px 48px;
+  max-width: 960px;
+  width: 100%;
+  margin: 0 auto;
+  overflow-y: auto;
+  height: 100%;
+}
+
+.skrid-card {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 16px 18px;
+}
+
+.skrid-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.skrid-card-title {
+  margin: 0;
+  font-size: 16px;
+}
+
+.skrid-card-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.skrid-btn.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+  font-weight: 650;
+}
+
+.skrid-plan {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.skrid-plan-sub {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.skrid-plan-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+}
+
+.skrid-plan-row:hover {
+  background: var(--panel-2);
+}
+
+.skrid-plan-row.over {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.skrid-drag {
+  color: var(--muted);
+  cursor: grab;
+  user-select: none;
+}
+
+.skrid-plan-item {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+  padding: 6px 4px;
+  border-radius: 6px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.skrid-doc-count {
+  font-size: 11px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  min-width: 28px;
+  text-align: right;
+}
+
+.skrid-page-tag {
+  font-size: 10px;
+  color: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 0 6px;
+  font-style: normal;
+}
+
+.skrid-target-row {
+  width: 76px;
+}
+
+.skrid-mini.active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+
+.skrid-annexes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 10px;
+}
+
+.skrid-annexe-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  border: 1px solid var(--border);
+  background: var(--panel-2);
+  border-radius: 12px;
+  padding: 12px;
+  min-height: 88px;
+  cursor: pointer;
+  text-align: left;
+  color: var(--text);
+  position: relative;
+}
+
+.skrid-annexe-card:hover {
+  border-color: var(--accent);
+}
+
+.skrid-annexe-ic {
+  font-size: 20px;
+}
+
+.skrid-annexe-title {
+  font-weight: 650;
+  font-size: 14px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.skrid-annexe-meta {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.skrid-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  position: absolute;
+  top: 10px;
+  right: 10px;
+}
+
+.skrid-dot-btn {
+  cursor: pointer;
+  display: inline-flex;
+}
+
+.skrid-pop-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.35);
+  z-index: 60;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 6vh 16px;
+}
+
+.skrid-tpl-pop {
+  position: static;
+  display: block;
+  width: min(760px, 100%);
+  max-height: 84vh;
+  overflow-y: auto;
+  margin: 0;
+}
+
+.skrid-tpl-pop h3 {
+  margin: 0 0 4px;
+}
+
+.skrid-tpl-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 8px;
+  margin: 12px 0;
+}
+
+.skrid-tpl-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  border: 1px solid var(--border);
+  background: var(--panel-2);
+  border-radius: 10px;
+  padding: 10px 12px;
+  cursor: pointer;
+  text-align: left;
+  color: var(--text);
+  min-height: 64px;
+}
+
+.skrid-tpl-card:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.skrid-tpl-card em {
+  font-size: 11px;
+  color: var(--muted);
+  font-style: normal;
+}
+
+.skrid-pop-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.skrid-fiche-scroll {
+  overflow-y: auto;
+  height: 100%;
+  padding: 20px 24px 48px;
+}
+
+.skrid-fiche-form {
+  max-width: 720px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.skrid-fiche-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.skrid-fiche-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.skrid-fiche-lbl {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+}
+
+.skrid-fiche-ta {
+  width: 100%;
+  resize: vertical;
+}
+
+.skrid-stat-big {
+  font-size: 22px;
+  font-weight: 700;
+  margin: 6px 0;
+}
+
+.skrid-bars {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.skrid-bar-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.skrid-bar-title {
+  width: 200px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+}
+
+.skrid-bar-track {
+  flex: 1;
+  height: 14px;
+  background: var(--panel-2);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.skrid-bar {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  border-radius: 8px;
+}
+
+.skrid-bar.ok {
+  background: #16a34a;
+}
+
+.skrid-bar-val {
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  min-width: 90px;
+  text-align: right;
+}
+
+.skrid-days {
+  display: flex;
+  gap: 6px;
+  align-items: flex-end;
+  height: 120px;
+}
+
+.skrid-day-col {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  height: 100%;
+  justify-content: flex-end;
+}
+
+.skrid-day-val {
+  font-size: 10px;
+  color: var(--muted);
+  min-height: 12px;
+}
+
+.skrid-day-track {
+  width: 100%;
+  flex: 1;
+  display: flex;
+  align-items: flex-end;
+  background: var(--panel-2);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.skrid-day-bar {
+  width: 100%;
+  background: var(--accent);
+}
+
+.skrid-day-lbl {
+  font-size: 10px;
+  color: var(--muted);
+}
