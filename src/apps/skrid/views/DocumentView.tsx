@@ -4,6 +4,7 @@ import { htmlToMarkdown, standaloneHtml, stripHtml, todayKey, wordCount, wordHtm
 import { cleanHtml, fmtClock, markFindings, replaceMarks, unmarkFindings, type FindOpts } from '../editor'
 import type { SkridDoc, SkridState } from '../store'
 import Ribbon from '../parts/Ribbon'
+import FicheForm from '../parts/FicheForm'
 
 export interface EditorApi {
   fmt: (cmd: string, value?: string) => void
@@ -325,6 +326,16 @@ export default function DocumentView({ state, current, updateDoc, bumpDaily, und
     setWordTarget: (n) => updateDoc(current.id, { wordTarget: Math.max(0, Math.round(n)) }),
     wordStats: `${wc} mots · ${stripHtml(current.content).length} caractères`,
     exportChapter
+  }
+
+  if (current.kind === 'fiche') {
+    return (
+      <div className="skrid-doc">
+        <div className="skrid-fiche-scroll">
+          <FicheForm doc={current} updateDoc={updateDoc} />
+        </div>
+      </div>
+    )
   }
 
   return (

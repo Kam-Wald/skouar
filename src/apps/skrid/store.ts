@@ -25,7 +25,7 @@ export interface FicheType {
 }
 
 export const FICHE_TYPES: FicheType[] = [
-  { id: 'perso', label: 'Personnage', icon: '🧍', fields: ['Nom', 'Âge', 'Rôle', 'Traits', 'Histoire', 'Notes'] },
+  { id: 'perso', label: 'Personnage', icon: '🧍', fields: ['Nom', 'Âge', 'Rôle', 'Traits', 'Histoire', 'Relations', 'Notes'] },
   { id: 'lieu', label: 'Lieu', icon: '📍', fields: ['Nom', 'Type', 'Description', 'Ambiance', 'Notes'] },
   { id: 'objet', label: 'Objet', icon: '🎒', fields: ['Nom', 'Description', 'Importance', 'Notes'] },
   { id: 'creature', label: 'Créature', icon: '🐾', fields: ['Nom', 'Espèce', 'Description', 'Pouvoirs', 'Notes'] },
