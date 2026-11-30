@@ -100,7 +100,7 @@ describe('Cockpit — coquille C1 (smoke jsdom, CDC §1/§4/§11.A/§13)', () =>
 
     const expected: [string, string, string][] = [
       ['Vue Kanban', 'Kanban', ''],
-      ['Vue Matrice', 'Matrice', 'Matrice vide'],
+      ['Vue Matrice', 'Matrice', ''],
       ['Vue Revue', 'Revue', 'Pas encore de données'],
       ['Vue Conseils', 'Conseils', 'Pas encore de conseil'],
       ['Vue Aujourd’hui', 'Aujourd’hui', '']
@@ -115,6 +115,8 @@ describe('Cockpit — coquille C1 (smoke jsdom, CDC §1/§4/§11.A/§13)', () =>
       expect(btn(div, 'Vue Aujourd’hui')!.getAttribute('aria-current')).toBe(label === 'Vue Aujourd’hui' ? 'page' : null)
       if (label === 'Vue Kanban') {
         expect(div.querySelector('.ck-kanban')).toBeTruthy()
+      } else if (label === 'Vue Matrice') {
+        expect(div.querySelector('.ck-matrix')).toBeTruthy()
       } else if (emptyTitle) {
         expect(div.querySelector('.ck-empty-title')?.textContent).toContain(emptyTitle)
       } else {
