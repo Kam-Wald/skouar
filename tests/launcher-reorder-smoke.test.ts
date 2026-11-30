@@ -47,13 +47,13 @@ const setVal = (el: HTMLInputElement, v: string) => {
 }
 
 describe('Launcher — réorganisation des tuiles (smoke jsdom)', () => {
-  it('« Réorganiser » → mode édition (poignées sur les 14 tuiles, bouton « ✓ Terminé » actif) ; Échap quitte', async () => {
+  it('« Réorganiser » → mode édition (poignées sur les 13 tuiles, bouton « ✓ Terminé » actif) ; Échap quitte', async () => {
     const { React, root, div } = await renderLauncher()
     expect(div.querySelector('.app-tile-grip')).toBeNull()
     await React.act(async () => {
       btnByText(div, 'Réorganiser').click()
     })
-    expect(div.querySelectorAll('.app-tile-grip').length).toBe(14)
+    expect(div.querySelectorAll('.app-tile-grip').length).toBe(13)
     const btn = btnByText(div, 'Terminé')
     expect(btn.classList.contains('active')).toBe(true)
     expect(div.querySelector('.launcher-editbar')).toBeTruthy()

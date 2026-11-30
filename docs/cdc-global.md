@@ -62,8 +62,8 @@ par app mergé (#130, #131).
 **Cockpit** 🎛️ (productivité), **Unvez** 📐 (calculatrice + unités), **Taol** 🧮 (tableur),
 **Fichorama** 👢 (fiches de notation), **Salveto** 🩺 (journal santé, desktop-only).
 
-4 « Bientôt » : **Tres** ✏️ (dessin/vectoriel), **Kemm** 🔀 (convertisseur multiformat +
-compression), **Klevet** 🎤 (audio), **Arc'hant** 💰 (budget).
+3 « Bientôt » : **Tres** ✏️ (dessin/vectoriel), **Kemm** 🔀 (convertisseur multiformat +
+compression), **Klevet** 🎤 (audio).
 
 ## 2.4 Identité visuelle validée
 

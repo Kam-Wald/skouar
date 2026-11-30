@@ -25,7 +25,6 @@ Tes données restent sur ton appareil (IndexedDB + localStorage).
 | Tres ✏️ | · dessin & vectoriel | bientôt |
 | Kemm 🔀 | · fichiers & zip | bientôt |
 | Klevet 🎤 | · audio | bientôt |
-| Arc'hant 💰 | · budget | bientôt |
 
 Chaque app est reconstruite une par une, précédée de son propre CDC (voir
 [`docs/cdc-global.md`](docs/cdc-global.md)).
