@@ -39,7 +39,9 @@ import {
   weekDaysOf,
   weekTrendOf,
   heatmapDays,
-  heatLevel
+  heatLevel,
+  fuzzyScore,
+  fuzzyRank
 } from '../src/apps/cockpit/logic'
 
 const at = (y: number, m: number, d: number, h = 10): number => new Date(y, m - 1, d, h, 0, 0).getTime()
@@ -510,5 +512,23 @@ describe('C5 : navigation de semaines + heatmap', () => {
     expect(heatLevel(60, 100)).toBe(3)
     expect(heatLevel(90, 100)).toBe(4)
     expect(heatLevel(50, 0)).toBe(0)
+  })
+})
+
+describe('C6 : palette de commandes (flou)', () => {
+  it('fuzzyScore : sous-séquence, -1 si pas de match, insensible casse/accents', () => {
+    expect(fuzzyScore('kanb', 'Vue Kanban')).toBeGreaterThanOrEqual(0)
+    expect(fuzzyScore('KANB', 'vue kanban')).toBeGreaterThanOrEqual(0)
+    expect(fuzzyScore('revu', '📊 Vue Revue')).toBeGreaterThanOrEqual(0)
+    expect(fuzzyScore('zzz', 'Vue Kanban')).toBe(-1)
+    expect(fuzzyScore('', 'x')).toBe(0)
+  })
+  it('fuzzyRank : filtre + trie par pertinence, requête vide = tout', () => {
+    const items = ['Vue Kanban', 'Vue Matrice', 'Vue Revue', 'Créer une tâche', 'Démarrer un Pomodoro']
+    expect(fuzzyRank('kanb', items, (x) => x).length).toBe(1)
+    expect(fuzzyRank('kanb', items, (x) => x)[0]).toBe('Vue Kanban')
+    expect(fuzzyRank('vue', items, (x) => x).length).toBe(3)
+    expect(fuzzyRank('', items, (x) => x)).toEqual(items)
+    expect(fuzzyRank('pomodoro', items, (x) => x)[0]).toBe('Démarrer un Pomodoro')
   })
 })

@@ -153,4 +153,4 @@ Module de la suite Skouar : cockpit de productivité et de focus, 100 % local. L
 - **C3 — Kanban (réalisé #160)** : §7 (drag & drop, réordo intra-col persisté, WIP 3, édition carte complète avec dates naturelles, tags, récurrent + spawnRecurring, sous-tâches, tris/filtres, import liste, suppression toast Annuler).
 - **C4 — Matrice Eisenhower (réalisé #161)** : §8 (4 quadrants + drag).
 - **C5 — Revue + Conseils (réalisé #162)** : §9 + §10 (barres 7 j, énergie, interruptions, estVsActual, Pareto, weekTrend, reviewSummary + Markdown, goalProgress, sessions éditables, nav semaines ‹›, heatmap 12 mois, adviceFor).
-- **C6 — Transverses** : §11.C palette Ctrl+K, §11.D bruits de couleurs WebAudio, notifications locales, raccourcis « ? » complets.
+- **C6 — Transverses (réalisé #163)** : §11.C palette Ctrl+K (recherche floue `fuzzyRank`, Entrée = exécute), §11.D bruits de couleurs WebAudio brun/rose/blanc (volume réglable, coupés avec le minuteur, silencieux par défaut, persistés kv `ck:noise`), notifications locales (bouton d’autorisation + rappels au tick), raccourcis « ? » complets (Espace, N, Ctrl K, Échap). **Cockpit est complet.**

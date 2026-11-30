@@ -1491,3 +1491,74 @@
   width: 10px;
   height: 10px;
 }
+
+/* ===== C6 — transverses : palette Ctrl+K, bruit de focus ===== */
+
+.ck-pal {
+  width: min(520px, calc(100vw - 40px));
+}
+
+.ck-pal-list {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+.ck-pal-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  font-size: 14px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.ck-pal-item.active,
+.ck-pal-item:hover {
+  background: var(--accent-soft);
+}
+
+.ck-pal-item .ck-kbd {
+  margin-left: auto;
+}
+
+.ck-pal-empty {
+  padding: 10px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.ck-noise {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.ck-noise label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ck-noise select {
+  width: auto;
+}
+
+.ck-noise input[type="range"] {
+  width: 110px;
+  accent-color: var(--accent);
+}

@@ -19,7 +19,7 @@ import {
 } from '../logic'
 import { notify } from '../../../shared/notify'
 import { useDismiss } from '../../../shared/useDismiss'
-import { askNotifPermission, beep, notifyOS } from '../fx'
+import { askNotifPermission, beep, notifyOS, startNoise, type NoiseKind } from '../fx'
 import { loadKV, saveKV, uid, type CkSession } from '../store'
 
 interface TimerState {
@@ -87,6 +87,9 @@ export default function TodayView({ ctx }: { ctx: CkCtx }): JSX.Element {
   const [editGoalId, setEditGoalId] = useState<string | null>(null)
   const [editRemId, setEditRemId] = useState<string | null>(null)
   const [resume, setResume] = useState<{ snap: TimerSnap; remaining: number; expired: boolean } | null>(null)
+  const [noiseKind, setNoiseKind] = useState<'' | NoiseKind>('')
+  const [noiseVol, setNoiseVol] = useState(0.3)
+  const noiseStopRef = useRef<(() => void) | null>(null)
   const tRef = useRef(t)
   tRef.current = t
   const taskIdRef = useRef(taskId)
@@ -106,7 +109,22 @@ export default function TodayView({ ctx }: { ctx: CkCtx }): JSX.Element {
         if (r) setResume(r)
       }
     })
-  }, [])
+    void loadKV<{ kind: string; vol: number }>('ck:noise').then((n) => {
+      if (n && (n.kind === 'brown' || n.kind === 'pink' || n.kind === 'white')) {
+        setNoiseKind(n.kind)
+        setNoiseVol(typeof n.vol === 'number' ? n.vol : 0.3)
+      }
+    })
+    const onCmd = (e: Event): void => {
+      const m = (e as CustomEvent<string>).detail
+      if (m === 'pomodoro') startPomodoro()
+      else if (m === 'countdown') startCountdown(cdMin)
+      else if (m === 'chrono') doStartChrono()
+      else if (m === 'breath') startBreath()
+    }
+    window.addEventListener('ck:timer-cmd', onCmd)
+    return () => window.removeEventListener('ck:timer-cmd', onCmd)
+  }, [cdMin, focusMin, pauseMin, longMin, cycles])
 
   useEffect(() => {
     if (!hydrated.current) return
@@ -230,6 +248,26 @@ export default function TodayView({ ctx }: { ctx: CkCtx }): JSX.Element {
     setResume(null)
     notify('Minuteur abandonné')
   }
+
+  const setNoise = (kind: '' | NoiseKind, vol: number): void => {
+    setNoiseKind(kind)
+    setNoiseVol(vol)
+    void saveKV('ck:noise', { kind, vol })
+  }
+
+  useEffect(() => {
+    if (noiseStopRef.current) {
+      noiseStopRef.current()
+      noiseStopRef.current = null
+    }
+    if (t.running && noiseKind) noiseStopRef.current = startNoise(noiseKind, noiseVol)
+    return () => {
+      if (noiseStopRef.current) {
+        noiseStopRef.current()
+        noiseStopRef.current = null
+      }
+    }
+  }, [t.running, noiseKind, noiseVol])
 
   const frac = t.total > 0 ? t.remaining / t.total : t.mode === 'chrono' ? 1 : 0
   const chronoElapsed = t.mode === 'chrono' && t.running ? Math.max(0, Math.round((Date.now() - startChronoAtRef.current) / 1000)) : t.remaining
@@ -455,6 +493,34 @@ export default function TodayView({ ctx }: { ctx: CkCtx }): JSX.Element {
         <button type="button" className="ck-btn ghost ck-notif" onClick={() => void askNotifPermission()}>
           🔔 Activer les notifications
         </button>
+        <div className="ck-noise">
+          <label>
+            🔊 Bruit de focus
+            <select
+              className="ck-input"
+              aria-label="Bruit de focus"
+              value={noiseKind}
+              onChange={(e) => setNoise(e.target.value as '' | NoiseKind, noiseVol)}
+            >
+              <option value="">silencieux</option>
+              <option value="brown">brun</option>
+              <option value="pink">rose</option>
+              <option value="white">blanc</option>
+            </select>
+          </label>
+          <input
+            aria-label="Volume du bruit"
+            type="range"
+            min={0}
+            max={1}
+            step={0.05}
+            value={noiseVol}
+            disabled={!noiseKind}
+            onChange={(e) => setNoise(noiseKind, Number(e.target.value))}
+          />
+          <span className="ck-hint">{t.running && noiseKind ? 'joue pendant le minuteur' : 'silencieux par défaut'}</span>
+        </div>
+
         <p className="ck-hint ck-kbd-hint">
           <span className="ck-kbd">Espace</span> démarrer / arrêter · <span className="ck-kbd">N</span> tâche rapide
         </p>

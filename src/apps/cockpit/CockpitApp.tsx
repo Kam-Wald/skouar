@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import AppShell, { AppSkeleton } from '../../shared/AppShell'
 import { notify } from '../../shared/notify'
 import { useDismiss } from '../../shared/useDismiss'
 import { snapshotBeforeImport } from '../../shared/backup'
-import { dayKey, focusByDay, lastDays, moveTask as logicMoveTask, spawnRecurring, weekStartOf, WIP_LIMIT, wipExceeded } from './logic'
+import { dayKey, focusByDay, fuzzyRank, lastDays, moveTask as logicMoveTask, spawnRecurring, weekStartOf, WIP_LIMIT, wipExceeded } from './logic'
 import { notifyOS } from './fx'
 import {
   addSession,
@@ -148,10 +149,10 @@ const VIEWS: { id: ViewId; label: string; icon: string; sub: string; emptyTitle:
   }
 ]
 
-const SHORTCUTS: { keys: string; label: string; soon?: boolean }[] = [
+const SHORTCUTS: { keys: string; label: string }[] = [
   { keys: 'N', label: 'tâche rapide' },
   { keys: 'Espace', label: 'démarrer / arrêter le minuteur' },
-  { keys: 'Ctrl K', label: 'palette de commandes', soon: true },
+  { keys: 'Ctrl K', label: 'palette de commandes' },
   { keys: 'Échap', label: 'fermer les popovers' }
 ]
 
@@ -174,6 +175,10 @@ export default function CockpitApp(): JSX.Element {
   const [showQuick, setShowQuick] = useState(false)
   const [quickTitle, setQuickTitle] = useState('')
   const [showHelp, setShowHelp] = useState(false)
+  const [palOpen, setPalOpen] = useState(false)
+  const [palQ, setPalQ] = useState('')
+  const [palIdx, setPalIdx] = useState(0)
+  const navigate = useNavigate()
   const [toast, setToast] = useState('')
   const [undo, setUndo] = useState<{ label: string; restore: () => Promise<void> } | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
@@ -190,6 +195,7 @@ export default function CockpitApp(): JSX.Element {
 
   useDismiss('ck-quick', showQuick, () => setShowQuick(false))
   useDismiss('ck-help', showHelp, () => setShowHelp(false))
+  useDismiss('ck-pal', palOpen, () => setPalOpen(false))
 
   const reload = useCallback(async () => {
     const t = dayKey(new Date())
@@ -252,6 +258,11 @@ export default function CockpitApp(): JSX.Element {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
+      if ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'K')) {
+        e.preventDefault()
+        setPalOpen(true)
+        return
+      }
       if (e.key !== 'n' || e.ctrlKey || e.metaKey || e.altKey) return
       const el = e.target as HTMLElement | null
       const tag = el?.tagName ?? ''
@@ -604,6 +615,20 @@ export default function CockpitApp(): JSX.Element {
     setTodayTask
   }
 
+  const actions: { icon: string; label: string; run: () => void }[] = [
+    { icon: '⚡', label: 'Créer une tâche rapide', run: () => { setPalOpen(false); setShowQuick(true) } },
+    { icon: '🍅', label: 'Démarrer un Pomodoro', run: () => { setPalOpen(false); setView('today'); window.dispatchEvent(new CustomEvent('ck:timer-cmd', { detail: 'pomodoro' })) } },
+    { icon: '⏳', label: 'Compte à rebours (durée du mode)', run: () => { setPalOpen(false); setView('today'); window.dispatchEvent(new CustomEvent('ck:timer-cmd', { detail: 'countdown' })) } },
+    { icon: '▶️', label: 'Démarrer le chrono', run: () => { setPalOpen(false); setView('today'); window.dispatchEvent(new CustomEvent('ck:timer-cmd', { detail: 'chrono' })) } },
+    { icon: '🌬️', label: 'Respiration 4-7-8', run: () => { setPalOpen(false); setView('today'); window.dispatchEvent(new CustomEvent('ck:timer-cmd', { detail: 'breath' })) } },
+    ...VIEWS.map((v) => ({ icon: v.icon, label: `Aller à la vue ${v.label}`, run: () => { setPalOpen(false); setView(v.id) } })),
+    { icon: '🧘', label: 'Nouvelle routine (vue Aujourd’hui)', run: () => { setPalOpen(false); setView('today') } },
+    { icon: '🔔', label: 'Nouveau rappel (vue Aujourd’hui)', run: () => { setPalOpen(false); setView('today') } },
+    { icon: '🐸', label: 'Choisir la grenouille du jour (vue Aujourd’hui)', run: () => { setPalOpen(false); setView('today') } },
+    { icon: '💾', label: 'Exporter les données (JSON)', run: () => { setPalOpen(false); void exportData() } },
+    { icon: '🏠', label: 'Retour au launcher Skouar', run: () => { setPalOpen(false); navigate('/') } }
+  ]
+
   const sidebar = (
     <div className="ck-side">
       <nav className="ck-nav" aria-label="Vues de Cockpit">
@@ -727,6 +752,57 @@ export default function CockpitApp(): JSX.Element {
           </div>
         </div>
       )}
+      {palOpen && (
+        <div className="ck-pop-backdrop">
+          <div className="ck-pop ck-pal" data-pop="ck-pal" role="dialog" aria-label="Palette de commandes">
+            <input
+              className="ck-input"
+              aria-label="Palette de commandes"
+              autoFocus
+              placeholder="Une commande… (Ctrl+K)"
+              value={palQ}
+              onChange={(e) => {
+                setPalQ(e.target.value)
+                setPalIdx(0)
+              }}
+              onKeyDown={(e) => {
+                const list = fuzzyRank(palQ, actions, (a) => a.label).slice(0, 10)
+                if (e.key === 'ArrowDown') {
+                  e.preventDefault()
+                  setPalIdx((i) => Math.min(i + 1, Math.max(0, list.length - 1)))
+                } else if (e.key === 'ArrowUp') {
+                  e.preventDefault()
+                  setPalIdx((i) => Math.max(0, i - 1))
+                } else if (e.key === 'Enter') {
+                  const a = list[palIdx] ?? list[0]
+                  if (a) a.run()
+                }
+              }}
+            />
+            <ul className="ck-pal-list" role="listbox" aria-label="Commandes">
+              {fuzzyRank(palQ, actions, (a) => a.label)
+                .slice(0, 10)
+                .map((a, i) => (
+                  <li key={a.label}>
+                    <button
+                      type="button"
+                      className={`ck-pal-item${i === palIdx ? ' active' : ''}`}
+                      role="option"
+                      aria-selected={i === palIdx}
+                      onClick={() => a.run()}
+                      onMouseEnter={() => setPalIdx(i)}
+                    >
+                      <span aria-hidden>{a.icon}</span>
+                      <span>{a.label}</span>
+                      {i === palIdx && <span className="ck-kbd">Entrée</span>}
+                    </button>
+                  </li>
+                ))}
+              {fuzzyRank(palQ, actions, (a) => a.label).length === 0 && <li className="ck-pal-empty">Aucune commande trouvée.</li>}
+            </ul>
+          </div>
+        </div>
+      )}
       {showHelp && (
         <div className="ck-pop-backdrop">
           <div className="ck-pop" data-pop="ck-help" role="dialog" aria-label="Aide-mémoire des raccourcis">
@@ -737,7 +813,6 @@ export default function CockpitApp(): JSX.Element {
                   <span className="ck-kbd">{s.keys}</span>
                   <span>
                     {s.label}
-                    {s.soon ? ' (prochaine sous-partie)' : ''}
                   </span>
                 </li>
               ))}
