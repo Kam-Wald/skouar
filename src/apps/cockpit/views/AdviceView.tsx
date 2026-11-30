@@ -31,6 +31,26 @@ const TIPS: { icon: string; title: string; text: string }[] = [
     icon: '📏',
     title: 'Estime, puis compare',
     text: 'Note ton estimation avant de commencer, compare après : tes estimations s’affinent toutes seules avec tes vraies données.'
+  },
+  {
+    icon: '🐸',
+    title: 'Une grenouille par jour',
+    text: 'Commence la journée par la plus grosse tâche (ta grenouille 🐸) : le reste paraît plus léger ensuite.'
+  },
+  {
+    icon: '📵',
+    title: 'Mode avion pendant les blocs',
+    text: 'Téléphone dans une autre pièce pendant les sessions de focus : chaque notification coûte ~20 min de reprise.'
+  },
+  {
+    icon: '😴',
+    title: 'Le sommeil est un outil',
+    text: '7 à 9 h de sommeil : la décision du lendemain se prend mieux reposé, et le focus du matin aussi.'
+  },
+  {
+    icon: '🍽️',
+    title: 'Repas léger le midi',
+    text: 'La digestion vole de l’énergie à l’après-midi : un déjeuner copieux = une sieste cachée.'
   }
 ]
 

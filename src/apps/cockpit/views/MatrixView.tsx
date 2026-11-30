@@ -55,6 +55,7 @@ export default function MatrixView({ ctx }: { ctx: CkCtx }): JSX.Element {
               onDrop={(e) => void dropOn(q, e)}
             >
               <header className="ck-quad-head">
+                <span className="ck-quad-dot" aria-hidden />
                 <strong>{meta.label}</strong>
                 <span className="ck-quad-hint">{meta.hint}</span>
                 <span className="ck-col-count">{tasks.length}</span>
