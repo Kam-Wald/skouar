@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { notify } from '../../../shared/notify'
 import { useDismiss } from '../../../shared/useDismiss'
-import { DEFAULT_EDIT, autoFilter, clampFine, fmtBytes, lineAngleDeg, outDims, type EditState, type UserPreset } from '../logic'
-import { canvasToBlob, loadBitmap, renderEdit } from '../render'
-import { addVersion, kv, loadEdit, putImage, saveEdit, type SkImage } from '../store'
+import { DEFAULT_EDIT, autoFilter, clampFine, fmtBytes, lineAngleDeg, normalizeEdit, outDims, patchLayer, type EditState, type UserPreset } from '../logic'
+import { canvasToBlob, loadBitmap, primeImage, renderEdit } from '../render'
+import { addVersion, kv, listImages, loadEdit, putImage, saveEdit, type SkImage } from '../store'
 import { eraseColor, pickColor } from '../magic'
 import CanvasStage, { type StageAction, type StageMode } from './CanvasStage'
 import AjusterPanel from './AjusterPanel'
 import FiltresPanel from './FiltresPanel'
 import CadresPanel from './CadresPanel'
+import CalquesPanel from './CalquesPanel'
 
 interface Props {
   img: SkImage
@@ -20,7 +21,7 @@ const TABS: { id: string; label: string; icon: string; hint: string }[] = [
   { id: 'ajuster', label: 'Ajuster', icon: '🖼', hint: '' },
   { id: 'filtres', label: 'Filtres', icon: '🎨', hint: '' },
   { id: 'cadres', label: 'Cadres', icon: '▭', hint: '' },
-  { id: 'calques', label: 'Calques', icon: '🧩', hint: 'Calques typés image/texte/sticker/forme/masque, poignées sur le canevas — SK5' },
+  { id: 'calques', label: 'Calques', icon: '🧩', hint: '' },
   { id: 'exporter', label: 'Exporter', icon: '📤', hint: 'PNG/JPEG/WebP, WebM animé, palette, templates, lot, montage — SK6' }
 ]
 
@@ -45,16 +46,27 @@ export default function EditorView({ img, onClose, onSaved }: Props): JSX.Elemen
   const [tol, setTol] = useState(24)
   const [colors, setColors] = useState<string[]>([])
   const [presets, setPresets] = useState<UserPreset[]>([])
+  const [sel, setSel] = useState<string | null>(null)
+  const [images, setImages] = useState<SkImage[]>([])
+  const [cacheTick, setCacheTick] = useState(0)
   const revertTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   useDismiss('skimginfo', infoOpen, () => setInfoOpen(false))
 
   useEffect(() => {
     let dead = false
     void loadEdit(img.id).then((e) => {
-      if (!dead) setSt({ ...freshDefault(), ...e })
+      if (!dead) setSt(normalizeEdit(e as unknown as Record<string, unknown>))
     })
+    void (async () => {
+      const imgs = await listImages()
+      if (dead) return
+      setImages(imgs)
+      for (const im of imgs) await primeImage(im.id, im.blob).catch(() => undefined)
+      if (!dead) setCacheTick((t) => t + 1)
+    })()
     setPast([])
     setFuture([])
+    setSel(null)
     setSrc(img.blob)
     void kv.loadKV<string[]>('skcolors').then((c) => {
       if (!dead && c) setColors(c)
@@ -165,7 +177,11 @@ export default function EditorView({ img, onClose, onSaved }: Props): JSX.Elemen
   }, [src, st, apply])
 
   const onAction = (a: StageAction): void => {
-    if (a.type === 'crop') {
+    if (a.type === 'layerSelect') {
+      setSel(a.id)
+    } else if (a.type === 'layerPatch') {
+      apply({ ...st, layers: patchLayer(st.layers, a.id, a.patch) })
+    } else if (a.type === 'crop') {
       apply({ ...st, crop: a.rect })
     } else if (a.type === 'line') {
       const ang = Math.round(clampFine(-lineAngleDeg(a.x1, a.y1, a.x2, a.y2)) * 10) / 10
@@ -214,6 +230,10 @@ export default function EditorView({ img, onClose, onSaved }: Props): JSX.Elemen
 
   const dims = outDims(img.w, img.h, st)
   const activeTab = TABS.find((t) => t.id === tab) ?? TABS[0]
+  const changeTab = (id: string): void => {
+    setTab(id)
+    setMode((m) => (id === 'calques' ? 'layer' : m === 'layer' ? 'none' : m))
+  }
 
   return (
     <div className="sk-editor">
@@ -234,7 +254,7 @@ export default function EditorView({ img, onClose, onSaved }: Props): JSX.Elemen
               className={`sk-ribbon-btn${tab === t.id ? ' active' : ''}`}
               aria-label={`Onglet ${t.label}`}
               aria-selected={tab === t.id}
-              onClick={() => setTab(t.id)}
+              onClick={() => changeTab(t.id)}
             >
               <span aria-hidden>{t.icon}</span> {t.label}
             </button>
@@ -266,6 +286,8 @@ export default function EditorView({ img, onClose, onSaved }: Props): JSX.Elemen
               <FiltresPanel img={img} st={st} apply={apply} onAuto={() => void onAuto()} presets={presets} onSavePresets={onSavePresets} />
             ) : tab === 'cadres' ? (
               <CadresPanel img={img} src={src} st={st} apply={apply} />
+            ) : tab === 'calques' ? (
+              <CalquesPanel img={img} st={st} apply={apply} sel={sel} setSel={setSel} images={images} colors={colors} />
             ) : (
               <p className="sk-hint">
                 <b>{activeTab.label}</b> — {activeTab.hint}
@@ -284,6 +306,8 @@ export default function EditorView({ img, onClose, onSaved }: Props): JSX.Elemen
         mode={mode}
         compare={compare}
         comparePos={comparePos}
+        sel={sel}
+        tick={cacheTick}
         onAction={onAction}
         onZoom={(z) => {
           setZoom(z)

@@ -202,8 +202,26 @@ export function frameGeom(w: number, h: number, frame: FrameParams): FrameGeom {
   }
 }
 
-export interface TextLayer {
+export type BlendMode = 'normal' | 'multiply' | 'screen' | 'overlay'
+
+export const BLEND_MODES: { id: BlendMode; label: string }[] = [
+  { id: 'normal', label: 'Normal' },
+  { id: 'multiply', label: 'Produit' },
+  { id: 'screen', label: 'Écran' },
+  { id: 'overlay', label: 'Superposition' }
+]
+
+export const blendOp = (b: BlendMode): string => (b === 'multiply' ? 'multiply' : b === 'screen' ? 'screen' : b === 'overlay' ? 'overlay' : 'source-over')
+
+export interface LayerBase {
   id: string
+  name: string
+  visible: boolean
+  opacity: number
+  rot: number
+}
+
+export interface TextLayer extends LayerBase {
   kind: 'text'
   text: string
   x: number
@@ -219,8 +237,7 @@ export interface TextLayer {
   align: 'left' | 'center' | 'right'
 }
 
-export interface StickerLayer {
-  id: string
+export interface StickerLayer extends LayerBase {
   kind: 'sticker'
   emoji: string
   x: number
@@ -228,7 +245,47 @@ export interface StickerLayer {
   size: number
 }
 
-export type Layer = TextLayer | StickerLayer
+export interface ImageLayer extends LayerBase {
+  kind: 'image'
+  imgId: string
+  x: number
+  y: number
+  w: number
+  h: number
+  blend: BlendMode
+}
+
+export type ShapeKind = 'arrow' | 'circle' | 'highlight' | 'number'
+
+export const SHAPE_KINDS: { id: ShapeKind; label: string }[] = [
+  { id: 'arrow', label: 'Flèche' },
+  { id: 'circle', label: 'Cercle' },
+  { id: 'highlight', label: 'Surlignage' },
+  { id: 'number', label: 'Numéro' }
+]
+
+export interface ShapeLayer extends LayerBase {
+  kind: 'shape'
+  shape: ShapeKind
+  x: number
+  y: number
+  w: number
+  h: number
+  color: string
+  width: number
+  num: number
+}
+
+export interface MaskLayer extends LayerBase {
+  kind: 'mask'
+  mode: 'blur' | 'pixel'
+  x: number
+  y: number
+  w: number
+  h: number
+}
+
+export type Layer = TextLayer | StickerLayer | ImageLayer | ShapeLayer | MaskLayer
 
 export interface GrainParams {
   amount: number
@@ -481,22 +538,112 @@ export const STICKERS: string[] = [
 
 export function newTextLayer(id: string): TextLayer {
   return {
-    id, kind: 'text', text: 'Votre texte ici', x: 0.1, y: 0.1,
+    id, name: 'Texte', visible: true, opacity: 1, rot: 0, kind: 'text', text: 'Votre texte ici', x: 0.1, y: 0.1,
     font: 'Inter, system-ui, sans-serif', size: 0.06, color: '#ffffff',
     bg: '#000000', bgOpacity: 0.35, lineHeight: 1.25, bold: false, italic: false, align: 'left'
   }
 }
 
 export function newStickerLayer(id: string, emoji: string): StickerLayer {
-  return { id, kind: 'sticker', emoji, x: 0.4, y: 0.4, size: 0.15 }
+  return { id, name: 'Sticker', visible: true, opacity: 1, rot: 0, kind: 'sticker', emoji, x: 0.4, y: 0.4, size: 0.15 }
+}
+
+export function newImageLayer(id: string, imgId: string): ImageLayer {
+  return { id, name: 'Image', visible: true, opacity: 1, rot: 0, kind: 'image', imgId, x: 0.25, y: 0.25, w: 0.5, h: 0.5, blend: 'normal' }
+}
+
+export function newShapeLayer(id: string, shape: ShapeKind = 'arrow'): ShapeLayer {
+  return { id, name: 'Forme', visible: true, opacity: 1, rot: 0, kind: 'shape', shape, x: 0.2, y: 0.2, w: 0.3, h: 0.15, color: '#ff3b30', width: 6, num: 1 }
+}
+
+export function newMaskLayer(id: string): MaskLayer {
+  return { id, name: 'Masque', visible: true, opacity: 1, rot: 0, kind: 'mask', mode: 'blur', x: 0.3, y: 0.3, w: 0.3, h: 0.2 }
 }
 
 export const layerDims = (l: Layer, iw: number, measure: (text: string, px: number, font: string) => number): { w: number; h: number } => {
-  const px = l.size * iw
-  if (l.kind === 'sticker') return { w: px, h: px }
-  const lines = l.text.split('\n')
-  const w = Math.max(1, ...lines.map((ln) => measure(ln, px, layerFont(l, px))))
-  return { w, h: lines.length * px * l.lineHeight }
+  if (l.kind === 'sticker') return { w: l.size * iw, h: l.size * iw }
+  if (l.kind === 'text') {
+    const px = l.size * iw
+    const lines = l.text.split('\n')
+    const w = Math.max(1, ...lines.map((ln) => measure(ln, px, layerFont(l, px))))
+    return { w, h: lines.length * px * l.lineHeight }
+  }
+  return { w: l.w * iw, h: l.h * iw }
+}
+
+export function layerBounds(l: Layer, iw: number, ih: number, measure: (text: string, px: number, font: string) => number): Rect {
+  const d = layerDims(l, iw, measure)
+  return { x: l.x * iw, y: l.y * ih, w: d.w, h: l.kind === 'text' || l.kind === 'sticker' ? d.h : l.h * ih }
+}
+
+export function hitLayer(b: Rect, x: number, y: number): boolean {
+  return x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h
+}
+
+export function topHit(layers: Layer[], x: number, y: number, iw: number, ih: number, measure: (text: string, px: number, font: string) => number): string | null {
+  for (let i = layers.length - 1; i >= 0; i--) {
+    const l = layers[i]
+    if (l.visible === false) continue
+    if (hitLayer(layerBounds(l, iw, ih, measure), x, y)) return l.id
+  }
+  return null
+}
+
+export const SNAP_TOL = 0.02
+
+export function snapCoord(v: number, size: number, max: number, alt: boolean): number {
+  const hi = Math.max(0, max - size)
+  if (alt) return clampN(v, 0, hi)
+  if (Math.abs(v) <= SNAP_TOL * max) return 0
+  if (Math.abs(v - hi) <= SNAP_TOL * max) return hi
+  if (Math.abs(v + size / 2 - max / 2) <= SNAP_TOL * max) return clampN(max / 2 - size / 2, 0, hi)
+  return clampN(v, 0, hi)
+}
+
+export function moveLayer(list: Layer[], id: string, dir: -1 | 1): Layer[] {
+  const i = list.findIndex((l) => l.id === id)
+  const j = i + dir
+  if (i < 0 || j < 0 || j >= list.length) return list
+  const next = [...list]
+  const t = next[i]
+  next[i] = next[j]
+  next[j] = t
+  return next
+}
+
+export function duplicateLayer(l: Layer, newId: string): Layer {
+  return { ...l, id: newId, name: `${l.name} copie` } as Layer
+}
+
+export function patchLayer(list: Layer[], id: string, patch: Record<string, unknown>): Layer[] {
+  return list.map((l) => (l.id === id ? ({ ...l, ...patch, id: l.id } as Layer) : l))
+}
+
+const LAYER_DEFAULT_NAME: Record<string, string> = { text: 'Texte', sticker: 'Sticker', image: 'Image', shape: 'Forme', mask: 'Masque' }
+
+export function normalizeLayer(l: Record<string, unknown>): Layer {
+  const kind = String(l.kind ?? 'text')
+  const base = { id: String(l.id), name: (l.name as string) ?? LAYER_DEFAULT_NAME[kind] ?? 'Calque', visible: l.visible ?? true, opacity: (l.opacity as number) ?? 1, rot: (l.rot as number) ?? 0 }
+  if (kind === 'sticker') return { ...base, kind: 'sticker', emoji: (l.emoji as string) ?? '⭐', x: (l.x as number) ?? 0.4, y: (l.y as number) ?? 0.4, size: (l.size as number) ?? 0.15 } as StickerLayer
+  if (kind === 'image') return { ...base, kind: 'image', imgId: String(l.imgId ?? ''), x: (l.x as number) ?? 0.25, y: (l.y as number) ?? 0.25, w: (l.w as number) ?? 0.5, h: (l.h as number) ?? 0.5, blend: (l.blend as BlendMode) ?? 'normal' } as ImageLayer
+  if (kind === 'shape') return { ...base, kind: 'shape', shape: (l.shape as ShapeKind) ?? 'arrow', x: (l.x as number) ?? 0.2, y: (l.y as number) ?? 0.2, w: (l.w as number) ?? 0.3, h: (l.h as number) ?? 0.15, color: (l.color as string) ?? '#ff3b30', width: (l.width as number) ?? 6, num: (l.num as number) ?? 1 } as ShapeLayer
+  if (kind === 'mask') return { ...base, kind: 'mask', mode: (l.mode as 'blur' | 'pixel') ?? 'blur', x: (l.x as number) ?? 0.3, y: (l.y as number) ?? 0.3, w: (l.w as number) ?? 0.3, h: (l.h as number) ?? 0.2 } as MaskLayer
+  return { ...base, kind: 'text', text: (l.text as string) ?? 'Votre texte ici', x: (l.x as number) ?? 0.1, y: (l.y as number) ?? 0.1, font: (l.font as string) ?? 'Inter, system-ui, sans-serif', size: (l.size as number) ?? 0.06, color: (l.color as string) ?? '#ffffff', bg: (l.bg as string) ?? '#000000', bgOpacity: (l.bgOpacity as number) ?? 0.35, lineHeight: (l.lineHeight as number) ?? 1.25, bold: !!l.bold, italic: !!l.italic, align: (l.align as TextLayer['align']) ?? 'left' } as TextLayer
+}
+
+export function normalizeEdit(st: Record<string, unknown>): EditState {
+  return {
+    filter: { ...DEFAULT_FILTERS, ...((st.filter as object) ?? {}) },
+    frame: { ...DEFAULT_FRAME, ...((st.frame as object) ?? {}) },
+    rot: ((st.rot as EditState['rot']) ?? 0),
+    fineRot: (st.fineRot as number) ?? 0,
+    flipH: !!st.flipH,
+    flipV: !!st.flipV,
+    crop: (st.crop as Rect | null) ?? null,
+    size: (st.size as { w: number; h: number } | null) ?? null,
+    layers: ((st.layers as Record<string, unknown>[]) ?? []).map(normalizeLayer),
+    grain: (st.grain as GrainParams | null) ?? null
+  }
 }
 
 export const layerFont = (l: TextLayer, px: number): string =>
