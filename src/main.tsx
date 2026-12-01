@@ -7,16 +7,7 @@ import './fonts.css'
 import './styles/01-base.css'
 import './styles/02-launcher.css'
 import './styles/03-shell.css'
-import './styles/04-unvez.css'
-import './styles/05-fichorama.css'
-import './styles/06-racine.css'
-import './styles/07-marge.css'
-import './styles/08-kod.css'
-import './styles/09-taol.css'
-import './styles/10-cockpit.css'
-import './styles/11-skrid.css'
-import './styles/12-suricate.css'
-import './styles/13-skeud.css'
+import './styles/03b-ui.css'
 
 applyTheme(getTheme())
 
