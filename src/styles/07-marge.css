@@ -785,3 +785,9 @@
   flex-wrap: wrap;
   margin-bottom: 8px;
 }
+.marge-thumb-ph {
+  width: 100%;
+  aspect-ratio: 1 / 1.4;
+  background: var(--panel-2);
+  border-radius: 8px;
+}
