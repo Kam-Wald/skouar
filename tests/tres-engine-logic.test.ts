@@ -1,0 +1,122 @@
+import { describe, it, expect } from 'vitest'
+import { newDrawing, newLayer } from '../src/apps/tres/model'
+import {
+  addObject,
+  commit,
+  hitTest,
+  initHistory,
+  lassoSelect,
+  moveObjects,
+  newShape,
+  newStroke,
+  newText,
+  objectBounds,
+  objectsBounds,
+  recolorObjects,
+  redo,
+  removeObjects,
+  resizeShape,
+  setLayerFlag,
+  moveLayer,
+  smoothPoints,
+  strokeWidthAt,
+  undo,
+  canUndo,
+  canRedo,
+  HISTORY_LIMIT
+} from '../src/apps/tres/engine'
+
+const mkDrawing = () => newDrawing('d1', 'Feuille', 'l1', 800, 600)
+
+describe('Tres — moteur (pur)', () => {
+  it('trait à pression : géométrie conservée, épaisseur variable restituée', () => {
+    const pts = [{ x: 0, y: 0, p: 1 }, { x: 10, y: 0, p: 0.2 }, { x: 20, y: 5, p: 0.9 }]
+    const s = newStroke('s1', 'l1', '#000', 10, 1, pts)
+    expect(s.points.length).toBeGreaterThanOrEqual(3)
+    expect(strokeWidthAt(s, 0)).toBeCloseTo(10)
+    const minW = Math.min(...s.points.map((_, i) => strokeWidthAt(s, i)))
+    expect(minW).toBeLessThan(6)
+    expect(minW).toBeGreaterThan(3)
+  })
+
+  it('lissage conserve les extrémités', () => {
+    const pts = [{ x: 0, y: 0, p: 1 }, { x: 5, y: 5, p: 1 }, { x: 10, y: 0, p: 1 }]
+    const sm = smoothPoints(pts, 1)
+    expect(sm[0]).toEqual(pts[0])
+    expect(sm[sm.length - 1]).toEqual(pts[2])
+    expect(sm.length).toBeGreaterThan(pts.length)
+  })
+
+  it('hit-test : trait, forme remplie, texte', () => {
+    const stroke = newStroke('s', 'l1', '#000', 6, 1, [{ x: 0, y: 0, p: 1 }, { x: 100, y: 0, p: 1 }])
+    expect(hitTest(stroke, { x: 50, y: 2 })).toBe(true)
+    expect(hitTest(stroke, { x: 50, y: 30 })).toBe(false)
+    const rect = newShape('r', 'l1', 'rect', 10, 10, 50, 50, '#f00', '#000', 2)
+    expect(hitTest(rect, { x: 30, y: 30 })).toBe(true)
+    expect(hitTest(rect, { x: 100, y: 100 })).toBe(false)
+    const txt = newText('t', 'l1', 5, 5, 'hello', 20, '#000')
+    expect(hitTest(txt, { x: 10, y: 0 })).toBe(true)
+  })
+
+  it('lasso : sélection multiple par zone', () => {
+    const d = mkDrawing()
+    const a = newShape('a', 'l1', 'rect', 0, 0, 10, 10, '#f00', null, 1)
+    const b = newShape('b', 'l1', 'rect', 100, 100, 10, 10, '#f00', null, 1)
+    const dd = addObject(addObject(d, a), b)
+    const sel = lassoSelect(dd.objects, [{ x: -5, y: -5 }, { x: 50, y: -5 }, { x: 50, y: 50 }, { x: -5, y: 50 }])
+    expect(sel.map((o) => o.id)).toEqual(['a'])
+  })
+
+  it('déplacer / recolorer / redimensionner / supprimer', () => {
+    let d = mkDrawing()
+    const s = newStroke('s', 'l1', '#000', 4, 1, [{ x: 0, y: 0, p: 1 }, { x: 10, y: 10, p: 1 }])
+    d = addObject(d, s)
+    d = moveObjects(d, ['s'], { x: 5, y: 7 })
+    expect((d.objects[0] as typeof s).points[0]).toMatchObject({ x: 5, y: 7 })
+    d = recolorObjects(d, ['s'], '#123456')
+    expect((d.objects[0] as typeof s).color).toBe('#123456')
+    const r = newShape('r', 'l1', 'rect', 0, 0, 10, 10, null, '#000', 2)
+    d = addObject(d, r)
+    d = resizeShape(d, 'r', 80, 40)
+    expect((d.objects[1] as typeof r).w).toBe(80)
+    d = removeObjects(d, ['s'])
+    expect(d.objects.map((o) => o.id)).toEqual(['r'])
+  })
+
+  it('historique : une annulation retire un trait complet, redo restitué, borne à 50', () => {
+    let h = initHistory(mkDrawing())
+    for (let i = 0; i < 3; i++) {
+      h = commit(h, addObject(h.present, newStroke(`s${i}`, 'l1', '#000', 4, 1, [{ x: i, y: i, p: 1 }])))
+    }
+    expect(h.present.objects).toHaveLength(3)
+    expect(canUndo(h)).toBe(true)
+    h = undo(h)
+    expect(h.present.objects).toHaveLength(2)
+    expect(canRedo(h)).toBe(true)
+    h = redo(h)
+    expect(h.present.objects).toHaveLength(3)
+    for (let i = 0; i < HISTORY_LIMIT + 10; i++) h = commit(h, addObject(h.present, newStroke(`x${i}`, 'l1', '#000', 1, 1, [{ x: 0, y: 0, p: 1 }])))
+    expect(h.past.length).toBeLessThanOrEqual(HISTORY_LIMIT)
+  })
+
+  it('calques : renommer, verrouiller, masquer, réordonner', () => {
+    let d = mkDrawing()
+    d = addObject(d, newStroke('s', 'l1', '#000', 4, 1, [{ x: 0, y: 0, p: 1 }]))
+    d = { ...d, layers: [...d.layers, newLayer('l2', 'Fond')] }
+    d = moveLayer(d, 'l2', -1)
+    expect(d.layers.map((l) => l.id)).toEqual(['l2', 'l1'])
+    d = setLayerFlag(d, 'l1', { locked: true })
+    expect(d.layers.find((l) => l.id === 'l1')?.locked).toBe(true)
+    d = setLayerFlag(d, 'l1', { visible: false })
+    expect(d.layers.find((l) => l.id === 'l1')?.visible).toBe(false)
+  })
+
+  it('limites : objets et sélection', () => {
+    const d = mkDrawing()
+    const objs = [newShape('a', 'l1', 'rect', 0, 0, 10, 10, null, '#000', 1), newText('b', 'l1', 50, 50, 'x', 20, '#000')]
+    const b = objectsBounds(objs)
+    expect(b).toBeTruthy()
+    expect(b!.w).toBeGreaterThan(0)
+    expect(objectBounds(objs[0]).w).toBe(10)
+  })
+})

@@ -36,7 +36,7 @@ describe('Launcher (smoke jsdom)', () => {
     const tiles = div.querySelectorAll('.app-tile').length
     expect(tiles).toBe(14)
     const soon = div.querySelectorAll('.app-tile.soon').length
-    expect(soon).toBe(2)
+    expect(soon).toBe(1)
     const wip = div.querySelectorAll('.app-tile.wip').length
     expect(wip).toBe(0)
     expect(div.querySelector('a[data-app-id="karneto"]')?.getAttribute('href')).toBe('/app/karneto')
@@ -80,7 +80,7 @@ describe('Launcher (smoke jsdom)', () => {
     expect(margeTile.classList.contains('soon')).toBe(false)
     expect(margeTile.getAttribute('href')).toBe('/app/marge')
     const text = div.textContent ?? ''
-    for (const tag of ['notes & bdd', 'écriture', 'pdf', 'photos', 'éditeur de code', 'productivité & focus', 'tableur', 'dessin & vectoriel', 'conversion & compression', 'audio', 'unités & calcul', 'fiches & notation', 'santé & humeur', 'santé animale']) {
+    for (const tag of ['notes & bdd', 'écriture', 'pdf', 'photos', 'éditeur de code', 'productivité & focus', 'tableur', 'dessin & moodboard', 'conversion & compression', 'audio', 'unités & calcul', 'fiches & notation', 'santé & humeur', 'santé animale']) {
       expect(text).toContain(tag)
     }
     expect(div.querySelectorAll('.app-tile-tag').length).toBe(14)

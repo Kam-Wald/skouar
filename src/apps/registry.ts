@@ -156,11 +156,12 @@ export const apps: AppMeta[] = [
     id: 'tres',
     color: '#db2777',
     name: 'Tres',
-    description: 'Dessin & présentations : formes, flèches, diapos, export SVG/PNG.',
-    tag: 'dessin & vectoriel',
+    description: 'Dessine et compose des planches d’inspiration : croquis à main levée, formes vectorielles, références et exports PNG/SVG/PDF.',
+    tag: 'dessin & moodboard',
     icon: '✏️',
     logo: `${import.meta.env.BASE_URL}app-icons/tres.svg`,
-    soon: true
+    component: lazy(() => import('./tres/TresApp')),
+    store: () => import('./tres/store'),
   },
   {
     id: 'klevet',
