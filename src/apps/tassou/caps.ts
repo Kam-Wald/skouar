@@ -14,12 +14,15 @@ export async function detectCaps(): Promise<Caps> {
   }
   caps.compressionStream = typeof (globalThis as unknown as { CompressionStream?: unknown }).CompressionStream === 'function'
   try {
-    const ok = await new Promise<boolean>((res) => {
-      const imgEl = new Image()
-      imgEl.onload = () => res(imgEl.width > 0)
-      imgEl.onerror = () => res(false)
-      imgEl.src = TINY_AVIF
-    })
+    const ok = await Promise.race([
+      new Promise<boolean>((res) => {
+        const imgEl = new Image()
+        imgEl.onload = () => res(imgEl.width > 0)
+        imgEl.onerror = () => res(false)
+        imgEl.src = TINY_AVIF
+      }),
+      new Promise<boolean>((res) => setTimeout(() => res(false), 2000))
+    ])
     caps.avifDecode = ok
   } catch {
     caps.avifDecode = false

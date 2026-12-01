@@ -219,7 +219,8 @@ describe('lot 4 — barre commune (coque AppShell)', () => {
     expect(modal).toBeTruthy()
     // sections « Cette application » + « Skouar » (onglet Général)
     const tabs = Array.from(div.querySelectorAll('[role="tab"]')) as HTMLElement[]
-    expect(tabs.length).toBe(2)
+    expect(tabs.length).toBe(3)
+    expect(tabs[2].id).toBe('settings-tab-diagnostic')
     expect(tabs[0].textContent).toContain('Général')
     expect(tabs[1].textContent).toContain('Unvez')
     await key(React, document, { key: 'Escape' })

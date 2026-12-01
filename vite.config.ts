@@ -4,6 +4,9 @@ import { VitePWA } from 'vite-plugin-pwa'
 
 export default defineConfig({
   base: process.env.GITHUB_ACTIONS ? '/skouar/' : '/',
+  define: {
+    'import.meta.env.SKOUAR_VERSION': JSON.stringify(process.env.npm_package_version ?? 'dev')
+  },
   plugins: [
     react(),
     VitePWA({

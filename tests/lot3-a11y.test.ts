@@ -67,7 +67,8 @@ describe('lot 3 — Réglages : focus, Échap, piège Tab, onglets au clavier', 
     expect(panel).toBeTruthy()
     expect(panel.getAttribute('aria-modal')).toBe('true')
     const tabs = Array.from(div.querySelectorAll('[role="tab"]')) as HTMLElement[]
-    expect(tabs.length).toBe(2)
+    expect(tabs.length).toBe(3)
+    expect(tabs[2].id).toBe('settings-tab-diagnostic')
     expect(tabs[0].id).toBe('settings-tab-global')
     expect(tabs[0].getAttribute('aria-controls')).toBe('settings-panel-global')
     const panelGlobal = div.querySelector('#settings-panel-global') as HTMLElement
