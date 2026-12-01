@@ -1,4 +1,5 @@
 import { lazy, type ComponentType, type LazyExoticComponent } from 'react'
+import type Dexie from 'dexie'
 
 export interface AppMeta {
   id: string
@@ -11,7 +12,10 @@ export interface AppMeta {
   soon?: boolean
   desktopOnly?: boolean
   component?: LazyExoticComponent<ComponentType>
+  store?: () => Promise<{ db: Dexie }>
 }
+
+export const appStoreLoader = (appId: string): (() => Promise<{ db: Dexie }>) | null => apps.find((a) => a.id === appId)?.store ?? null
 
 export const apps: AppMeta[] = [
   {
@@ -31,7 +35,8 @@ export const apps: AppMeta[] = [
     tag: 'écriture',
     icon: '✍️',
     logo: `${import.meta.env.BASE_URL}app-icons/skrid.svg`,
-    component: lazy(() => import('./skrid/SkridApp'))
+    component: lazy(() => import('./skrid/SkridApp')),
+    store: () => import('./skrid/store'),
   },
   {
     id: 'marge',
@@ -42,7 +47,8 @@ export const apps: AppMeta[] = [
     tag: 'pdf',
     icon: '📕',
     logo: `${import.meta.env.BASE_URL}app-icons/marge.svg`,
-    component: lazy(() => import('./marge/MargeApp'))
+    component: lazy(() => import('./marge/MargeApp')),
+    store: () => import('./marge/store'),
   },
   {
     id: 'skeud',
@@ -52,7 +58,8 @@ export const apps: AppMeta[] = [
     tag: 'photos',
     icon: '🖼️',
     logo: `${import.meta.env.BASE_URL}app-icons/skeud.svg`,
-    component: lazy(() => import('./skeud/SkeudApp'))
+    component: lazy(() => import('./skeud/SkeudApp')),
+    store: () => import('./skeud/store'),
   },
   {
     id: 'kod',
@@ -62,7 +69,8 @@ export const apps: AppMeta[] = [
     tag: 'éditeur de code',
     icon: '💻',
     logo: `${import.meta.env.BASE_URL}app-icons/kod.svg`,
-    component: lazy(() => import('./kod/KodApp'))
+    component: lazy(() => import('./kod/KodApp')),
+    store: () => import('./kod/store'),
   },
   {
     id: 'cockpit',
@@ -72,7 +80,8 @@ export const apps: AppMeta[] = [
     tag: 'productivité & focus',
     icon: '🎛️',
     logo: `${import.meta.env.BASE_URL}app-icons/cockpit.svg`,
-    component: lazy(() => import('./cockpit/CockpitApp'))
+    component: lazy(() => import('./cockpit/CockpitApp')),
+    store: () => import('./cockpit/store'),
   },
   {
     id: 'unvez',
@@ -82,7 +91,8 @@ export const apps: AppMeta[] = [
     tag: 'unités & calcul',
     icon: '📐',
     logo: `${import.meta.env.BASE_URL}app-icons/unvez.svg`,
-    component: lazy(() => import('./unvez/UnvezApp'))
+    component: lazy(() => import('./unvez/UnvezApp')),
+    store: () => import('./unvez/store'),
   },
   {
     id: 'taol',
@@ -92,7 +102,8 @@ export const apps: AppMeta[] = [
     tag: 'tableur',
     icon: '🧮',
     logo: `${import.meta.env.BASE_URL}app-icons/taol.svg`,
-    component: lazy(() => import('./taol/TaolApp'))
+    component: lazy(() => import('./taol/TaolApp')),
+    store: () => import('./taol/store'),
   },
   {
     id: 'fichorama',
@@ -102,7 +113,8 @@ export const apps: AppMeta[] = [
     tag: 'fiches & notation',
     icon: '👢',
     logo: `${import.meta.env.BASE_URL}app-icons/fichorama.svg`,
-    component: lazy(() => import('./fichorama/FichoramaApp'))
+    component: lazy(() => import('./fichorama/FichoramaApp')),
+    store: () => import('./fichorama/store'),
   },
   {
     id: 'racine',
@@ -113,7 +125,8 @@ export const apps: AppMeta[] = [
     icon: '🩺',
     logo: `${import.meta.env.BASE_URL}app-icons/racine.svg`,
     desktopOnly: true,
-    component: lazy(() => import('./racine/RacineApp'))
+    component: lazy(() => import('./racine/RacineApp')),
+    store: () => import('./racine/store'),
   },
   {
     id: 'suricate',
@@ -123,7 +136,8 @@ export const apps: AppMeta[] = [
     tag: 'santé animale',
     icon: '🐾',
     logo: `${import.meta.env.BASE_URL}app-icons/suricate.svg`,
-    component: lazy(() => import('./suricate/SuricateApp'))
+    component: lazy(() => import('./suricate/SuricateApp')),
+    store: () => import('./suricate/store'),
   },
   {
     id: 'tres',

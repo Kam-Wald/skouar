@@ -61,6 +61,8 @@ export function SettingsDialog({ appId, appName, panel, onClose, triggerRef: ext
   const [snapshots, setSnapshots] = useState<SnapshotInfo[]>([])
   const [preview, setPreview] = useState<{ plan: RestorePlan; source: string; snapshotKey?: string; file?: File } | null>(null)
   const [busy, setBusy] = useState(false)
+  const [downloadConfirm, setDownloadConfirm] = useState(false)
+  const dlRef = useRef<HTMLDivElement>(null)
   const wrapRef = useRef<HTMLDivElement>(null)
   const panelRef = useRef<HTMLDivElement>(null)
   const previewRef = useRef<HTMLDivElement>(null)
@@ -68,6 +70,7 @@ export function SettingsDialog({ appId, appName, panel, onClose, triggerRef: ext
 
   const closeSettings = useCallback((): void => {
     setPreview(null)
+    setDownloadConfirm(false)
     const el = prevFocusRef.current
     prevFocusRef.current = null
     if (el && el !== document.body && document.contains(el)) el.focus()
@@ -96,10 +99,15 @@ export function SettingsDialog({ appId, appName, panel, onClose, triggerRef: ext
     if (preview) previewRef.current?.focus()
   }, [preview])
 
+  useEffect(() => {
+    if (downloadConfirm) dlRef.current?.focus()
+  }, [downloadConfirm])
+
   const onWrapKeyDown = (e: React.KeyboardEvent): void => {
     if (e.key === 'Escape' && preview) {
       e.stopPropagation()
       setPreview(null)
+      setDownloadConfirm(false)
       panelRef.current?.focus()
       return
     }
@@ -206,19 +214,10 @@ export function SettingsDialog({ appId, appName, panel, onClose, triggerRef: ext
     }
   }
 
-  const confirmRestore = async (): Promise<void> => {
-    if (!preview || busy) return
+  const runRestore = async (how: 'localStorage' | 'download'): Promise<void> => {
+    if (!preview) return
     setBusy(true)
     try {
-      let how: 'localStorage' | 'download'
-      try {
-        how = await snapshotBeforeImport()
-      } catch {
-        notify('Copie de secours impossible — restauration annulée, aucune donnée modifiée')
-        setBusy(false)
-        setPreview(null)
-        return
-      }
       const replan = preview.snapshotKey ? await planRestoreSnapshot(preview.snapshotKey) : await planRestore(preview.file!)
       if (replan.signature !== preview.plan.signature) {
         setPreview({ ...preview, plan: replan })
@@ -238,6 +237,38 @@ export function SettingsDialog({ appId, appName, panel, onClose, triggerRef: ext
       setSnapshots(listSnapshots())
       setBusy(false)
     }
+  }
+
+  const confirmRestore = async (): Promise<void> => {
+    if (!preview || busy) return
+    setBusy(true)
+    let how: 'localStorage' | 'download'
+    try {
+      how = await snapshotBeforeImport()
+    } catch {
+      notify('Copie de secours impossible — restauration annulée, aucune donnée modifiée')
+      setBusy(false)
+      setPreview(null)
+      return
+    }
+    if (how === 'download') {
+      setDownloadConfirm(true)
+      setBusy(false)
+      return
+    }
+    await runRestore(how)
+  }
+
+  const continueAfterDownload = async (): Promise<void> => {
+    setDownloadConfirm(false)
+    await runRestore('download')
+  }
+
+  const cancelAfterDownload = (): void => {
+    setDownloadConfirm(false)
+    setBusy(false)
+    setPreview(null)
+    notify('Restauration annulée — aucune donnée modifiée ; le ZIP téléchargé reste réimportable via « Importer une sauvegarde »')
   }
 
   const doExport = async (): Promise<void> => {
@@ -370,7 +401,7 @@ export function SettingsDialog({ appId, appName, panel, onClose, triggerRef: ext
                 </div>
               ))}
               <p className="settings-muted">
-                Les grosses sauvegardes de secours sont téléchargées en ZIP : réimporte-les via « Importer une sauvegarde (ZIP) » ci-dessus (le téléchargement lancé ne confirme pas que le fichier est conservé — vérifie-le avant de confirmer).
+                Les grosses sauvegardes de secours sont téléchargées en ZIP : réimporte-les via « Importer une sauvegarde (ZIP) » ci-dessus. Lors d’une restauration avec ZIP téléchargé, une confirmation te demande de vérifier que le fichier est conservé avant toute modification.
               </p>
             </section>
             )}
@@ -420,6 +451,29 @@ export function SettingsDialog({ appId, appName, panel, onClose, triggerRef: ext
               </button>
               <button type="button" className="db-btn" aria-label="Annuler la restauration (aucune modification)" onClick={() => setPreview(null)}>
                 Annuler
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {downloadConfirm && preview && (
+        <div className="settings-modal" role="dialog" aria-modal="true" aria-label="Confirmer la conservation du ZIP de secours" ref={dlRef} tabIndex={-1}>
+          <div className="settings-head">
+            <strong>📥 ZIP de secours téléchargé</strong>
+          </div>
+          <div className="settings-body">
+            <p>
+              La copie de secours de l’état actuel dépasse la limite de stockage local : un fichier <code>skouar-avant-import-*.zip</code> vient d’être téléchargé.
+            </p>
+            <p>
+              Le navigateur ne confirme pas que ce fichier est bien conservé. <b>Confirme que tu l’as enregistré</b> — il se réimporte via « Importer une sauvegarde (ZIP) » — ou annule : <b>aucune donnée ne sera modifiée</b>.
+            </p>
+            <div className="settings-row">
+              <button type="button" className="db-btn danger" aria-label="Confirmer que le ZIP de secours est conservé, puis continuer la restauration" disabled={busy} onClick={() => void continueAfterDownload()}>
+                J’ai conservé le ZIP — continuer la restauration
+              </button>
+              <button type="button" className="db-btn" aria-label="Annuler la restauration, données intactes" onClick={cancelAfterDownload}>
+                Annuler (données intactes)
               </button>
             </div>
           </div>
