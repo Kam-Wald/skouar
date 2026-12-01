@@ -96,6 +96,11 @@ export async function loadState(): Promise<TaolState> {
     await migrateV1()
     const wbs = await listWorkbooks()
     for (const w of wbs) recalcWorkbook(w)
+    const order = ((await kv.loadKV<string[]>(ORDER_KEY)) ?? []).filter((id) => typeof id === 'string')
+    if (wbs.length === 0 && order.length > 0) {
+      const wb = seedWorkbook()
+      return { wbs: [wb], activeId: wb.id, failed: true }
+    }
     if (wbs.length === 0) {
       const wb = seedWorkbook()
       recalcWorkbook(wb)
@@ -134,6 +139,14 @@ export async function createWorkbook(name: string): Promise<Workbook> {
 }
 
 export async function deleteWorkbook(id: string): Promise<void> {
+  const e = entryOf(id)
+  e.deleted = true
+  if (e.timer) {
+    clearTimeout(e.timer)
+    e.timer = undefined
+  }
+  e.wb = null
+  deletedIds.add(id)
   await db.table('kv').delete(wbKey(id))
   const order = ((await kv.loadKV<string[]>(ORDER_KEY)) ?? []).filter((x) => x !== id)
   await kv.saveKV(ORDER_KEY, order)
@@ -141,16 +154,106 @@ export async function deleteWorkbook(id: string): Promise<void> {
   if (active === id) await kv.saveKV(ACTIVE_KEY, order[0] ?? '')
 }
 
-let saveTimer: ReturnType<typeof setTimeout> | undefined
+export type SaveStatus = 'saving' | 'saved' | 'error'
+type SaveListener = (id: string, status: SaveStatus) => void
+
+interface SaveEntry {
+  wb: Workbook | null
+  timer: ReturnType<typeof setTimeout> | undefined
+  chain: Promise<void>
+  failed: boolean
+  deleted: boolean
+}
+
+const saves = new Map<string, SaveEntry>()
+const deletedIds = new Set<string>()
+const saveListeners = new Set<SaveListener>()
+
+const emit = (id: string, status: SaveStatus): void => {
+  for (const l of saveListeners) l(id, status)
+}
+
+export function onSaveStatus(l: SaveListener): () => void {
+  saveListeners.add(l)
+  return () => {
+    saveListeners.delete(l)
+  }
+}
+
+const entryOf = (id: string): SaveEntry => {
+  let e = saves.get(id)
+  if (!e) {
+    e = { wb: null, timer: undefined, chain: Promise.resolve(), failed: false, deleted: false }
+    saves.set(id, e)
+  }
+  return e
+}
+
+async function runWrite(id: string): Promise<void> {
+  const e = saves.get(id)
+  if (!e || e.deleted) return
+  const wb = e.wb
+  if (!wb) {
+    if (!e.timer && !e.failed) emit(id, 'saved')
+    return
+  }
+  const p = e.chain.catch(() => {}).then(async () => {
+    if (e.deleted || e.wb !== wb) return
+    await kv.saveKV(wbKey(id), { ...wb, updatedAt: Date.now() })
+    if (deletedIds.has(id)) {
+      await db.table('kv').delete(wbKey(id))
+      deletedIds.delete(id)
+    }
+  })
+  e.chain = p
+  try {
+    await p
+    e.failed = false
+    if (!e.deleted && e.wb === wb && !e.timer) emit(id, 'saved')
+  } catch {
+    e.failed = true
+    if (!e.deleted) emit(id, 'error')
+  }
+}
+
 export function saveWorkbookDebounced(wb: Workbook): void {
-  if (saveTimer) clearTimeout(saveTimer)
-  saveTimer = setTimeout(() => {
-    void kv
-      .saveKV(wbKey(wb.id), { ...wb, updatedAt: Date.now() })
-      .catch(() => {
-        /* stockage indisponible : l'état reste en mémoire */
-      })
+  const e = entryOf(wb.id)
+  if (e.deleted) return
+  e.wb = wb
+  emit(wb.id, 'saving')
+  if (e.timer) clearTimeout(e.timer)
+  e.timer = setTimeout(() => {
+    e.timer = undefined
+    void runWrite(wb.id)
   }, 400)
+}
+
+export async function flushWorkbook(id: string): Promise<void> {
+  const e = saves.get(id)
+  if (!e) return
+  if (e.timer) {
+    clearTimeout(e.timer)
+    e.timer = undefined
+  }
+  await runWrite(id)
+  await e.chain.catch(() => {})
+}
+
+export async function flushAllSaves(): Promise<void> {
+  await Promise.all([...saves.keys()].map((id) => flushWorkbook(id)))
+}
+
+export async function retrySave(id: string): Promise<boolean> {
+  const e = saves.get(id)
+  if (!e || !e.wb || e.deleted) return false
+  await flushWorkbook(id)
+  return !e.failed
+}
+
+export function pendingSaveIds(): string[] {
+  const out: string[] = []
+  for (const [id, e] of saves) if (!e.deleted && (e.timer !== undefined || e.wb !== null)) out.push(id)
+  return out
 }
 
 export async function renameWorkbook(id: string, name: string): Promise<void> {

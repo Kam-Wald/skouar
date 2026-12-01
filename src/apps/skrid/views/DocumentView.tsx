@@ -61,6 +61,7 @@ interface Props {
   undo: () => void
   redo: () => void
   savedAt: number | null
+  saveStatus: 'saving' | 'saved' | 'error'
   openDoc: (id: string) => void
   setState: (fn: (s: SkridState) => SkridState) => void
   onImport: (r: ImportResult) => void
@@ -88,7 +89,7 @@ const downloadBlob = (blob: Blob, filename: string): void => {
   setTimeout(() => URL.revokeObjectURL(url), 4000)
 }
 
-export default function DocumentView({ state, current, updateDoc, bumpDaily, undo, redo, savedAt, openDoc, setState, onImport, tabs, dirty, onCloseTab, onPinTab, onReorderTabs, onReopenTab }: Props): JSX.Element {
+export default function DocumentView({ state, current, updateDoc, bumpDaily, undo, redo, savedAt, saveStatus, openDoc, setState, onImport, tabs, dirty, onCloseTab, onPinTab, onReorderTabs, onReopenTab }: Props): JSX.Element {
   const editorRef = useRef<HTMLDivElement>(null)
   const imgRef = useRef<HTMLInputElement>(null)
   const impRef = useRef<HTMLInputElement>(null)
@@ -948,7 +949,9 @@ export default function DocumentView({ state, current, updateDoc, bumpDaily, und
               / {current.wordTarget} 🎯
             </span>
           ) : null}
-          <span className="skrid-saved">{savedAt ? `sauvegardé à ${fmtClock(savedAt)}` : '…'}</span>
+          <span className={`skrid-saved${saveStatus === 'error' ? ' skrid-saved-err' : ''}`}>
+            {saveStatus === 'error' ? "échec de l'enregistrement" : saveStatus === 'saving' ? 'enregistrement…' : savedAt ? `sauvegardé à ${fmtClock(savedAt)}` : '…'}
+          </span>
           <span className="skrid-hint">Ctrl+molette : zoom {Math.round(zoom * 100)}%</span>
         </div>
         {fnList.length > 0 && (
