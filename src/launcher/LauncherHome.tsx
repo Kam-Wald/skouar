@@ -187,7 +187,7 @@ export default function LauncherHome() {
         <div className="launcher-reading" role="status">
           <span className="launcher-reading-label">📕 Reprises de lecture</span>
           {reading.slice(0, 3).map((r) => (
-            <Link key={r.id} className="launcher-reading-item" to="/app/marge" title={`${r.title} — page ${r.lastPage}/${r.pages}`}>
+            <Link key={r.id} className="launcher-reading-item" to={`/app/marge?doc=${encodeURIComponent(r.id)}`} title={`${r.title} — page ${r.lastPage}/${r.pages}`}>
               {r.title} — laissé page {r.lastPage}
             </Link>
           ))}

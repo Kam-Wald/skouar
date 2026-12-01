@@ -29,8 +29,9 @@ beforeAll(() => {
 
 beforeEach(async () => {
   localStorage.clear()
-  const { docsT } = await import('../src/apps/marge/store')
+  const { docsT, db } = await import('../src/apps/marge/store')
   await docsT.clear()
+  await db.table('kv').clear()
 })
 
 async function until(React: any, fn: () => boolean, ms = 4000): Promise<void> {
@@ -44,13 +45,15 @@ describe('Launcher — bandeau « reprises de lecture » (lecture seule de skoua
   it('affiche « titre — laissé page N » pour les documents en cours, pas les autres', async () => {
     const { PDFDocument } = await import('pdf-lib')
     const { addDoc, uid } = await import('../src/apps/marge/store')
-    const mk = async (title: string, pages: number, lastPage?: number) => {
+    const mk = async (title: string, pages: number, lastPage?: number): Promise<string> => {
       const d = await PDFDocument.create()
       for (let i = 0; i < 2; i++) d.addPage([100, 100])
       const bytes = await d.save()
-      await addDoc({ id: uid(), title, data: new Blob([bytes], { type: 'application/pdf' }), pages, updatedAt: Date.now(), ...(lastPage ? { lastPage } : {}) })
+      const id = uid()
+      await addDoc({ id, title, data: new Blob([bytes], { type: 'application/pdf' }), pages, updatedAt: Date.now(), ...(lastPage ? { lastPage } : {}) })
+      return id
     }
-    await mk('contrat.pdf', 100, 87)
+    const idContrat = await mk('contrat.pdf', 100, 87)
     await mk('notes.pdf', 40, 12)
     await mk('jamais-ouvert.pdf', 30)
 
@@ -72,7 +75,7 @@ describe('Launcher — bandeau « reprises de lecture » (lecture seule de skoua
       expect(band.textContent).toContain('notes.pdf — laissé page 12')
       expect(band.textContent).not.toContain('jamais-ouvert')
       const item = band.querySelector('.launcher-reading-item') as HTMLAnchorElement
-      expect(item.getAttribute('href')).toBe('/app/marge')
+      expect(item.getAttribute('href')).toBe(`/app/marge?doc=${idContrat}`)
       // la tuile Marge reste présente
       expect(div.querySelector('.app-tile[data-app-id="marge"]')).not.toBeNull()
     } finally {
