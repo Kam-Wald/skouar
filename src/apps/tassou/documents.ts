@@ -1,4 +1,5 @@
 import { mdToHtml, mdToTxt } from './markdown'
+import { blobToU8 } from '../../shared/zip'
 import { csvToJson, jsonToCsv } from './csv'
 
 export async function textToPdf(title: string, text: string): Promise<Blob> {
@@ -58,7 +59,7 @@ export interface DocResult {
 }
 
 export async function convertDocument(kind: 'txt' | 'md' | 'html' | 'csv' | 'json' | 'pdf', targetId: string, file: File, dpi?: 150 | 300): Promise<DocResult | { files: { name: string; blob: Blob }[]; outFormat: string }> {
-  const text = await file.text()
+  const text = new TextDecoder().decode(await blobToU8(file))
   switch (`${kind}->${targetId}`) {
     case 'txt->md':
       return { blob: new Blob([text], { type: 'text/markdown' }), outFormat: 'md' }
