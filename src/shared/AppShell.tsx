@@ -7,6 +7,7 @@ import { SidebarResizer, useSidebarWidth } from './useSidebarWidth'
 import { useDismiss } from './useDismiss'
 import type { AppCommands } from './cmdbar'
 import HelpList, { COMMON_HELP } from './HelpList'
+import { Home, Search, Upload, HelpCircle, Settings } from 'lucide-react'
 
 export function AppSkeleton(): JSX.Element {
   return (
@@ -180,60 +181,64 @@ export default function AppShell({
       {!hideChrome && (
         <>
           <nav className="cmdbar" aria-label="Commandes communes Skouar" data-pop="cmd">
-            <Link
-              to="/"
-              onClick={leave}
-              className="cmd-btn"
-              aria-label="Accueil Skouar"
-              title="Accueil Skouar — retour au lanceur (les sauvegardes en attente sont enregistrées)"
-            >
-              <span aria-hidden>🏠</span>
-            </Link>
-            <button
-              ref={searchBtnRef}
-              type="button"
-              className={`cmd-btn${panel === 'search' ? ' active' : ''}`}
-              aria-label="Rechercher"
-              aria-expanded={panel === 'search'}
-              title="Rechercher (Ctrl+F)"
-              onClick={() => toggleCmd('search')}
-            >
-              <span aria-hidden>🔍</span>
-            </button>
-            <button
-              ref={exportBtnRef}
-              type="button"
-              className={`cmd-btn${panel === 'export' ? ' active' : ''}`}
-              aria-label="Exporter"
-              aria-expanded={panel === 'export'}
-              title="Exporter le contenu courant ou sauvegarder l'appli"
-              onClick={() => toggleCmd('export')}
-            >
-              <span aria-hidden>📤</span>
-            </button>
-            <button
-              ref={helpBtnRef}
-              type="button"
-              className={`cmd-btn${panel === 'help' ? ' active' : ''}`}
-              aria-label="Aide"
-              aria-expanded={panel === 'help'}
-              title="Aide — raccourcis de cette appli"
-              onClick={() => toggleCmd('help')}
-            >
-              <span aria-hidden>❓</span>
-            </button>
-            <button
-              ref={settingsBtnRef}
-              type="button"
-              data-pop="settings"
-              className={`cmd-btn${panel === 'settings' ? ' active' : ''}`}
-              aria-label="Réglages"
-              aria-expanded={panel === 'settings'}
-              title="Réglages (cette application + Skouar)"
-              onClick={() => toggleCmd('settings')}
-            >
-              <span aria-hidden>⚙️</span>
-            </button>
+            <div className="cmdbar-top">
+              <Link
+                to="/"
+                onClick={leave}
+                className="cmd-btn"
+                aria-label="Accueil Skouar"
+                title="Accueil Skouar — retour au lanceur (les sauvegardes en attente sont enregistrées)"
+              >
+                <Home size={19} aria-hidden />
+              </Link>
+              <button
+                ref={searchBtnRef}
+                type="button"
+                className={`cmd-btn${panel === 'search' ? ' active' : ''}`}
+                aria-label="Rechercher"
+                aria-expanded={panel === 'search'}
+                title="Rechercher (Ctrl+F)"
+                onClick={() => toggleCmd('search')}
+              >
+                <Search size={19} aria-hidden />
+              </button>
+            </div>
+            <div className="cmdbar-bottom">
+              <button
+                ref={exportBtnRef}
+                type="button"
+                className={`cmd-btn${panel === 'export' ? ' active' : ''}`}
+                aria-label="Exporter"
+                aria-expanded={panel === 'export'}
+                title="Exporter le contenu courant ou sauvegarder l'appli"
+                onClick={() => toggleCmd('export')}
+              >
+                <Upload size={19} aria-hidden />
+              </button>
+              <button
+                ref={helpBtnRef}
+                type="button"
+                className={`cmd-btn${panel === 'help' ? ' active' : ''}`}
+                aria-label="Aide"
+                aria-expanded={panel === 'help'}
+                title="Aide — raccourcis de cette appli"
+                onClick={() => toggleCmd('help')}
+              >
+                <HelpCircle size={19} aria-hidden />
+              </button>
+              <button
+                ref={settingsBtnRef}
+                type="button"
+                data-pop="settings"
+                className={`cmd-btn${panel === 'settings' ? ' active' : ''}`}
+                aria-label="Réglages"
+                aria-expanded={panel === 'settings'}
+                title="Réglages (cette application + Skouar)"
+                onClick={() => toggleCmd('settings')}
+              >
+                <Settings size={19} aria-hidden />
+              </button>
+            </div>
           </nav>
           {panel && panel !== 'settings' && (
             <div
