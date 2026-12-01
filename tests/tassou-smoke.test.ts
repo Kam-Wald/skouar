@@ -72,3 +72,26 @@ describe('Tassou — fondations (smoke jsdom)', () => {
     localStorage.removeItem('skouar:launcher:order')
   })
 })
+
+describe('Tassou — T5 : sauvegarde globale et persistance', () => {
+  it('appStoreLoader("tassou") expose la base skouar-tassou (intégration sauvegarde globale)', async () => {
+    const { appStoreLoader } = await import('../src/apps/registry')
+    const loader = appStoreLoader('tassou')
+    expect(loader).toBeTruthy()
+    const { db } = await loader!()
+    expect(db.name).toBe('skouar-tassou')
+    expect(db.tables.map((t) => t.name).sort()).toEqual(['kv', 'profiles', 'recentJobs'])
+  })
+
+  it('aller-retour JSON des données Tassou (profils + historique, sans fichiers)', async () => {
+    const { exportData, parseBackup } = await import('../src/apps/tassou/io')
+    const profiles = [{ id: 'p1', name: 'Mon profil', sourceKind: 'image' as const, targetId: 'webp', options: { quality: 'balanced' }, createdAt: 1 }]
+    const jobs = [{ id: 'j1', createdAt: 2, name: 'photo.png', fromFormat: 'png', toFormat: 'webp', fromSize: 1000, toSize: 400, status: 'done' as const }]
+    const json = exportData(profiles, jobs, { namingPrefix: 'web-' })
+    const b = parseBackup(json)
+    expect(b.app).toBe('tassou')
+    expect(b.profiles).toHaveLength(1)
+    expect(b.recentJobs[0].toSize).toBe(400)
+    expect(json).not.toContain('blob')
+  })
+})

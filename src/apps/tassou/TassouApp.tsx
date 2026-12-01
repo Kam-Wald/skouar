@@ -16,6 +16,7 @@ import { runConversion } from './engine'
 import type { Background } from './images'
 import { outputName } from './naming'
 import Comparator from './Comparator'
+import SettingsPanel from './SettingsPanel'
 import { db, DEFAULT_SETTINGS, HISTORY_LIMIT, kv, type Profile, type RecentJob, type TassouSettings } from './store'
 
 const app = apps.find((a) => a.id === 'tassou')!
@@ -169,6 +170,17 @@ export default function TassouApp() {
     window.addEventListener(SETTINGS_EVENT, on)
     return () => window.removeEventListener(SETTINGS_EVENT, on)
   }, [])
+
+  useEffect(() => {
+    const onBeforeUnload = (e: BeforeUnloadEvent): void => {
+      if (queue.some((it) => it.status === 'pending' || it.status === 'processing' || it.result)) {
+        e.preventDefault()
+        e.returnValue = ''
+      }
+    }
+    window.addEventListener('beforeunload', onBeforeUnload)
+    return () => window.removeEventListener('beforeunload', onBeforeUnload)
+  }, [queue])
 
   useEffect(() => {
     return onCmd<{ type: 'search'; scope: 'queue' | 'history'; q: string }>('tassou', (d) => {
@@ -407,6 +419,16 @@ export default function TassouApp() {
     [history, qLower, searchScope]
   )
 
+  const clearHistory = async (): Promise<void> => {
+    try {
+      await db.table<RecentJob, string>('recentJobs').clear()
+      setHistory([])
+      notify('Historique effacé')
+    } catch {
+      notify('Effacement impossible (IDB indisponible)')
+    }
+  }
+
   const commands: AppCommands = {
     search: [
       { id: 'queue', label: 'Dans la file Tassou', placeholder: 'Nom ou format…', run: (s) => dispatchCmd('tassou', { type: 'search', scope: 'queue', q: s }) },
@@ -479,7 +501,14 @@ export default function TassouApp() {
   )
 
   return (
-    <AppShell appId="tassou" appName="Tassou" logo={app.logo!} commands={commands} sidebar={sidebar}>
+    <AppShell
+      appId="tassou"
+      appName="Tassou"
+      logo={app.logo!}
+      commands={commands}
+      sidebar={sidebar}
+      settingsPanel={settings ? <SettingsPanel settings={settings} onSettings={onSettings} onClearHistory={() => void clearHistory()} /> : undefined}
+    >
       <input
         ref={inputRef}
         type="file"
@@ -776,7 +805,13 @@ export default function TassouApp() {
       </section>
 
       <section className="tassou-history" aria-label="Historique des conversions">
-        <h2>Historique</h2>
+        <div className="tassou-queue-head">
+          <h2>Historique</h2>
+          <button type="button" className="tassou-btn ghost" disabled={!history.length} onClick={() => void clearHistory()}>
+            Effacer l’historique
+          </button>
+        </div>
+        <p className="tassou-side-hint">Les noms de fichiers font partie des données locales et des sauvegardes. Le retéléchargement d’un résultat n’est possible que dans la session en cours.</p>
         {!historyFiltered.length && <p className="tassou-empty">{history.length ? 'Aucune entrée ne correspond à la recherche.' : 'Aucune conversion mémorisée pour l’instant — les 50 dernières apparaîtront ici.'}</p>}
         <ul className="tassou-list">
           {historyFiltered.map((h) => (
