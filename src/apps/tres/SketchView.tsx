@@ -32,6 +32,7 @@ import {
 } from './engine'
 import { applyView, drawDrawing, identityView, renderPng, toWorld, type ViewTransform } from './render'
 import { loadDrawing, saveDrawing, type TresSettings } from './store'
+import { drawingToSvg } from './export'
 
 type Tool = 'pencil' | 'eraser' | 'select' | 'lasso' | 'rect' | 'ellipse' | 'line' | 'arrow' | 'text' | 'eyedropper'
 
@@ -201,6 +202,20 @@ export default function SketchView({ projectId, drawingId, settings, onRenamed, 
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [selected, persist])
+
+  useEffect(() => {
+    return onCmd<{ type: 'export-svg' }>('tres', () => {
+      const h = histRef.current
+      if (!h) return
+      const blob = new Blob([drawingToSvg(h.present, !includeStudy)], { type: 'image/svg+xml' })
+      const a = document.createElement('a')
+      a.href = URL.createObjectURL(blob)
+      a.download = `${h.present.name.replace(/\s+/g, '-').toLowerCase() || 'croquis'}.svg`
+      a.click()
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000)
+      notify('SVG exporté (géométries vectorielles conservées)')
+    })
+  }, [includeStudy])
 
   useEffect(() => {
     return onCmd<{ type: 'export-png' }>('tres', () => {
