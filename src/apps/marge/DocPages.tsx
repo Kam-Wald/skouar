@@ -185,13 +185,36 @@ export default function DocPages({ doc, v, mainRef }: Props) {
         for (const en of entries) {
           if (!en.isIntersecting) continue
           const p = Number((en.target as HTMLElement).dataset.page)
-          v.setPage((c) => (c === p ? c : p))
           const key = `${v.scale}:${v.rotation}`
           if (renderedRef.current.get(p) !== key) {
             renderedRef.current.set(p, key)
             void renderPage(p)
           }
         }
+        let p = 0
+        const rootEl = mainRef.current
+        if (rootEl) {
+          const rr = rootEl.getBoundingClientRect()
+          if (rr.height > 0) {
+            const line = rr.top + Math.min(80, rr.height * 0.1)
+            for (const el of Array.from(rootEl.querySelectorAll('.marge-page'))) {
+              const r = el.getBoundingClientRect()
+              if (r.bottom > line) {
+                p = Number((el as HTMLElement).dataset.page)
+                break
+              }
+            }
+          }
+        }
+        if (!p) {
+          let best: IntersectionObserverEntry | null = null
+          for (const en of entries) {
+            if (!en.isIntersecting) continue
+            if (!best || en.intersectionRatio > best.intersectionRatio || (en.intersectionRatio === best.intersectionRatio && en.boundingClientRect.top < best.boundingClientRect.top)) best = en
+          }
+          if (best) p = Number((best.target as HTMLElement).dataset.page)
+        }
+        if (p) v.setPage((c) => (c === p ? c : p))
       },
       { root, rootMargin: '800px 0px' }
     )
@@ -240,12 +263,22 @@ export default function DocPages({ doc, v, mainRef }: Props) {
 
   useEffect(() => {
     if (!doc || v.numPages === 0) return
+    const el = pageRefs.current.get(v.page)
+    if (!el || typeof el.scrollIntoView !== 'function') return
+    const root = mainRef.current
+    if (root) {
+      const rr = root.getBoundingClientRect()
+      if (rr.height > 0) {
+        const r = el.getBoundingClientRect()
+        if (r.top >= rr.top - 40 && r.bottom <= rr.bottom + 40) return
+      }
+    }
     const t = setTimeout(() => {
-      const el = pageRefs.current.get(v.page)
-      if (el && typeof el.scrollIntoView === 'function') el.scrollIntoView({ block: 'start' })
+      const cur = pageRefs.current.get(v.page)
+      if (cur && typeof cur.scrollIntoView === 'function') cur.scrollIntoView({ block: 'start' })
     }, 80)
     return () => clearTimeout(t)
-  }, [doc?.id, v.numPages])
+  }, [doc?.id, v.numPages, v.page])
 
   const onWheel = (e: WheelEvent) => {
     if (!(e.ctrlKey || e.metaKey)) return

@@ -18,6 +18,23 @@ beforeAll(() => {
   ;(globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 })
 
+async function until(React: typeof import('react'), fn: () => boolean, ms = 8000): Promise<void> {
+  const t0 = Date.now()
+  while (Date.now() - t0 < ms) {
+    let ok = false
+    await React.act(async () => {
+      ok = fn()
+    })
+    if (ok) return
+    await new Promise((r) => setTimeout(r, 40))
+  }
+  let ok = false
+  await React.act(async () => {
+    ok = fn()
+  })
+  if (!ok) throw new Error('until: état attendu introuvable')
+}
+
 async function renderApp() {
   const React = await import('react')
   const { createRoot } = await import('react-dom/client')
@@ -69,12 +86,11 @@ describe('Unvez — mémos enregistrés (smoke jsdom, vrais clics + DnD)', () =>
     await React.act(async () => {
       btnByText('Enregistrer').click()
     })
-    await React.act(async () => {
-      await new Promise((r) => setTimeout(r, 30))
-    })
+    await until(React, () => !btnByLabel('Nom du mémo'))
     await React.act(async () => {
       sideBtn('Sans dossier').click()
     })
+    await until(React, () => div.querySelector('.memo-card')?.textContent?.includes('Test mémo'))
     let card = div.querySelector('.memo-card')
     expect(card?.textContent).toContain('Test mémo')
     expect(card?.textContent).toContain('5')
@@ -90,9 +106,7 @@ describe('Unvez — mémos enregistrés (smoke jsdom, vrais clics + DnD)', () =>
     await React.act(async () => {
       btnByLabel('Enregistrer le dossier').click()
     })
-    await React.act(async () => {
-      await new Promise((r) => setTimeout(r, 30))
-    })
+    await until(React, () => !!sideBtn('Cadeaux'))
     const folderBtn = sideBtn('Cadeaux')
     expect(folderBtn).toBeTruthy()
 
@@ -103,13 +117,11 @@ describe('Unvez — mémos enregistrés (smoke jsdom, vrais clics + DnD)', () =>
       folderBtn.dispatchEvent(new Event('dragover', { bubbles: true, cancelable: true }))
       folderBtn.dispatchEvent(new Event('drop', { bubbles: true, cancelable: true }))
     })
-    await React.act(async () => {
-      await new Promise((r) => setTimeout(r, 50))
-    })
-    expect(div.querySelector('.memo-card')).toBeNull()
+    await until(React, () => div.querySelector('.memo-card') === null)
     await React.act(async () => {
       folderBtn.click()
     })
+    await until(React, () => div.querySelector('.memo-card')?.textContent?.includes('Test mémo'))
     card = div.querySelector('.memo-card')
     expect(card?.textContent).toContain('Test mémo')
     root.unmount()
