@@ -1,4 +1,10 @@
 import { uid } from '../../shared/db'
+import { defaultCatStyle } from './catStyle'
+
+export function withCatDefaults(c: Category): Category {
+  const d = defaultCatStyle(c.id || c.name)
+  return { ...c, icon: c.icon || d.icon, color: c.color || d.color }
+}
 import { db, type Category, type FieldDef, type FieldType, type Sheet } from './store'
 
 export function removeFieldFromCategory(cat: Category, fieldId: string): Category {

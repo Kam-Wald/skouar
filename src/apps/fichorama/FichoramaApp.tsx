@@ -8,7 +8,9 @@ import CategoryModal, { DeleteCategoryModal, type CategoryDraft } from './Catego
 import SettingsPanel from './SettingsPanel'
 import SheetModal from './SheetModal'
 import SheetView, { SheetCard } from './SheetView'
-import { countSheetsOf, deleteCategory, saveCategory } from './categories'
+import { countSheetsOf, deleteCategory, saveCategory, withCatDefaults } from './categories'
+import { defaultCatStyle } from './catStyle'
+import { IconView } from '../../shared/IconPicker'
 import { addNote, avgNote, deleteSheet, fmtAvg, makeSheet, querySheets, saveSheet, searchSheets, type SheetFilter, type SortKey } from './sheets'
 import { categoryStats, listCategories, listSheets, seedDefaultCategories, type Category, type Sheet, type SheetValues } from './store'
 import { backupFileName, exportData } from './io'
@@ -37,7 +39,7 @@ export default function FichoramaApp() {
 
   const reload = async (): Promise<void> => {
     const [c, s] = await Promise.all([listCategories(), listSheets()])
-    setCategories(c)
+    setCategories(c.map(withCatDefaults))
     setSheets(s)
   }
 
@@ -47,7 +49,7 @@ export default function FichoramaApp() {
       .then(() => Promise.all([listCategories(), listSheets()]))
       .then(([c, s]) => {
         if (alive) {
-          setCategories(c)
+          setCategories(c.map(withCatDefaults))
           setSheets(s)
         }
       })
@@ -76,6 +78,8 @@ export default function FichoramaApp() {
     const cat: Category = {
       id: d.id ?? uid(),
       name: d.name,
+      icon: d.icon ?? defaultCatStyle(d.id ?? uid()).icon,
+      color: d.color ?? defaultCatStyle(d.id ?? uid()).color,
       fields: d.fields,
       removedFields: d.removedFields,
       createdAt: d.createdAt ?? now
@@ -150,6 +154,9 @@ export default function FichoramaApp() {
           className={`fi-side-btn${(view.kind === 'cat' || view.kind === 'sheet') && selectedCat?.id === c.id ? ' active' : ''}`}
           onClick={() => setView({ kind: 'cat', id: c.id })}
         >
+          <span className="fi-side-ic" style={{ color: c.color }} aria-hidden="true">
+            <IconView name={c.icon} size={14} />
+          </span>
           {c.name}
         </button>
       ))}
@@ -304,11 +311,22 @@ export default function FichoramaApp() {
                 {categories.map((c) => {
                   const st = categoryStats(sheets, c.id)
                   return (
-                    <button key={c.id} type="button" className="fi-cat-card" onClick={() => setView({ kind: 'cat', id: c.id })}>
-                      <strong>{c.name}</strong>
-                      <span>
-                        {st.count} fiche{st.count > 1 ? 's' : ''}
-                        {st.avg !== null ? ` — moy. ${fmtAvg(st.avg)}/10` : ''}
+                    <button
+                      key={c.id}
+                      type="button"
+                      className="fi-cat-card"
+                      style={{ '--cat-c': c.color } as React.CSSProperties}
+                      onClick={() => setView({ kind: 'cat', id: c.id })}
+                    >
+                      <span className="fi-cat-ic" aria-hidden="true">
+                        <IconView name={c.icon} size={18} />
+                      </span>
+                      <span className="fi-cat-body">
+                        <strong>{c.name}</strong>
+                        <span>
+                          {st.count} fiche{st.count > 1 ? 's' : ''}
+                          {st.avg !== null ? ` — moy. ${fmtAvg(st.avg)}/10` : ''}
+                        </span>
                       </span>
                     </button>
                   )

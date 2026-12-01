@@ -1,6 +1,9 @@
 import { useState } from 'react'
 import { useDismiss } from '../../shared/useDismiss'
 import { moveField, removeFieldFromCategory, restoreEquivalentField } from './categories'
+import { defaultCatStyle } from './catStyle'
+import IconPicker from '../../shared/IconPicker'
+import ColorSwatches from '../../shared/ColorSwatches'
 import type { Category, FieldDef, FieldType } from './store'
 
 export const FIELD_TYPES: { value: FieldType; label: string }[] = [
@@ -15,6 +18,8 @@ export const FIELD_TYPES: { value: FieldType; label: string }[] = [
 export interface CategoryDraft {
   id?: string
   name: string
+  icon?: string
+  color?: string
   fields: FieldDef[]
   removedFields: FieldDef[]
   createdAt?: number
@@ -30,6 +35,8 @@ export default function CategoryModal({
   onClose: () => void
 }): JSX.Element {
   const [name, setName] = useState(initial?.name ?? '')
+  const [icon, setIcon] = useState(initial?.icon ?? defaultCatStyle(initial?.id ?? 'new').icon)
+  const [color, setColor] = useState(initial?.color ?? defaultCatStyle(initial?.id ?? 'new').color)
   const [fields, setFields] = useState<FieldDef[]>(initial?.fields ?? [])
   const [removedFields, setRemovedFields] = useState<FieldDef[]>(initial?.removedFields ?? [])
   const [newLabel, setNewLabel] = useState('')
@@ -41,7 +48,7 @@ export default function CategoryModal({
     const label = newLabel.trim()
     if (!label) return
     const opts = newType === 'liste' ? newOptions.split(',').map((s) => s.trim()).filter(Boolean) : undefined
-    const base: Category = initial ?? { id: '', name: '', fields, removedFields, createdAt: 0 }
+    const base: Category = initial ?? { id: '', name: '', icon, color, fields, removedFields, createdAt: 0 }
     const { cat } = restoreEquivalentField({ ...base, fields, removedFields }, label, newType, opts)
     setFields(cat.fields)
     setRemovedFields(cat.removedFields)
@@ -54,7 +61,7 @@ export default function CategoryModal({
   }
 
   const removeField = (id: string): void => {
-    const cat = removeFieldFromCategory({ ...(initial ?? { id: '', name: '', fields, removedFields, createdAt: 0 }), fields, removedFields }, id)
+    const cat = removeFieldFromCategory({ ...(initial ?? { id: '', name: '', icon, color, fields, removedFields, createdAt: 0 }), fields, removedFields }, id)
     setFields(cat.fields)
     setRemovedFields(cat.removedFields)
   }
@@ -74,6 +81,14 @@ export default function CategoryModal({
           <span>Nom</span>
           <input aria-label="Nom de la catégorie" value={name} onChange={(e) => setName(e.target.value)} autoFocus />
         </label>
+        <div className="settings-field">
+          <span>Picto</span>
+          <IconPicker value={icon} onChange={setIcon} />
+        </div>
+        <div className="settings-field">
+          <span>Couleur</span>
+          <ColorSwatches value={color} onChange={setColor} title="Couleur de la catégorie" />
+        </div>
         <div className="settings-field">
           <span>Champs affichés (dans l'ordre)</span>
           {fields.length === 0 && <p className="settings-muted">Aucun champ — la fiche n'aura que titre, note, favori, image, commentaire.</p>}
@@ -102,10 +117,10 @@ export default function CategoryModal({
                 />
                 req
               </label>
-              <button type="button" className="unvez-btn" aria-label={`Monter le champ ${i + 1}`} onClick={() => setFields(moveField({ ...(initial ?? { id: '', name: '', fields, removedFields, createdAt: 0 }), fields, removedFields }, f.id, -1).fields)}>
+              <button type="button" className="unvez-btn" aria-label={`Monter le champ ${i + 1}`} onClick={() => setFields(moveField({ ...(initial ?? { id: '', name: '', icon, color, fields, removedFields, createdAt: 0 }), fields, removedFields }, f.id, -1).fields)}>
                 ↑
               </button>
-              <button type="button" className="unvez-btn" aria-label={`Descendre le champ ${i + 1}`} onClick={() => setFields(moveField({ ...(initial ?? { id: '', name: '', fields, removedFields, createdAt: 0 }), fields, removedFields }, f.id, 1).fields)}>
+              <button type="button" className="unvez-btn" aria-label={`Descendre le champ ${i + 1}`} onClick={() => setFields(moveField({ ...(initial ?? { id: '', name: '', icon, color, fields, removedFields, createdAt: 0 }), fields, removedFields }, f.id, 1).fields)}>
                 ↓
               </button>
               <button type="button" className="unvez-btn" aria-label={`Retirer le champ ${i + 1}`} onClick={() => removeField(f.id)}>
@@ -137,7 +152,7 @@ export default function CategoryModal({
             className="db-btn primary"
             aria-label="Enregistrer la catégorie"
             disabled={!valid}
-            onClick={() => onSave({ id: initial?.id, name: name.trim(), fields, removedFields, createdAt: initial?.createdAt })}
+            onClick={() => onSave({ id: initial?.id, name: name.trim(), icon, color, fields, removedFields, createdAt: initial?.createdAt })}
           >
             Enregistrer
           </button>

@@ -1,5 +1,6 @@
 import { deleteDatabaseSafe } from '../../shared/db'
 import { db, kv, type Category, type FieldDef, type Sheet } from './store'
+import { withCatDefaults } from './categories'
 
 export const IO_VERSION = 1
 
@@ -132,7 +133,7 @@ export async function importData(json: string, mode: ImportMode): Promise<{ cate
     }
     await db.open()
   }
-  if (b.categories.length) await db.table<Category, string>('categories').bulkPut(b.categories)
+  if (b.categories.length) await db.table<Category, string>('categories').bulkPut(b.categories.map(withCatDefaults))
   if (b.sheets.length) await db.table<Sheet, string>('sheets').bulkPut(b.sheets)
   await kv.saveKV('seeded', true)
   return { categories: b.categories.length, sheets: b.sheets.length }
