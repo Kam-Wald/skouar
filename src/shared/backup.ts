@@ -1,8 +1,9 @@
 import { zipFiles, unzipFiles, entryText, blobToU8 } from './zip'
-import { APP_DB_MAP, closeAllDbs, deleteDatabaseSafe, isDeletePending } from './db'
+import { APP_DB_MAP, closeAllDbs, deleteDatabaseSafe, isDeletePending, schemaOf, type IndexSpecDump } from './db'
+import { appStoreLoader } from '../apps/registry'
 
 export const BACKUP_FORMAT = 'skouar-backup'
-export const BACKUP_VERSION = 2
+export const BACKUP_VERSION = 3
 export const SNAPSHOT_PREFIX = 'skouar:preImport:'
 export const JOURNAL_PREFIX = 'skouar:restoreJournal:'
 export const SNAPSHOT_LS_MAX_CHARS = 3_500_000
@@ -49,6 +50,8 @@ export interface BackupManifest {
 export interface StoreDump {
   keyPath: IDBValidKey | null
   autoIncrement: boolean
+  /** présent depuis le format v3 ; absent des ZIP v2 -> repli sur le schéma Dexie de l'app */
+  indexes?: Record<string, IndexSpecDump>
   records: [IDBValidKey, unknown][]
 }
 
@@ -80,12 +83,19 @@ export interface DbPlan {
   records: number
 }
 
+export interface PreparedStore {
+  keyPath: IDBValidKey | null
+  records: [IDBValidKey, unknown][]
+}
+
 export interface RestorePlan {
   manifest: BackupManifest
   settings: SettingsPlan
   dbs: DbPlan[]
   warnings: string[]
   parsed: ParsedBackup
+  /** enregistrements décodés et validés à la planification : aucune écriture ne décode après coup */
+  prepared: Record<string, Record<string, PreparedStore>>
   signature: string
 }
 
@@ -188,9 +198,15 @@ export async function dumpAll(): Promise<{ localStorage: Record<string, string>;
         r.onsuccess = () => res(r.result)
         r.onerror = () => rej(r.error)
       })
+      const indexes: Record<string, IndexSpecDump> = {}
+      for (const iname of Array.from(os.indexNames)) {
+        const ix = os.index(iname)
+        indexes[iname] = { name: iname, keyPath: ix.keyPath as string | string[] | null, unique: ix.unique, multiEntry: ix.multiEntry }
+      }
       stores[sn] = {
         keyPath: os.keyPath,
         autoIncrement: os.autoIncrement,
+        indexes,
         records: await Promise.all(vals.map(async (v, i) => [keys[i], await serializeValueAsync(v)] as [IDBValidKey, unknown]))
       }
     }
@@ -290,7 +306,17 @@ const normalizeIdb = (raw: unknown, legacy: boolean, warnings: string[]): Record
     for (const [sn, meta] of Object.entries(stores)) {
       const m = meta as Partial<StoreDump>
       if (!m || typeof m !== 'object' || !Array.isArray(m.records)) throw new BackupError(`store « ${sn} » de « ${name} » malformé (records attendu)`)
-      normStores[sn] = { keyPath: (m.keyPath ?? null) as IDBValidKey | null, autoIncrement: !!m.autoIncrement, records: m.records as [IDBValidKey, unknown][] }
+      const idxIn = (m as { indexes?: unknown }).indexes
+      let indexes: Record<string, IndexSpecDump> | undefined
+      if (idxIn && typeof idxIn === 'object' && !Array.isArray(idxIn)) {
+        indexes = {}
+        for (const [iname, ispec] of Object.entries(idxIn as Record<string, unknown>)) {
+          const sp = ispec as Partial<IndexSpecDump>
+          if (!sp || typeof sp !== 'object' || typeof sp.name !== 'string') throw new BackupError(`index malformé dans « ${sn} » (${iname})`)
+          indexes[iname] = { name: sp.name, keyPath: (sp.keyPath ?? null) as string | string[] | null, unique: !!sp.unique, multiEntry: !!sp.multiEntry }
+        }
+      }
+      normStores[sn] = { keyPath: (m.keyPath ?? null) as IDBValidKey | null, autoIncrement: !!m.autoIncrement, indexes, records: m.records as [IDBValidKey, unknown][] }
     }
     out[name] = { version, stores: normStores }
   }
@@ -356,6 +382,52 @@ const appIdOfDb = (name: string): string | null => {
   return null
 }
 
+export const appSchemaOf = async (name: string): Promise<ReturnType<typeof schemaOf> | null> => {
+  const appId = appIdOfDb(name)
+  if (!appId) return null
+  const loader = appStoreLoader(appId)
+  if (!loader) return null
+  try {
+    const mod = (await loader()) as { db?: unknown }
+    if (!mod || !mod.db) return null
+    return schemaOf(mod.db as Parameters<typeof schemaOf>[0])
+  } catch {
+    return null
+  }
+}
+
+const hashStr = (s: string): string => {
+  let h = 5381
+  for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0
+  return h.toString(36)
+}
+
+const prepareParsed = async (parsed: ParsedBackup): Promise<{ prepared: RestorePlan['prepared']; hash: string }> => {
+  const legacy = parsed.manifest.version < BACKUP_VERSION
+  const prepared: RestorePlan['prepared'] = {}
+  const parts: string[] = []
+  for (const [dbName, dump] of Object.entries(parsed.idb)) {
+    const stores: Record<string, PreparedStore> = {}
+    for (const [sn, meta] of Object.entries(dump.stores)) {
+      const recs: [IDBValidKey, unknown][] = []
+      for (const [key, val] of meta.records) {
+        let decoded: unknown
+        try {
+          decoded = await deserializeValueAsync(val, legacy)
+        } catch {
+          throw new BackupError(`enregistrement illisible dans « ${dbName} » / « ${sn} » (clé ${JSON.stringify(key)}) : binaire invalide — archive refusée avant toute écriture`)
+        }
+        recs.push([key, decoded])
+        parts.push(JSON.stringify(key), JSON.stringify(val))
+      }
+      stores[sn] = { keyPath: (meta.keyPath ?? null) as IDBValidKey | null, records: recs }
+    }
+    prepared[dbName] = stores
+  }
+  for (const [k, v] of Object.entries(parsed.localStorage)) parts.push(k, v)
+  return { prepared, hash: hashStr(parts.join(String.fromCharCode(1))) }
+}
+
 const currentBackupKeys = (): Record<string, string> => {
   const cur: Record<string, string> = {}
   for (let i = 0; i < localStorage.length; i++) {
@@ -366,28 +438,7 @@ const currentBackupKeys = (): Record<string, string> => {
 }
 
 export async function planRestore(source: Blob): Promise<RestorePlan> {
-  const parsed = await parseBackup(source)
-  const cur = currentBackupKeys()
-  const arch = parsed.localStorage
-  const add: string[] = []
-  const modify: string[] = []
-  const remove: string[] = []
-  for (const k of Object.keys(arch)) {
-    if (!(k in cur)) add.push(k)
-    else if (cur[k] !== arch[k]) modify.push(k)
-  }
-  const complete = parsed.manifest.settingsComplete
-  if (complete) for (const k of Object.keys(cur)) if (!(k in arch)) remove.push(k)
-  const settings: SettingsPlan = { mode: complete ? 'replace' : 'merge', complete, add, modify, remove }
-  const dbs: DbPlan[] = Object.entries(parsed.idb).map(([name, d]) => ({
-    name,
-    appId: appIdOfDb(name),
-    version: d.version,
-    stores: Object.keys(d.stores).length,
-    records: Object.values(d.stores).reduce((n, s) => n + s.records.length, 0)
-  }))
-  const signature = JSON.stringify({ s: [add, modify, remove, complete], d: dbs.map((d) => [d.name, d.records]) })
-  return { manifest: parsed.manifest, settings, dbs, warnings: parsed.warnings, parsed, signature }
+  return buildPlanFromParsed(await parseBackup(source))
 }
 
 export async function planRestoreSnapshot(key: string): Promise<RestorePlan> {
@@ -406,7 +457,7 @@ export async function planRestoreSnapshot(key: string): Promise<RestorePlan> {
   return planRestore(blob)
 }
 
-const buildPlanFromParsed = (parsed: ParsedBackup): RestorePlan => {
+const planSettingsOf = (parsed: ParsedBackup): SettingsPlan => {
   const cur = currentBackupKeys()
   const arch = parsed.localStorage
   const add: string[] = []
@@ -418,16 +469,24 @@ const buildPlanFromParsed = (parsed: ParsedBackup): RestorePlan => {
   }
   const complete = parsed.manifest.settingsComplete
   if (complete) for (const k of Object.keys(cur)) if (!(k in arch)) remove.push(k)
-  const settings: SettingsPlan = { mode: complete ? 'replace' : 'merge', complete, add, modify, remove }
-  const dbs: DbPlan[] = Object.entries(parsed.idb).map(([name, d]) => ({
+  return { mode: complete ? 'replace' : 'merge', complete, add, modify, remove }
+}
+
+const planDbsOf = (parsed: ParsedBackup): DbPlan[] =>
+  Object.entries(parsed.idb).map(([name, d]) => ({
     name,
     appId: appIdOfDb(name),
     version: d.version,
     stores: Object.keys(d.stores).length,
     records: Object.values(d.stores).reduce((n, s) => n + s.records.length, 0)
   }))
-  const signature = JSON.stringify({ s: [add, modify, remove, complete], d: dbs.map((d) => [d.name, d.records]) })
-  return { manifest: parsed.manifest, settings, dbs, warnings: parsed.warnings, parsed, signature }
+
+const buildPlanFromParsed = async (parsed: ParsedBackup): Promise<RestorePlan> => {
+  const { prepared, hash } = await prepareParsed(parsed)
+  const settings = planSettingsOf(parsed)
+  const dbs = planDbsOf(parsed)
+  const signature = JSON.stringify({ s: [settings.add, settings.modify, settings.remove, settings.complete], d: dbs.map((d) => [d.name, d.records]), h: hash })
+  return { manifest: parsed.manifest, settings, dbs, warnings: parsed.warnings, parsed, prepared, signature }
 }
 
 const openRaw = (name: string, version: number, stores: Record<string, StoreDump>): Promise<IDBDatabase> =>
@@ -437,6 +496,10 @@ const openRaw = (name: string, version: number, stores: Record<string, StoreDump
       const d = r.result
       for (const [sn, meta] of Object.entries(stores)) {
         if (!d.objectStoreNames.contains(sn)) d.createObjectStore(sn, { keyPath: (meta.keyPath ?? undefined) as string | string[] | null | undefined, autoIncrement: meta.autoIncrement })
+        const os = r.transaction!.objectStore(sn)
+        for (const ix of Object.values(meta.indexes ?? {})) {
+          if (!os.indexNames.contains(ix.name)) os.createIndex(ix.name, ix.keyPath as string | string[], { unique: ix.unique, multiEntry: ix.multiEntry })
+        }
       }
     }
     r.onsuccess = () => res(r.result)
@@ -445,7 +508,6 @@ const openRaw = (name: string, version: number, stores: Record<string, StoreDump
   })
 
 export async function executeRestore(plan: RestorePlan, opts: { deleteTimeoutMs?: number } = {}): Promise<RestoreReport> {
-  const legacy = plan.parsed.manifest.version < BACKUP_VERSION
   const journalKey = `${JOURNAL_PREFIX}${Date.now()}`
   localStorage.setItem(journalKey, JSON.stringify({ at: Date.now(), kind: plan.manifest.kind, settings: plan.settings, dbs: plan.dbs.map((d) => d.name) }))
 
@@ -471,23 +533,48 @@ export async function executeRestore(plan: RestorePlan, opts: { deleteTimeoutMs?
       let dbh: IDBDatabase | null = null
       try {
         closeAllDbs()
-        const prepared: Record<string, { keyPath: IDBValidKey | null; records: [IDBValidKey, unknown][] }> = {}
+        const appSchema = await appSchemaOf(dp.name)
+        const appTables = new Map((appSchema?.tables ?? []).map((t) => [t.name, t]))
+        const stores: Record<string, StoreDump> = {}
         for (const [sn, meta] of Object.entries(dump.stores)) {
-          const recs: [IDBValidKey, unknown][] = []
-          for (const [key, val] of meta.records) recs.push([key, await deserializeValueAsync(val, legacy)])
-          prepared[sn] = { keyPath: (meta.keyPath ?? null) as IDBValidKey | null, records: recs }
+          const at = appTables.get(sn)
+          stores[sn] = {
+            keyPath: meta.keyPath,
+            autoIncrement: meta.autoIncrement,
+            indexes: meta.indexes ?? (at ? Object.fromEntries(at.indexes.map((i) => [i.name, i])) : undefined),
+            records: meta.records
+          }
         }
+        for (const t of appSchema?.tables ?? []) {
+          if (!stores[t.name]) stores[t.name] = { keyPath: t.keyPath, autoIncrement: t.autoIncrement, indexes: Object.fromEntries(t.indexes.map((i) => [i.name, i])), records: [] }
+        }
+        const prepAll = plan.prepared[dp.name] ?? {}
         const cur = metas.find((m) => m.name === dp.name)
-        const openVersion = Math.max(cur?.version ?? 0, dump.version, 1)
-        dbh = await openRaw(dp.name, openVersion, dump.stores)
-        if (Object.keys(dump.stores).some((sn) => !dbh!.objectStoreNames.contains(sn))) {
+        const openVersion = Math.max(cur?.version ?? 0, dump.version, appSchema?.version ?? 0, 1)
+        dbh = await openRaw(dp.name, openVersion, stores)
+        let needUpgrade = Object.keys(stores).some((sn) => !dbh!.objectStoreNames.contains(sn))
+        if (!needUpgrade) {
+          for (const [sn, meta] of Object.entries(stores)) {
+            if (!dbh!.objectStoreNames.contains(sn)) continue
+            const os = dbh!.transaction(sn, 'readonly').objectStore(sn)
+            const have = new Set(Array.from(os.indexNames))
+            for (const ix of Object.values(meta.indexes ?? {})) {
+              if (!have.has(ix.name)) {
+                needUpgrade = true
+                break
+              }
+            }
+            if (needUpgrade) break
+          }
+        }
+        if (needUpgrade) {
           const nv = dbh.version + 1
           dbh.close()
-          dbh = await openRaw(dp.name, nv, dump.stores)
+          dbh = await openRaw(dp.name, nv, stores)
         }
         let needRebuild = false
         const existing: string[] = Array.from(dbh.objectStoreNames)
-        for (const [sn, meta] of Object.entries(dump.stores)) {
+        for (const [sn, meta] of Object.entries(stores)) {
           if (!existing.includes(sn)) continue
           const kp = dbh.transaction(sn, 'readonly').objectStore(sn).keyPath
           if (JSON.stringify(kp ?? null) !== JSON.stringify(meta.keyPath ?? null)) needRebuild = true
@@ -498,7 +585,7 @@ export async function executeRestore(plan: RestorePlan, opts: { deleteTimeoutMs?
           for (const sn of allStores) {
             const os = tx.objectStore(sn)
             os.clear()
-            const prep = prepared[sn]
+            const prep = prepAll[sn]
             if (prep) for (const [key, v] of prep.records) { if (prep.keyPath == null) os.put(v, key); else os.put(v) }
           }
           await new Promise<void>((res, rej) => {
@@ -515,10 +602,10 @@ export async function executeRestore(plan: RestorePlan, opts: { deleteTimeoutMs?
           const h = deleteDatabaseSafe(dp.name, opts.deleteTimeoutMs ?? 8000)
           const st = await h.promise
           if (st === 'deleted') {
-            const db2 = await openRaw(dp.name, Math.max(dump.version, 1), dump.stores)
-            const names = Object.keys(dump.stores)
+            const db2 = await openRaw(dp.name, Math.max(dump.version, appSchema?.version ?? 0, 1), stores)
+            const names = Object.keys(stores)
             const tx = db2.transaction(names, 'readwrite')
-            for (const [sn, prep] of Object.entries(prepared)) {
+            for (const [sn, prep] of Object.entries(prepAll)) {
               const os = tx.objectStore(sn)
               for (const [key, v] of prep.records) { if (prep.keyPath == null) os.put(v, key); else os.put(v) }
             }
