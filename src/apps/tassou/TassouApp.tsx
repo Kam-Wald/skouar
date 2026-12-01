@@ -12,7 +12,8 @@ import { findTarget, matrixFor, QUALITY_LABELS, type Caps, type QualityLevel, ty
 import { detectCaps } from './caps'
 import { BUILTIN_PROFILES, profileAppliesTo, type BuiltinProfile } from './profiles'
 import { backupFileName, exportData } from './io'
-import { convertImage, type Background } from './images'
+import { runConversion } from './engine'
+import type { Background } from './images'
 import { outputName } from './naming'
 import Comparator from './Comparator'
 import { db, DEFAULT_SETTINGS, HISTORY_LIMIT, kv, type Profile, type RecentJob, type TassouSettings } from './store'
@@ -24,16 +25,19 @@ export const MAX_QUEUE_BYTES = 500 * 1024 * 1024
 
 type JobStatus = 'pending' | 'processing' | 'done' | 'error' | 'cancelled'
 
-interface JobResult {
+interface OutFile {
+  name: string
   blob: Blob
   url: string
-  name: string
   size: number
+}
+
+interface JobResult {
+  results: OutFile[]
   outFormat: string
-  width: number
-  height: number
   targetReached: boolean
   trials: number
+  info?: string
 }
 
 interface QueueItem {
@@ -48,6 +52,7 @@ interface QueueItem {
   compress: boolean
   stripMeta: boolean
   background: Background
+  bitrate: number
   status: JobStatus
   error?: string
   result?: JobResult
@@ -202,7 +207,7 @@ export default function TassouApp() {
       if (det.status === 'refused' || det.status === 'corrupt' || det.status === 'unknown') {
         setQueue((prev) => [
           ...prev,
-          { id: uid(), file: f, name: f.name, size: f.size, det, targetId: '', quality: 'balanced', sizeTargetKo: '', compress: false, stripMeta: true, background: 'white', status: 'error', error: det.detail }
+          { id: uid(), file: f, name: f.name, size: f.size, det, targetId: '', quality: 'balanced', sizeTargetKo: '', compress: false, stripMeta: true, background: 'white', bitrate: 128, status: 'error', error: det.detail }
         ])
         continue
       }
@@ -210,7 +215,7 @@ export default function TassouApp() {
       const target = m.targets[0]?.id ?? settings?.lastTarget[det.format ?? ''] ?? ''
       setQueue((prev) => [
         ...prev,
-        { id: uid(), file: f, name: f.name, size: f.size, det, targetId: target, quality: 'balanced', sizeTargetKo: '', compress: false, stripMeta: settings?.stripMeta ?? true, background: 'white', status: 'pending' }
+        { id: uid(), file: f, name: f.name, size: f.size, det, targetId: target, quality: 'balanced', sizeTargetKo: '', compress: false, stripMeta: settings?.stripMeta ?? true, background: 'white', bitrate: 128, status: 'pending' }
       ])
     }
   }, [queue, caps, settings])
@@ -222,12 +227,12 @@ export default function TassouApp() {
   const removeItem = (id: string): void =>
     setQueue((prev) => {
       const it = prev.find((x) => x.id === id)
-      if (it?.result) URL.revokeObjectURL(it.result.url)
+      if (it?.result) for (const f of it.result.results) URL.revokeObjectURL(f.url)
       return prev.filter((x) => x.id !== id)
     })
   const clearQueue = (): void => {
     setQueue((prev) => {
-      for (const it of prev) if (it.result) URL.revokeObjectURL(it.result.url)
+      for (const it of prev) if (it.result) for (const f of it.result.results) URL.revokeObjectURL(f.url)
       return []
     })
   }
@@ -259,18 +264,18 @@ export default function TassouApp() {
     }
     patchItem(it.id, { status: 'processing', error: undefined })
     try {
-      if (it.det.kind !== 'image') throw new Error('Conversion de ce format : lot 3 (audio/documents/archives)')
       const sizeTargetBytes = it.sizeTargetKo.trim() ? Math.max(1, Number(it.sizeTargetKo)) * 1024 : undefined
-      const r = await convertImage(it.file, it.det, target, { quality: it.compress || target.quality ? it.quality : 'balanced', sizeTargetBytes, background: it.background })
-      const name = outputName(it.name, r.outFormat === 'jpeg' ? 'jpg' : r.outFormat, {
-        prefix: settings?.namingPrefix,
-        suffix: settings?.namingSuffix,
-        numbering: settings?.numbering
+      const r = await runConversion(it.file, it.det, target, { quality: it.compress || target.quality ? it.quality : 'balanced', sizeTargetBytes, background: it.background, bitrate: it.bitrate }, caps ?? { webpEncode: true, avifDecode: true, mp3Encode: true, oggEncode: false, heicDecode: true, compressionStream: true })
+      const ext = r.outFormat === 'jpeg' ? 'jpg' : r.outFormat
+      const results: OutFile[] = r.files.map((f, i) => {
+        const name = f.name || outputName(it.name, ext, { prefix: settings?.namingPrefix, suffix: settings?.namingSuffix, numbering: settings?.numbering && r.files.length === 1 })
+        return { name: r.files.length > 1 ? f.name : name, blob: f.blob, url: URL.createObjectURL(f.blob), size: f.blob.size }
       })
-      const result: JobResult = { blob: r.blob, url: URL.createObjectURL(r.blob), name, size: r.blob.size, outFormat: r.outFormat, width: r.width, height: r.height, targetReached: r.targetReached, trials: r.trials }
+      const total = results.reduce((a, x) => a + x.size, 0)
+      const result: JobResult = { results, outFormat: r.outFormat, targetReached: r.targetReached, trials: r.trials, info: r.info }
       patchItem(it.id, { status: 'done', result })
-      await pushHistory({ name: it.name, fromFormat: it.det.format ?? '', toFormat: r.outFormat, fromSize: it.size, toSize: r.blob.size, status: 'done' })
-      notify(`« ${it.name} » converti en ${r.outFormat.toUpperCase()}`)
+      await pushHistory({ name: it.name, fromFormat: it.det.format ?? '', toFormat: r.outFormat, fromSize: it.size, toSize: total, status: 'done' })
+      notify(`« ${it.name} » converti en ${r.outFormat.toUpperCase()}${r.files.length > 1 ? ` (${r.files.length} fichiers)` : ''}`)
     } catch (e) {
       const msg = e instanceof Error ? e.message : 'Conversion impossible'
       patchItem(it.id, { status: 'error', error: msg })
@@ -279,16 +284,30 @@ export default function TassouApp() {
   }
 
   const download = (it: QueueItem): void => {
-    if (!it.result) return
+    if (!it.result || !it.result.results.length) return
+    const f = it.result.results[0]
     const a = document.createElement('a')
-    a.href = it.result.url
-    a.download = it.result.name
+    a.href = f.url
+    a.download = f.name
     a.click()
-    notify(`Téléchargé : ${it.result.name}`)
+    notify(`Téléchargé : ${f.name}`)
+  }
+
+  const downloadZip = async (it: QueueItem): Promise<void> => {
+    if (!it.result || it.result.results.length < 2) return
+    const { blobToU8 } = await import('../../shared/zip')
+    const entries = await Promise.all(it.result.results.map(async (f) => ({ name: f.name, data: await blobToU8(f.blob) })))
+    const blob = await zipFiles(entries)
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(blob)
+    a.download = outputName(it.name, 'zip', {})
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000)
+    notify('ZIP des résultats téléchargé')
   }
 
   const openComparator = (it: QueueItem): void => {
-    if (!it.result) return
+    if (!it.result?.results.length) return
     setComparator({ beforeUrl: URL.createObjectURL(it.file), item: it })
   }
 
@@ -299,7 +318,7 @@ export default function TassouApp() {
         const m = matrixFor(it.det, caps ?? undefined)
         const target = findTarget(m.source, p.targetId)
         if (!target) return it
-        return { ...it, targetId: target.id, quality: (p.options.quality as QualityLevel) ?? it.quality, sizeTargetKo: p.options.sizeTargetKo != null ? String(p.options.sizeTargetKo) : it.sizeTargetKo, stripMeta: typeof p.options.stripMeta === 'boolean' ? p.options.stripMeta : it.stripMeta }
+        return { ...it, targetId: target.id, quality: (p.options.quality as QualityLevel) ?? it.quality, sizeTargetKo: p.options.sizeTargetKo != null ? String(p.options.sizeTargetKo) : it.sizeTargetKo, stripMeta: typeof p.options.stripMeta === 'boolean' ? p.options.stripMeta : it.stripMeta, bitrate: typeof p.options.bitrate === 'number' ? p.options.bitrate : it.bitrate }
       })
     )
     notify(`Profil « ${p.name} » appliqué aux fichiers compatibles`)
@@ -480,20 +499,28 @@ export default function TassouApp() {
                 ) : it.status === 'done' && it.result ? (
                   <div className="tassou-item-controls">
                     <span className="tassou-item-meta">
-                      → {it.result.outFormat.toUpperCase()} · {fmtSize(it.result.size)} · {it.result.width}×{it.result.height}
-                      {it.result.size < it.size ? (
-                        <strong className="tassou-gain"> −{Math.round((1 - it.result.size / it.size) * 100)}%</strong>
+                      → {it.result.outFormat.toUpperCase()} · {it.result.results.length > 1 ? `${it.result.results.length} fichiers · ` : ''}
+                      {fmtSize(it.result.results.reduce((a, f) => a + f.size, 0))}
+                      {it.result.info && <> · {it.result.info}</>}
+                      {it.result.results.reduce((a, f) => a + f.size, 0) < it.size ? (
+                        <strong className="tassou-gain"> −{Math.round((1 - it.result.results.reduce((a, f) => a + f.size, 0) / it.size) * 100)}%</strong>
                       ) : (
                         <em className="tassou-warn"> la sortie grossit</em>
                       )}
                     </span>
                     {!it.result.targetReached && (
-                      <p className="tassou-item-error">Taille cible non atteinte — poids obtenu : {fmtSize(it.result.size)} ({it.result.trials} essais)</p>
+                      <p className="tassou-item-error">Taille cible non atteinte — poids obtenu : {fmtSize(it.result.results.reduce((a, f) => a + f.size, 0))} ({it.result.trials} essais)</p>
                     )}
-                    <button type="button" className="tassou-btn primary" onClick={() => download(it)}>
-                      Télécharger
-                    </button>
-                    {it.det.kind === 'image' && (
+                    {it.result.results.length === 1 ? (
+                      <button type="button" className="tassou-btn primary" onClick={() => download(it)}>
+                        Télécharger
+                      </button>
+                    ) : (
+                      <button type="button" className="tassou-btn primary" onClick={() => void downloadZip(it)}>
+                        Télécharger le ZIP
+                      </button>
+                    )}
+                    {it.det.kind === 'image' && it.result.results.length === 1 && (
                       <button type="button" className="tassou-btn" onClick={() => openComparator(it)}>
                         Comparer
                       </button>
@@ -627,9 +654,9 @@ export default function TassouApp() {
       {comparator && comparator.item.result && (
         <Comparator
           beforeUrl={comparator.beforeUrl}
-          afterUrl={comparator.item.result.url}
+          afterUrl={comparator.item.result.results[0].url}
           beforeLabel={`${comparator.item.name} (${fmtSize(comparator.item.size)})`}
-          afterLabel={`${comparator.item.result.name} (${fmtSize(comparator.item.result.size)})`}
+          afterLabel={`${comparator.item.result.results[0].name} (${fmtSize(comparator.item.result.results[0].size)})`}
           onClose={() => {
             URL.revokeObjectURL(comparator.beforeUrl)
             setComparator(null)

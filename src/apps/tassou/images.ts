@@ -3,6 +3,7 @@ import type { Caps, QualityLevel, TargetDef } from './matrix'
 import { QUALITY_LABELS } from './matrix'
 import { parseExif, type ExifInfo } from './exif'
 import { searchSizeTarget } from './sizetarget'
+import { DEFAULT_CAPS } from './matrix'
 
 export const MAX_PIXELS = 40_000_000
 
@@ -200,7 +201,7 @@ export async function convertImage(
   target: TargetDef,
   opts: { quality: QualityLevel; sizeTargetBytes?: number; background?: Background; svgPreset?: Parameters<typeof svgOutputSize>[1] }
 ): Promise<ImageJobResult> {
-  const dec = await decodeImageSource(file, det, { webpEncode: true, avifDecode: true, mp3Encode: true, heicDecode: true, compressionStream: true }, opts.svgPreset)
+  const dec = await decodeImageSource(file, det, { ...DEFAULT_CAPS, heicDecode: true }, opts.svgPreset)
   const levelQ = QUALITY_BY_LEVEL[opts.quality]
   if (target.sizeTarget && opts.sizeTargetBytes && opts.sizeTargetBytes > 0 && target.id !== 'png') {
     const r = await searchSizeTarget(opts.sizeTargetBytes, async (q) => encodeImage(dec.canvas, target, q, opts.background))
