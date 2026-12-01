@@ -99,13 +99,14 @@ export default function Grid(props: Props): JSX.Element {
               <th key={c} role="columnheader" style={{ width: widths[c] ?? DEF_COL_W, position: 'sticky', top: 0, zIndex: freeze ? 4 : 2 }} className="tl-colth">
                 <button
                   type="button"
+                  tabIndex={-1}
                   className={`tl-colhead${sel && c >= sel.c1 && c <= sel.c2 ? ' sel' : ''}`}
                   aria-label={`Colonne ${indexToCol(c)}`}
                   onClick={() => props.onColClick(c)}
                 >
                   {indexToCol(c)}
                 </button>
-                <button type="button" className="tl-mini" aria-label={`Menu colonne ${indexToCol(c)}`} onClick={() => props.onColMenu(c)}>
+                <button type="button" tabIndex={-1} className="tl-mini" aria-label={`Menu colonne ${indexToCol(c)}`} onClick={() => props.onColMenu(c)}>
                   ▼
                 </button>
               </th>
@@ -118,13 +119,14 @@ export default function Grid(props: Props): JSX.Element {
               <th role="rowheader" style={{ position: 'sticky', left: 0, zIndex: freeze ? 3 : 1 }} className="tl-rowth">
                 <button
                   type="button"
+                  tabIndex={-1}
                   className={`tl-rowhead${sel && r >= sel.r1 && r <= sel.r2 ? ' sel' : ''}`}
                   aria-label={`Ligne ${r + 1}`}
                   onClick={() => props.onRowClick(r)}
                 >
                   {r + 1}
                 </button>
-                <button type="button" className="tl-mini" aria-label={`Menu ligne ${r + 1}`} onClick={() => props.onRowMenu(r)}>
+                <button type="button" tabIndex={-1} className="tl-mini" aria-label={`Menu ligne ${r + 1}`} onClick={() => props.onRowMenu(r)}>
                   ▼
                 </button>
               </th>
