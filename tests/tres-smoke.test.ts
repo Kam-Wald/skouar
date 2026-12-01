@@ -68,3 +68,39 @@ describe('Tres — TR1 fondations (smoke jsdom)', () => {
     div.remove()
   })
 })
+
+describe('Tres — TR2 planches (smoke jsdom)', () => {
+  it('accueil : « Nouvelle planche » ouvre le choix des 4 modèles et crée une planche', async () => {
+    const React = await import('react')
+    const { createRoot } = await import('react-dom/client')
+    const { MemoryRouter } = await import('react-router-dom')
+    const TresApp = (await import('../src/apps/tres/TresApp')).default
+    const div = document.createElement('div')
+    document.body.appendChild(div)
+    const root = createRoot(div)
+    await React.act(async () => {
+      root.render(React.createElement(MemoryRouter, { initialEntries: ['/app/tres'] }, React.createElement(TresApp)))
+    })
+    await React.act(async () => {
+      await new Promise((r) => setTimeout(r, 40))
+    })
+    const boardCta = Array.from(div.querySelectorAll('button')).find((b) => b.textContent?.includes('Nouvelle planche')) as HTMLButtonElement
+    await React.act(async () => {
+      boardCta.click()
+    })
+    for (const t of ['Planche vierge', 'Planche d’ambiance', 'Étude de couleurs', 'Recherche de composition']) {
+      expect(div.textContent).toContain(t)
+    }
+    const vierge = Array.from(div.querySelectorAll('.tres-tpl button')).find((b) => b.textContent?.includes('vierge')) as HTMLButtonElement
+    await React.act(async () => {
+      vierge.click()
+      await new Promise((r) => setTimeout(r, 80))
+    })
+    expect(div.querySelector('.tres-canvas')).toBeTruthy()
+    for (const label of ['Image', 'Note', 'Référence', 'Nuancier', 'Cadre']) {
+      expect(Array.from(div.querySelectorAll('button')).some((b) => b.textContent?.includes(label))).toBe(true)
+    }
+    root.unmount()
+    div.remove()
+  })
+})

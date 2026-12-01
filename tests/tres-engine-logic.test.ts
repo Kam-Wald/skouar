@@ -120,3 +120,25 @@ describe('Tres — moteur (pur)', () => {
     expect(objectBounds(objs[0]).w).toBe(10)
   })
 })
+
+describe('Tres — moteur de planche (pur)', () => {
+  it('alignement, distribution, z-order, groupe', async () => {
+    const { addItem, alignItems, distributeItems, moveZ, groupItems, ungroupItems, moveItems, removeItems } = await import('../src/apps/tres/board')
+    const { newBoard } = await import('../src/apps/tres/model')
+    let b = newBoard('b1', 'P')
+    const mk = (id: string, x: number, y: number, w = 100, h = 50) => ({ id, kind: 'note' as const, x, y, w, h, rotation: 0, locked: false, groupId: null, text: id, fontSize: 16, color: '#000', bg: 'transparent' })
+    b = addItem(addItem(addItem(b, mk('a', 0, 0)), mk('b', 200, 10)), mk('c', 400, 20))
+    b = distributeItems(b, ['a', 'b', 'c'], 'h')
+    expect(b.items.find((i) => i.id === 'b')!.x).toBeGreaterThan(100)
+    b = alignItems(b, ['a', 'b', 'c'], 'left')
+    expect(b.items.every((it) => it.x === 0)).toBe(true)
+    b = moveZ(b, ['a'], 'top')
+    expect(b.items[b.items.length - 1].id).toBe('a')
+    b = groupItems(b, ['a', 'b'], 'g1')
+    b = moveItems(b, ['a'], { x: 10, y: 0 })
+    expect(b.items.find((i) => i.id === 'b')!.x).toBe(10) // b était aligné à x=0, déplacé avec le groupe
+    b = ungroupItems(b, ['a', 'b'])
+    b = removeItems(b, ['c'])
+    expect(b.items.map((i) => i.id).sort()).toEqual(['a', 'b'])
+  })
+})

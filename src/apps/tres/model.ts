@@ -114,3 +114,116 @@ export function visibleObjects(d: Drawing): TresObject[] {
   const hiddenLayers = new Set(d.layers.filter((l) => !l.visible).map((l) => l.id))
   return d.objects.filter((o) => o.visible && !hiddenLayers.has(o.layerId))
 }
+
+// ---------- planche (TR2) ----------
+
+export type BoardItemKind = 'image' | 'note' | 'ref' | 'swatch' | 'frame'
+
+export interface BoardItemBase {
+  id: string
+  kind: BoardItemKind
+  x: number
+  y: number
+  w: number
+  h: number
+  rotation: number
+  locked: boolean
+  groupId: string | null
+}
+
+export interface ImageItem extends BoardItemBase {
+  kind: 'image'
+  mediaId: string
+}
+
+export interface NoteItem extends BoardItemBase {
+  kind: 'note'
+  text: string
+  fontSize: number
+  color: string
+  bg: string
+}
+
+export interface RefCardItem extends BoardItemBase {
+  kind: 'ref'
+  title: string
+  note: string
+  tags: string[]
+  url: string
+}
+
+export interface SwatchItem extends BoardItemBase {
+  kind: 'swatch'
+  colors: string[]
+}
+
+export interface FrameItem extends BoardItemBase {
+  kind: 'frame'
+  drawingId: string
+  name: string
+}
+
+export type BoardItem = ImageItem | NoteItem | RefCardItem | SwatchItem | FrameItem
+
+export interface Board {
+  id: string
+  name: string
+  w: number
+  h: number
+  bg: string
+  items: BoardItem[]
+}
+
+export interface Piste {
+  id: string
+  name: string
+  drawingId: string
+  refItemIds: string[]
+  note: string
+  createdAt: number
+}
+
+export function newBoard(id: string, name: string, w = 1600, h = 1100, bg = '#f6f3ec'): Board {
+  return { id, name, w, h, bg, items: [] }
+}
+
+export const BOARD_TEMPLATES: { id: string; name: string; make: (id: string) => Board }[] = [
+  {
+    id: 'vierge',
+    name: 'Planche vierge',
+    make: (id) => newBoard(id, 'Planche vierge')
+  },
+  {
+    id: 'ambiance',
+    name: 'Planche d’ambiance',
+    make: (id) => {
+      const b = newBoard(id, 'Planche d’ambiance')
+      b.items.push(
+        { id: `t-${id}`, kind: 'note', x: 60, y: 50, w: 420, h: 70, rotation: 0, locked: false, groupId: null, text: 'Ambiance', fontSize: 34, color: '#1e293b', bg: 'transparent' },
+        { id: `z-${id}`, kind: 'swatch', x: 60, y: 140, w: 300, h: 60, rotation: 0, locked: false, groupId: null, colors: ['#1e293b', '#64748b', '#94a3b8', '#e2e8f0'] }
+      )
+      return b
+    }
+  },
+  {
+    id: 'couleurs',
+    name: 'Étude de couleurs',
+    make: (id) => {
+      const b = newBoard(id, 'Étude de couleurs')
+      b.items.push({ id: `t-${id}`, kind: 'note', x: 60, y: 50, w: 420, h: 60, rotation: 0, locked: false, groupId: null, text: 'Palette', fontSize: 30, color: '#1e293b', bg: 'transparent' })
+      return b
+    }
+  },
+  {
+    id: 'composition',
+    name: 'Recherche de composition',
+    make: (id) => {
+      const b = newBoard(id, 'Recherche de composition')
+      b.items.push(
+        { id: `t-${id}`, kind: 'note', x: 60, y: 50, w: 520, h: 60, rotation: 0, locked: false, groupId: null, text: 'Composition', fontSize: 30, color: '#1e293b', bg: 'transparent' },
+        { id: `f-${id}`, kind: 'frame', x: 60, y: 130, w: 700, h: 460, rotation: 0, locked: false, groupId: null, drawingId: '', name: 'Cadre 1' }
+      )
+      return b
+    }
+  }
+]

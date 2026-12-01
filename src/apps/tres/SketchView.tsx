@@ -40,6 +40,7 @@ interface Props {
   settings: TresSettings
   onSettings: (patch: Partial<TresSettings>) => void
   onRenamed: (name: string) => void
+  onAddBoardAround?: () => void
 }
 
 const TOOLS: { id: Tool; label: string; icon: string }[] = [
@@ -55,7 +56,7 @@ const TOOLS: { id: Tool; label: string; icon: string }[] = [
   { id: 'eyedropper', label: 'Pipette', icon: '💧' }
 ]
 
-export default function SketchView({ projectId, drawingId, settings, onRenamed }: Props) {
+export default function SketchView({ projectId, drawingId, settings, onRenamed, onAddBoardAround }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const wrapRef = useRef<HTMLDivElement>(null)
   const [hist, setHist] = useState<History | null>(null)
@@ -449,6 +450,11 @@ export default function SketchView({ projectId, drawingId, settings, onRenamed }
           ↷
         </button>
         <span className="tres-sep" />
+        {onAddBoardAround && (
+          <button type="button" className="tres-mini" title="Ajouter une planche autour de ce croquis" onClick={onAddBoardAround}>
+            🗂️ Planche autour
+          </button>
+        )}
         <button type="button" className="tres-mini" onClick={() => setView((v) => ({ ...v, zoom: Math.max(0.1, v.zoom / 1.25) }))} aria-label="Dézoomer">−</button>
         <span className="tres-zoom" aria-live="polite">{zoomLabel}%</span>
         <button type="button" className="tres-mini" onClick={() => setView((v) => ({ ...v, zoom: Math.min(8, v.zoom * 1.25) }))} aria-label="Zoomer">+</button>

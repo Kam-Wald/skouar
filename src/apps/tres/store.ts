@@ -1,5 +1,5 @@
 import { createAppDb, kvOf } from '../../shared/db'
-import type { Drawing, MediaRef, ProjectMeta } from './model'
+import type { Board, Drawing, MediaRef, Piste, ProjectMeta } from './model'
 
 export const db = createAppDb('skouar-tres', [
   {
@@ -9,6 +9,13 @@ export const db = createAppDb('skouar-tres', [
       projects: 'id, updatedAt',
       drawings: 'id, projectId',
       media: 'id, projectId'
+    }
+  },
+  {
+    version: 2,
+    stores: {
+      boards: 'id, projectId',
+      pistes: 'id, projectId'
     }
   }
 ])
@@ -86,3 +93,33 @@ export async function getMedia(id: string): Promise<MediaRow | undefined> {
 export async function listMediaOf(projectId: string): Promise<MediaRow[]> {
   return db.table<MediaRow, string>('media').where('projectId').equals(projectId).toArray()
 }
+
+export interface BoardRow extends Board {
+  projectId: string
+}
+
+export interface PisteRow extends Piste {
+  projectId: string
+}
+
+export async function saveBoard(projectId: string, b: Board): Promise<void> {
+  await db.table<BoardRow, string>('boards').put({ ...b, projectId })
+}
+
+export async function loadBoard(id: string): Promise<Board | undefined> {
+  const r = await db.table<BoardRow, string>('boards').get(id)
+  if (!r) return undefined
+  const { projectId: _p, ...rest } = r
+  return rest
+}
+
+export async function savePiste(projectId: string, p: Piste): Promise<void> {
+  await db.table<PisteRow, string>('pistes').put({ ...p, projectId })
+}
+
+export async function listPistesOf(projectId: string): Promise<Piste[]> {
+  const rows = await db.table<PisteRow, string>('pistes').where('projectId').equals(projectId).toArray()
+  return rows.map(({ projectId: _p, ...rest }) => rest)
+}
+
+export { type Board }
