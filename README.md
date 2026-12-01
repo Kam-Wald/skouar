@@ -23,7 +23,7 @@ Tes données restent sur ton appareil (IndexedDB + localStorage).
 | Fichorama 👢 | · fiches & notation | squelette en place (CDC : `docs/cdc-fichorama.md`) |
 | Salveto 🩺 | · santé & humeur (desktop-only) | en reconstruction |
 | Tres ✏️ | · dessin & vectoriel | bientôt |
-| Tassou 🗜️ | · conversion & compression | en développement (fondations en place) |
+| Tassou 🗜️ | · conversion & compression | en place — images (JPEG/PNG/WebP/BMP/GIF/SVG/HEIC/AVIF), audio (WAV/MP3), TXT/MD/HTML/CSV/JSON, PDF→images, ZIP/TAR/GZ ; hors ligne |
 | Klevet 🎤 | · audio | bientôt |
 
 Chaque app est reconstruite une par une, précédée de son propre CDC (voir
