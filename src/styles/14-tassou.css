@@ -264,3 +264,76 @@
     transition: none;
   }
 }
+.tassou-gain {
+  color: #16a34a;
+}
+.tassou-modal {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 60;
+}
+.tassou-modal-box {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 14px;
+  max-width: min(860px, 94vw);
+  max-height: 90vh;
+  overflow: auto;
+}
+.tassou-modal-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.tassou-comp-stage {
+  position: relative;
+  overflow: hidden;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  transform-origin: top left;
+  max-width: 780px;
+}
+.tassou-comp-img {
+  display: block;
+  max-width: 780px;
+  width: 100%;
+  height: auto;
+  user-select: none;
+}
+.tassou-comp-after {
+  position: absolute;
+  inset: 0;
+}
+.tassou-comp-tag {
+  position: absolute;
+  bottom: 8px;
+  font-size: 11px;
+  font-family: var(--font-mono);
+  background: rgba(0, 0, 0, 0.65);
+  color: #fff;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+.tassou-comp-tag.left {
+  left: 8px;
+}
+.tassou-comp-tag.right {
+  right: 8px;
+}
+.tassou-comp-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+}
+.tassou-comp-controls input[type='range'] {
+  flex: 1;
+  accent-color: var(--accent);
+}

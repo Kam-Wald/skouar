@@ -8,11 +8,14 @@ import { dispatchCmd, onCmd, type AppCommands } from '../../shared/cmdbar'
 import { loadAppSettings, saveAppSettings, SETTINGS_EVENT } from '../../shared/Settings'
 import { zipFiles } from '../../shared/zip'
 import { detectFile, formatLabel, type Detection } from './detect'
-import { findTarget, matrixFor, QUALITY_LABELS, type Caps, type QualityLevel } from './matrix'
+import { findTarget, matrixFor, QUALITY_LABELS, type Caps, type QualityLevel, type TargetDef } from './matrix'
 import { detectCaps } from './caps'
 import { BUILTIN_PROFILES, profileAppliesTo, type BuiltinProfile } from './profiles'
 import { backupFileName, exportData } from './io'
-import { db, DEFAULT_SETTINGS, kv, type Profile, type RecentJob, type TassouSettings } from './store'
+import { convertImage, type Background } from './images'
+import { outputName } from './naming'
+import Comparator from './Comparator'
+import { db, DEFAULT_SETTINGS, HISTORY_LIMIT, kv, type Profile, type RecentJob, type TassouSettings } from './store'
 
 const app = apps.find((a) => a.id === 'tassou')!
 
@@ -20,6 +23,18 @@ export const MAX_FILE_BYTES = 200 * 1024 * 1024
 export const MAX_QUEUE_BYTES = 500 * 1024 * 1024
 
 type JobStatus = 'pending' | 'processing' | 'done' | 'error' | 'cancelled'
+
+interface JobResult {
+  blob: Blob
+  url: string
+  name: string
+  size: number
+  outFormat: string
+  width: number
+  height: number
+  targetReached: boolean
+  trials: number
+}
 
 interface QueueItem {
   id: string
@@ -32,8 +47,10 @@ interface QueueItem {
   sizeTargetKo: string
   compress: boolean
   stripMeta: boolean
+  background: Background
   status: JobStatus
   error?: string
+  result?: JobResult
 }
 
 const fmtSize = (n: number): string => {
@@ -185,7 +202,7 @@ export default function TassouApp() {
       if (det.status === 'refused' || det.status === 'corrupt' || det.status === 'unknown') {
         setQueue((prev) => [
           ...prev,
-          { id: uid(), file: f, name: f.name, size: f.size, det, targetId: '', quality: 'balanced', sizeTargetKo: '', compress: false, stripMeta: true, status: 'error', error: det.detail }
+          { id: uid(), file: f, name: f.name, size: f.size, det, targetId: '', quality: 'balanced', sizeTargetKo: '', compress: false, stripMeta: true, background: 'white', status: 'error', error: det.detail }
         ])
         continue
       }
@@ -193,7 +210,7 @@ export default function TassouApp() {
       const target = m.targets[0]?.id ?? settings?.lastTarget[det.format ?? ''] ?? ''
       setQueue((prev) => [
         ...prev,
-        { id: uid(), file: f, name: f.name, size: f.size, det, targetId: target, quality: 'balanced', sizeTargetKo: '', compress: false, stripMeta: settings?.stripMeta ?? true, status: 'pending' }
+        { id: uid(), file: f, name: f.name, size: f.size, det, targetId: target, quality: 'balanced', sizeTargetKo: '', compress: false, stripMeta: settings?.stripMeta ?? true, background: 'white', status: 'pending' }
       ])
     }
   }, [queue, caps, settings])
@@ -202,8 +219,78 @@ export default function TassouApp() {
     setQueue((prev) => prev.map((it) => (it.id === id ? { ...it, ...patch } : it)))
   }
 
-  const removeItem = (id: string): void => setQueue((prev) => prev.filter((it) => it.id !== id))
-  const clearQueue = (): void => setQueue([])
+  const removeItem = (id: string): void =>
+    setQueue((prev) => {
+      const it = prev.find((x) => x.id === id)
+      if (it?.result) URL.revokeObjectURL(it.result.url)
+      return prev.filter((x) => x.id !== id)
+    })
+  const clearQueue = (): void => {
+    setQueue((prev) => {
+      for (const it of prev) if (it.result) URL.revokeObjectURL(it.result.url)
+      return []
+    })
+  }
+
+  const [comparator, setComparator] = useState<{ beforeUrl: string; item: QueueItem } | null>(null)
+
+  const pushHistory = async (h: Omit<RecentJob, 'id' | 'createdAt'>): Promise<void> => {
+    const entry: RecentJob = { ...h, id: uid(), createdAt: Date.now() }
+    try {
+      await db.table<RecentJob, string>('recentJobs').put(entry)
+      const all = await db.table<RecentJob, string>('recentJobs').orderBy('createdAt').toArray()
+      if (all.length > HISTORY_LIMIT) {
+        const excess = all.slice(0, all.length - HISTORY_LIMIT)
+        await db.table<RecentJob, string>('recentJobs').bulkDelete(excess.map((e) => e.id))
+      }
+      setHistory((prev) => [entry, ...prev].slice(0, HISTORY_LIMIT))
+    } catch {
+      notify('Historique non persisté (IDB indisponible) — conservé en mémoire')
+      setHistory((prev) => [entry, ...prev].slice(0, HISTORY_LIMIT))
+    }
+  }
+
+  const runItem = async (it: QueueItem): Promise<void> => {
+    const m = matrixFor(it.det, caps ?? undefined)
+    const target = findTarget(m.source, it.targetId)
+    if (!target) {
+      patchItem(it.id, { status: 'error', error: 'Cible indisponible pour ce fichier' })
+      return
+    }
+    patchItem(it.id, { status: 'processing', error: undefined })
+    try {
+      if (it.det.kind !== 'image') throw new Error('Conversion de ce format : lot 3 (audio/documents/archives)')
+      const sizeTargetBytes = it.sizeTargetKo.trim() ? Math.max(1, Number(it.sizeTargetKo)) * 1024 : undefined
+      const r = await convertImage(it.file, it.det, target, { quality: it.compress || target.quality ? it.quality : 'balanced', sizeTargetBytes, background: it.background })
+      const name = outputName(it.name, r.outFormat === 'jpeg' ? 'jpg' : r.outFormat, {
+        prefix: settings?.namingPrefix,
+        suffix: settings?.namingSuffix,
+        numbering: settings?.numbering
+      })
+      const result: JobResult = { blob: r.blob, url: URL.createObjectURL(r.blob), name, size: r.blob.size, outFormat: r.outFormat, width: r.width, height: r.height, targetReached: r.targetReached, trials: r.trials }
+      patchItem(it.id, { status: 'done', result })
+      await pushHistory({ name: it.name, fromFormat: it.det.format ?? '', toFormat: r.outFormat, fromSize: it.size, toSize: r.blob.size, status: 'done' })
+      notify(`« ${it.name} » converti en ${r.outFormat.toUpperCase()}`)
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : 'Conversion impossible'
+      patchItem(it.id, { status: 'error', error: msg })
+      await pushHistory({ name: it.name, fromFormat: it.det.format ?? '', toFormat: target.id, fromSize: it.size, toSize: 0, status: 'error', note: msg })
+    }
+  }
+
+  const download = (it: QueueItem): void => {
+    if (!it.result) return
+    const a = document.createElement('a')
+    a.href = it.result.url
+    a.download = it.result.name
+    a.click()
+    notify(`Téléchargé : ${it.result.name}`)
+  }
+
+  const openComparator = (it: QueueItem): void => {
+    if (!it.result) return
+    setComparator({ beforeUrl: URL.createObjectURL(it.file), item: it })
+  }
 
   const applyProfile = (p: BuiltinProfile): void => {
     setQueue((prev) =>
@@ -390,8 +477,41 @@ export default function TassouApp() {
                 </div>
                 {it.status === 'error' ? (
                   <p className="tassou-item-error">{it.error}</p>
-                ) : (
+                ) : it.status === 'done' && it.result ? (
                   <div className="tassou-item-controls">
+                    <span className="tassou-item-meta">
+                      → {it.result.outFormat.toUpperCase()} · {fmtSize(it.result.size)} · {it.result.width}×{it.result.height}
+                      {it.result.size < it.size ? (
+                        <strong className="tassou-gain"> −{Math.round((1 - it.result.size / it.size) * 100)}%</strong>
+                      ) : (
+                        <em className="tassou-warn"> la sortie grossit</em>
+                      )}
+                    </span>
+                    {!it.result.targetReached && (
+                      <p className="tassou-item-error">Taille cible non atteinte — poids obtenu : {fmtSize(it.result.size)} ({it.result.trials} essais)</p>
+                    )}
+                    <button type="button" className="tassou-btn primary" onClick={() => download(it)}>
+                      Télécharger
+                    </button>
+                    {it.det.kind === 'image' && (
+                      <button type="button" className="tassou-btn" onClick={() => openComparator(it)}>
+                        Comparer
+                      </button>
+                    )}
+                    <button type="button" className="tassou-btn ghost" onClick={() => removeItem(it.id)}>
+                      Retirer
+                    </button>
+                  </div>
+                ) : (
+                  <div
+                    className="tassou-item-controls"
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && it.status === 'pending' && it.targetId) {
+                        e.preventDefault()
+                        void runItem(it)
+                      }
+                    }}
+                  >
                     <label className="tassou-field">
                       <span>Cible</span>
                       <select
@@ -448,6 +568,23 @@ export default function TassouApp() {
                         <span>Retirer EXIF et localisation</span>
                       </label>
                     )}
+                    {target?.id === 'jpeg' && (
+                      <label className="tassou-field">
+                        <span>Fond (transparence)</span>
+                        <select value={it.background} onChange={(e) => patchItem(it.id, { background: e.target.value as Background })}>
+                          <option value="white">Blanc</option>
+                          <option value="black">Noir</option>
+                        </select>
+                      </label>
+                    )}
+                    <button
+                      type="button"
+                      className="tassou-btn primary"
+                      disabled={it.status === 'processing' || !it.targetId}
+                      onClick={() => void runItem(it)}
+                    >
+                      {it.status === 'processing' ? 'Conversion…' : 'Convertir (Entrée)'}
+                    </button>
                     <button type="button" className="tassou-btn ghost" onClick={() => removeItem(it.id)}>
                       Retirer
                     </button>
@@ -487,6 +624,18 @@ export default function TassouApp() {
           ))}
         </ul>
       </section>
+      {comparator && comparator.item.result && (
+        <Comparator
+          beforeUrl={comparator.beforeUrl}
+          afterUrl={comparator.item.result.url}
+          beforeLabel={`${comparator.item.name} (${fmtSize(comparator.item.size)})`}
+          afterLabel={`${comparator.item.result.name} (${fmtSize(comparator.item.result.size)})`}
+          onClose={() => {
+            URL.revokeObjectURL(comparator.beforeUrl)
+            setComparator(null)
+          }}
+        />
+      )}
     </AppShell>
   )
 }
