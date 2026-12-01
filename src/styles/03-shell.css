@@ -688,6 +688,19 @@
   padding: 10px 0;
   z-index: 70;
 }
+.cmdbar-top,
+.cmdbar-bottom {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+.cmdbar-bottom {
+  margin-top: auto;
+}
+.cmd-btn svg {
+  color: var(--accent);
+}
 .cmd-btn {
   width: 40px;
   height: 40px;
@@ -861,6 +874,14 @@
     padding: 6px 8px;
     border-right: none;
     border-bottom: 1px solid var(--border);
+  }
+  .cmdbar-top,
+  .cmdbar-bottom {
+    flex-direction: row;
+  }
+  .cmdbar-bottom {
+    margin-top: 0;
+    margin-left: auto;
   }
   .cmd-btn {
     width: 36px;
