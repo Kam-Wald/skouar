@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type DragEvent as ReactDragEvent } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { PDFDocument } from 'pdf-lib'
 import AppShell from '../../shared/AppShell'
 import CompareView from './CompareView'
@@ -53,6 +54,10 @@ export default function MargeApp() {
   const mainRef = useRef<HTMLElement>(null)
   const v = useDocViewer(view === 'view' ? cur : null, { noFind: true })
   const fileRef = useRef<HTMLInputElement>(null)
+  const [params, setParams] = useSearchParams()
+  const docParam = params.get('doc')
+  const handledDocParamRef = useRef<string | null>(null)
+  const [docsLoaded, setDocsLoaded] = useState(false)
 
   const openFile = (d: MargeDoc): void => {
     setCur(d)
@@ -62,10 +67,29 @@ export default function MargeApp() {
   const closeFile = (): void => {
     setView('lib')
     setCur(null)
+    setParams({}, { replace: true })
   }
 
+  // Lien profond du lanceur (?doc=<id>) : ouvre le PDF à sa dernière page enregistrée
+  // (le viewer restaure doc.lastPage) ; si le document n'existe plus, retour bibliothèque + message.
   useEffect(() => {
-    void listDocs().then(setDocs)
+    if (!docParam || !docsLoaded || handledDocParamRef.current === docParam) return
+    handledDocParamRef.current = docParam
+    const d = docs.find((x) => x.id === docParam)
+    if (d) {
+      openFile(d)
+    } else {
+      setToast({ key: Date.now(), msg: 'Ce PDF n’existe plus (supprimé depuis le lanceur ?) — bibliothèque affichée 📚' })
+      setParams({}, { replace: true })
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [docParam, docs, docsLoaded])
+
+  useEffect(() => {
+    void listDocs().then((d) => {
+      setDocs(d)
+      setDocsLoaded(true)
+    })
     void listFolders().then(setFolders)
   }, [])
 
