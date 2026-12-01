@@ -10,6 +10,8 @@ import { FolderModal, MemoModal, type MemoDraft } from './MemoModal'
 import MemosView from './MemosView'
 import { deleteMemo, listFolders, listMemos, moveMemo, removeFolder, saveFolder, saveMemo } from './memos'
 import { loadAppSettings, saveAppSettings, SETTINGS_EVENT } from '../../shared/Settings'
+import { dispatchCmd, type AppCommands } from '../../shared/cmdbar'
+import { backupFileName, exportData } from './io'
 import SettingsPanel from './SettingsPanel'
 import { db, DEFAULT_SETTINGS, kv, type Folder, type Memo, type TapeEntry, type UnvezSettings } from './store'
 
@@ -238,11 +240,67 @@ export default function UnvezApp() {
     </>
   )
 
+  // Commandes réelles de la barre commune (lot 4) : la recherche de la vue courante est
+  // relayée vers ConvView/MemosView via skouar:cmd:unvez ; la sauvegarde JSON de l'app
+  // réutilise exportData (mêmes données que ⚙️ Réglages → Unvez).
+  const commands: AppCommands = {
+    search:
+      view === 'conv'
+        ? [{ id: 'units', label: 'Dans la vue Conversion (rechercher une unité)', placeholder: 'Rechercher une unité… (ex. km, livre)', run: (q) => dispatchCmd('unvez', { type: 'search', view: 'conv', q }) }]
+        : view === 'memos'
+          ? [{ id: 'memos', label: `Dans les mémos affichés${folderId ? ' (ce dossier)' : ''}`, placeholder: 'Rechercher (nom, note, valeur)…', run: (q) => dispatchCmd('unvez', { type: 'search', view: 'memos', q }) }]
+          : [],
+    exports: [],
+    backups: settings
+      ? [
+          {
+            id: 'json',
+            label: 'Exporter mes données Unvez (JSON restaurable)',
+            hint: backupFileName(),
+            run: () => {
+              try {
+                const blob = new Blob([exportData(memos, folders, settings)], { type: 'application/json' })
+                if (typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
+                  const a = document.createElement('a')
+                  a.href = URL.createObjectURL(blob)
+                  a.download = backupFileName()
+                  a.click()
+                  setTimeout(() => URL.revokeObjectURL(a.href), 4000)
+                }
+                notify('Sauvegarde JSON exportée 💾')
+              } catch {
+                notify('Export impossible')
+              }
+            }
+          }
+        ]
+      : [],
+    help: [
+      {
+        title: 'Calculatrice',
+        items: [
+          { keys: 'chiffres, + − * / ^ % ( )', label: 'saisir un calcul' },
+          { keys: 'Entrée / =', label: 'calculer' },
+          { keys: 'Retour arrière', label: 'effacer le dernier caractère' },
+          { keys: 'Échap', label: 'tout effacer' }
+        ]
+      },
+      {
+        title: 'Conversion & mémos',
+        items: [
+          { keys: 'Ctrl+F', label: 'rechercher une unité (conversion) ou un mémo' },
+          { keys: 'glisser un mémo', label: 'le déplacer dans un dossier (vue Mémos)' }
+        ]
+      }
+    ]
+  }
+
   return (
     <AppShell
       appId="unvez"
       appName="Unvez"
       logo={app.logo!}
+      commands={commands}
       sidebar={sidebar}
       settingsPanel={
         settings ? (

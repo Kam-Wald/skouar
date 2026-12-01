@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { onCmd } from '../../shared/cmdbar'
 import { allUnits, families, findFamily, findUnit } from './units'
 import { allConversions, factorLabel, formatFR, fromBase, parseAmount, parseDuration, toBase } from './logic'
 import type { UnvezSettings } from './store'
@@ -21,6 +22,17 @@ export default function ConvView({ settings, onSettings, seed, onSaveMemo }: Pro
   const [base, setBase] = useState<number | null>(null)
   const [showAll, setShowAll] = useState(false)
   const [query, setQuery] = useState('')
+  const searchRef = useRef<HTMLInputElement>(null)
+
+  // Barre commune (lot 4) : la recherche de la barre pilote le champ de cette vue
+  useEffect(() => {
+    return onCmd<{ type: string; view?: string; q?: string }>('unvez', (d) => {
+      if (d?.type === 'search' && d.view === 'conv') {
+        setQuery(d.q ?? '')
+        searchRef.current?.focus()
+      }
+    })
+  })
 
   const from = findUnit(fam, fromId) ?? fam.units[0]
   const to = findUnit(fam, toId) ?? fam.units[0]
@@ -112,6 +124,7 @@ export default function ConvView({ settings, onSettings, seed, onSaveMemo }: Pro
           ))}
         </select>
         <input
+          ref={searchRef}
           aria-label="Rechercher une unité"
           className="conv-search"
           placeholder="Rechercher une unité… (ex. km, livre)"

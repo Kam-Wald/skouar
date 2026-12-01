@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { exportBackup, listSnapshots, planRestore, planRestoreSnapshot, executeRestore, snapshotBeforeImport, SNAPSHOT_PREFIX, type RestorePlan, type SnapshotInfo } from './backup'
 import { APP_DB_MAP, deleteDatabaseSafe } from './db'
 import { notify } from './notify'
@@ -41,8 +41,14 @@ interface Props {
   panel?: ReactNode
 }
 
-export default function SettingsButton({ appId, appName, panel }: Props) {
-  const [open, setOpen] = useState(false)
+interface DialogProps extends Props {
+  onClose: () => void
+  triggerRef?: RefObject<HTMLButtonElement>
+}
+
+export function SettingsDialog({ appId, appName, panel, onClose, triggerRef: extTriggerRef }: DialogProps) {
+  const localTriggerRef = useRef<HTMLButtonElement>(null)
+  const triggerRef = extTriggerRef ?? localTriggerRef
   const [theme, setTheme] = useState(getTheme())
   const [sideW, setSideW] = useState(() => {
     const v = Number(localStorage.getItem('skouar:sidebarW'))
@@ -56,38 +62,35 @@ export default function SettingsButton({ appId, appName, panel }: Props) {
   const [preview, setPreview] = useState<{ plan: RestorePlan; source: string; snapshotKey?: string; file?: File } | null>(null)
   const [busy, setBusy] = useState(false)
   const wrapRef = useRef<HTMLDivElement>(null)
-  const triggerRef = useRef<HTMLButtonElement>(null)
   const panelRef = useRef<HTMLDivElement>(null)
   const previewRef = useRef<HTMLDivElement>(null)
   const prevFocusRef = useRef<HTMLElement | null>(null)
 
   const closeSettings = useCallback((): void => {
-    setOpen(false)
     setPreview(null)
     const el = prevFocusRef.current
     prevFocusRef.current = null
     if (el && el !== document.body && document.contains(el)) el.focus()
     else triggerRef.current?.focus()
-  }, [])
+    onClose()
+  }, [onClose])
 
-  useDismiss('settings', open, closeSettings)
+  useDismiss('settings', true, closeSettings)
 
   useEffect(() => {
-    if (!open) return
     setTheme(getTheme())
     setArmed(false)
     setTab('global')
     setArmedBackup(false)
     setPreview(null)
     setSnapshots(listSnapshots())
-  }, [open, appId])
+  }, [appId])
 
   useEffect(() => {
-    if (!open) return
     prevFocusRef.current = (document.activeElement as HTMLElement | null) ?? null
     const firstTab = wrapRef.current?.querySelector('.settings-tab-btn') as HTMLElement | null
     ;(firstTab ?? panelRef.current)?.focus()
-  }, [open])
+  }, [])
 
   useEffect(() => {
     if (preview) previewRef.current?.focus()
@@ -257,17 +260,7 @@ export default function SettingsButton({ appId, appName, panel }: Props) {
 
   return (
     <div className="settings-wrap" data-pop="settings" ref={wrapRef} onKeyDown={onWrapKeyDown}>
-      <button
-        ref={triggerRef}
-        className="blocs-io"
-        aria-label="Réglages"
-        title="Réglages (généraux + de l'appli)"
-        onClick={() => setOpen((o) => !o)}
-      >
-        ⚙️ Réglages
-      </button>
-      {open && (
-        <div className="settings-modal" role="dialog" aria-modal="true" aria-label="Réglages" ref={panelRef} tabIndex={-1}>
+      <div className="settings-modal" role="dialog" aria-modal="true" aria-label="Réglages" ref={panelRef} tabIndex={-1}>
           <div className="settings-head">
             <strong>⚙️ Réglages</strong>
             <button className="db-btn" aria-label="Fermer les réglages" onClick={closeSettings}>
@@ -392,7 +385,6 @@ export default function SettingsButton({ appId, appName, panel }: Props) {
             )}
           </div>
         </div>
-      )}
       {preview && (
         <div className="settings-modal" role="dialog" aria-modal="true" aria-label={`Aperçu avant restauration — ${preview.source}`} ref={previewRef} tabIndex={-1}>
           <div className="settings-head">
@@ -434,5 +426,25 @@ export default function SettingsButton({ appId, appName, panel }: Props) {
         </div>
       )}
     </div>
+  )
+}
+
+export default function SettingsButton({ appId, appName, panel }: Props) {
+  const [open, setOpen] = useState(false)
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  return (
+    <>
+      <button
+        ref={triggerRef}
+        data-pop="settings"
+        className="blocs-io"
+        aria-label="Réglages"
+        title="Réglages (généraux + de l'appli)"
+        onClick={() => setOpen((o) => !o)}
+      >
+        ⚙️ Réglages
+      </button>
+      {open && <SettingsDialog appId={appId} appName={appName} panel={panel} onClose={() => setOpen(false)} triggerRef={triggerRef} />}
+    </>
   )
 }

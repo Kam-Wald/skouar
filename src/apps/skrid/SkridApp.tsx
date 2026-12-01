@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import AppShell, { AppSkeleton } from '../../shared/AppShell'
 import { SidebarResizer, useSidebarWidth } from '../../shared/useSidebarWidth'
 import { notify } from '../../shared/notify'
-import { todayKey } from './extra'
+import { todayKey, wordCount } from './extra'
 import {
   createDoc,
   createBook,
@@ -27,6 +27,8 @@ import {
 } from './store'
 import type { ImportResult } from './import'
 import { closeTab, nextAfterClose, openTab, reopenTab, reorderTab, tabsOf, togglePinTab } from './tabs'
+import { exportBookPdf, pdfOptsFromState } from './pdf'
+import { dispatchCmd, type AppCommands } from '../../shared/cmdbar'
 import DocumentView from './views/DocumentView'
 import EccrivainView from './views/EcrivainView'
 import StatsView from './views/StatsView'
@@ -461,6 +463,77 @@ export default function SkridApp(): JSX.Element {
   const current = st.docs.find((d) => d.id === st.currentId) ?? docs[0] ?? null
   const activeView = VIEWS.find((v) => v.id === view) ?? VIEWS[0]
 
+  // Commandes réels de la barre commune (lot 4) — les recherches/exports de page
+  // sont exécutés dans DocumentView via le bus skouar:cmd:skrid.
+  const commands: AppCommands = (() => {
+    const cur = current
+    const search: AppCommands['search'] =
+      view === 'doc' && cur
+        ? [
+            {
+              id: 'page',
+              label: `Dans cette page « ${cur.title.trim() || 'Sans titre'} »`,
+              placeholder: 'Rechercher dans la page…',
+              run: (q) => dispatchCmd('skrid', { type: 'search', scope: 'page', q })
+            },
+            {
+              id: 'book',
+              label: `Dans tout le livre « ${st.bookTitle} »`,
+              placeholder: 'Rechercher dans tout le livre…',
+              run: (q) => dispatchCmd('skrid', { type: 'search', scope: 'book', q })
+            }
+          ]
+        : []
+    const exports: AppCommands['exports'] = []
+    if (view === 'doc' && cur) {
+      const t = cur.title.trim() || 'Sans titre'
+      exports.push(
+        { id: 'pdf', label: `Exporter la page « ${t} » en PDF`, hint: `fichier ${t}.pdf`, run: () => dispatchCmd('skrid', { type: 'export', kind: 'pdf' }) },
+        { id: 'html', label: `Exporter la page « ${t} » en HTML`, hint: `fichier ${t}.html`, run: () => dispatchCmd('skrid', { type: 'export', kind: 'html' }) },
+        { id: 'md', label: `Exporter la page « ${t} » en Markdown`, hint: `fichier ${t}.md`, run: () => dispatchCmd('skrid', { type: 'export', kind: 'md' }) },
+        { id: 'doc', label: `Exporter la page « ${t} » en .doc (Word)`, hint: `fichier ${t}.doc`, run: () => dispatchCmd('skrid', { type: 'export', kind: 'doc' }) }
+      )
+    }
+    exports.push({
+      id: 'book-pdf',
+      label: `Exporter tout le livre « ${st.bookTitle} » en PDF`,
+      hint: `fichier ${st.bookTitle || 'livre'}.pdf`,
+      run: () => {
+        const chapters = orderedDocs(st.docs.filter((d) => !d.kind || d.kind === 'chapter'))
+        const total = chapters.reduce((a, d) => a + wordCount(d.content), 0)
+        exportBookPdf(st, chapters, total, pdfOptsFromState(st))
+        notify('Livre exporté en PDF 📄')
+      }
+    })
+    return {
+      search,
+      exports,
+      backups: [],
+      help: [
+        {
+          title: 'Document',
+          items: [
+            { keys: 'Ctrl+B / I / U', label: 'gras, italique, souligné' },
+            { keys: 'Ctrl+F', label: 'rechercher / remplacer (page ou tout le livre)' },
+            { keys: 'Ctrl+Shift+V', label: 'coller sans mise en forme' },
+            { keys: 'Ctrl+Entrée', label: 'saut de page' },
+            { keys: 'Ctrl+Z / Y', label: 'annuler / rétablir (persistés entre sessions)' },
+            { keys: 'Maj+F3', label: 'changer la casse de la sélection' },
+            { keys: 'Double-clic', label: 'cocher une case de liste à cocher' },
+            { keys: 'Échap', label: 'fermer les popovers, quitter le mode lecture' }
+          ]
+        },
+        {
+          title: 'Modes d’écriture',
+          items: [
+            { keys: 'focus 🎯 / lecture 📖 / machine à écrire ⌨️', label: 'onglet Écriture du ruban' },
+            { keys: 'Ctrl+molette', label: 'zoom de la feuille (affichage seul)' }
+          ]
+        }
+      ]
+    }
+  })()
+
   const sidebar = (
     <div className="skrid-side" style={{ width: sideW }}>
       <div className="skrid-side-head">
@@ -604,9 +677,11 @@ export default function SkridApp(): JSX.Element {
       sidebar={sidebar}
       sidebarClass="skrid-sidebar"
       mainClass="blocs-main skrid-main"
+      commands={commands}
     >
       {view === 'doc' && current ? (
         <DocumentView
+          cmdSearch={view === 'doc'}
           state={st}
           current={current}
           updateDoc={updateDoc}
