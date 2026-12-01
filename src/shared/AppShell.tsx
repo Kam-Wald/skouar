@@ -44,6 +44,8 @@ interface AppShellProps extends Omit<HTMLAttributes<HTMLDivElement>, 'children'>
   settingsPanel?: ReactNode
   /** commandes réelles de l'app courante (recherches, exports, aide) pour la barre commune */
   commands?: AppCommands
+  /** l'app gère déjà Ctrl+F globalement elle-même (ex. Kod) : la barre ne s'ouvre pas */
+  nativeFind?: boolean
   children: ReactNode
 }
 
@@ -60,6 +62,7 @@ export default function AppShell({
   mainRef,
   settingsPanel,
   commands,
+  nativeFind = false,
   className,
   style,
   children,
@@ -139,9 +142,10 @@ export default function AppShell({
 
   // Ctrl/Cmd+F ouvre la recherche de la vue courante quand l'app en fournit une
   useEffect(() => {
-    if (!commands?.search?.length) return
+    if (!commands?.search?.length || nativeFind) return
     const onKey = (e: KeyboardEvent): void => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') {
+        if (e.defaultPrevented) return
         e.preventDefault()
         openedRef.current = 'search'
         setPanel('search')
@@ -149,7 +153,7 @@ export default function AppShell({
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [commands])
+  }, [commands, nativeFind])
 
   const appColor = apps.find((a) => a.id === appId)?.color
   const accentStyle = appColor

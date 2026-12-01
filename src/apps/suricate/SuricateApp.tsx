@@ -5,6 +5,7 @@ import { notify } from '../../shared/notify'
 import { useDismiss } from '../../shared/useDismiss'
 import { snapshotBeforeImport } from '../../shared/backup'
 import { apps } from '../registry'
+import type { AppCommands, CmdHelpSection } from '../../shared/cmdbar'
 import { dayKey, dueReminders, relDate, searchAll, upcoming } from './logic'
 import { exportAll, importAll, kv, listAll, parseSuricateExport, put, seedIfEmpty, uid, type SrAnimal, type SrJournal } from './store'
 import { loadData, type SrData } from './data'
@@ -293,17 +294,39 @@ export default function SuricateApp(): JSX.Element {
     </div>
   )
 
+  const helpSections: CmdHelpSection[] = [
+    {
+      title: 'Suricate',
+      items: [
+        { keys: 'N', label: 'nouvelle note de journal rapide' },
+        { keys: 'R', label: 'nouveau rappel programmé' },
+        { keys: 'Recherche', label: 'champ en haut de la sidebar (tout l’historique)' },
+        { keys: '+', label: 'bouton flottant : peser, noter, checklist, rappel' },
+        { keys: 'Échap', label: 'ferme les popovers' }
+      ]
+    }
+  ]
+
+  // Commandes réelles de la barre commune (lot 6) : recherche globale, sauvegarde JSON
+  const commands: AppCommands = {
+    search: [
+      { id: 'all', label: 'Dans tout l’historique (notes, mesures, aliments, événements…)', placeholder: 'mot, aliment, note…', run: (q) => setQuery(q) }
+    ],
+    backups: [{ id: 'json', label: 'Exporter les données (JSON restaurable)', hint: 'suricate-sauvegarde-*.json', run: () => void doExport() }],
+    help: helpSections
+  }
+
   return (
-    <AppShell appId="suricate" appName={meta.name} logo={meta.logo ?? ''} sidebar={sidebar} sidebarClass="sr-sidebar" mainClass="sr-main">
+    <AppShell appId="suricate" appName={meta.name} logo={meta.logo ?? ''} sidebar={sidebar} sidebarClass="sr-sidebar" mainClass="sr-main" commands={commands}>
       {helpOpen && (
         <div className="sr-pop" data-pop="srhelp" role="dialog" aria-label="Aide-mémoire des raccourcis">
           <h3 className="sr-pop-title">Raccourcis</h3>
           <ul className="sr-help">
-            <li><b>N</b> : nouvelle note de journal rapide</li>
-            <li><b>R</b> : nouveau rappel programmé</li>
-            <li><b>Recherche</b> : champ en haut de la sidebar (tout l’historique)</li>
-            <li><b>Échap</b> : ferme les popovers</li>
-            <li><b>+</b> (bouton flottant) : peser, noter, checklist, rappel</li>
+            {helpSections.flatMap((sec) => sec.items).map((it) => (
+              <li key={it.keys}>
+                <b>{it.keys}</b> : {it.label}
+              </li>
+            ))}
           </ul>
         </div>
       )}

@@ -5,6 +5,7 @@ import ColorSwatches from '../../shared/ColorSwatches'
 import { notify } from '../../shared/notify'
 import { useDismiss } from '../../shared/useDismiss'
 import { apps } from '../registry'
+import type { AppCommands } from '../../shared/cmdbar'
 import { indexToCol, keyOf, parseKey, type Sheet, type Workbook } from './models'
 import {
   applyBorders,
@@ -986,12 +987,56 @@ export default function TaolApp(): JSX.Element {
     setEdit(null)
   }
 
+  // Commandes réelles de la barre commune (lot 6) : recherche feuille/classeur, exports, sauvegarde JSON
+  const commands: AppCommands = {
+    search:
+      wb && sheet
+        ? [
+            { id: 'feuille', label: `Dans la feuille « ${sheet.name} »`, placeholder: 'Rechercher dans la feuille…', run: (q) => runSearch(q, 'feuille', false, search?.rep ?? '') },
+            { id: 'classeur', label: `Dans tout le classeur « ${wb.name} »`, placeholder: 'Rechercher dans tout le classeur…', run: (q) => runSearch(q, 'classeur', false, search?.rep ?? '') }
+          ]
+        : [],
+    exports: [
+      ...(sheet ? [{ id: 'csv', label: `Exporter la feuille « ${sheet.name} » en CSV`, hint: `fichier ${sheet.name}.csv`, run: () => onExportCsv() }] : []),
+      ...(wb ? [{ id: 'pdf', label: `Imprimer / exporter « ${wb.name} » en PDF`, hint: "via la boîte d’impression du navigateur", run: () => setPrintOpen(true) }] : [])
+    ],
+    backups: wb
+      ? [{ id: 'wb-json', label: `Exporter le classeur « ${wb.name} » (JSON restaurable)`, hint: `fichier ${wb.name}.json`, run: () => exportWb(wb) }]
+      : [],
+    help: [
+      {
+        title: 'Grille',
+        items: [
+          { keys: 'Flèches', label: 'déplacer la cellule active' },
+          { keys: 'Maj+Flèches', label: 'étendre la sélection' },
+          { keys: 'Maj+F10 / Ctrl+F10', label: 'menu colonne / ligne de la cellule active' },
+          { keys: 'Entrée', label: 'éditer la cellule' },
+          { keys: 'Échap', label: 'annuler / fermer' },
+          { keys: 'Suppr', label: 'vider la sélection' },
+          { keys: 'caractère', label: 'éditer directement la cellule' }
+        ]
+      },
+      {
+        title: 'Classeur',
+        items: [
+          { keys: 'Ctrl+F / Ctrl+H', label: 'rechercher / remplacer' },
+          { keys: 'Ctrl+G ou F5', label: 'aller à une cellule' },
+          { keys: 'Ctrl+;', label: 'insérer date (Maj : heure)' },
+          { keys: 'Ctrl+C / X / V', label: 'copier / couper / coller' },
+          { keys: 'Ctrl+D / Ctrl+R', label: 'remplir vers le bas / la droite' },
+          { keys: 'Ctrl+Z / Ctrl+Maj+Z', label: 'annuler / rétablir' }
+        ]
+      }
+    ]
+  }
+
   return (
     <AppShell
       appId="taol"
       appName="Taol"
       logo={app.logo!}
       mainClass="blocs-main tl-main"
+      commands={commands}
       sidebar={
         <div className="tl-side">
           <p className="tl-side-title">Classeurs</p>

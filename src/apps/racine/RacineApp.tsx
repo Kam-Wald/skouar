@@ -16,7 +16,10 @@ import RdvView from './RdvView'
 import SettingsPanel from './SettingsPanel'
 import TraitementsView from './TraitementsView'
 import UrgenceCard from './UrgenceCard'
-import { DEFAULT_RACINE_SETTINGS, emptyProfile, getProfile, listEvents, listRefs, TRACKERS, type EventType, type HealthEvent, type Profile, type RacineSettings, type RefEntity } from './store'
+import { DEFAULT_RACINE_SETTINGS, emptyProfile, getProfile, listAttachments, listEvents, listRefs, TRACKERS, type EventType, type HealthEvent, type Profile, type RacineSettings, type RefEntity } from './store'
+import { listQuestions } from './agenda'
+import { backupFileName, exportData } from './io'
+import { dispatchCmd, type AppCommands } from '../../shared/cmdbar'
 
 const app = apps.find((a) => a.id === 'racine')!
 
@@ -134,12 +137,59 @@ export default function RacineApp() {
     </>
   )
 
+  // Commandes réelles de la barre commune (lot 6) : recherche journal (via bus racine) + sauvegardes JSON
+  const doBackup = async (withAttachments: boolean): Promise<void> => {
+    try {
+      const attachments = withAttachments ? await listAttachments() : []
+      const questions = await listQuestions()
+      const json = await exportData(events, refs, profile ?? emptyProfile(), attachments, questions, withAttachments)
+      const blob = new Blob([json], { type: 'application/json' })
+      if (typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
+        const a = document.createElement('a')
+        a.href = URL.createObjectURL(blob)
+        a.download = backupFileName()
+        a.click()
+        setTimeout(() => URL.revokeObjectURL(a.href), 4000)
+      }
+      notify(withAttachments ? 'Sauvegarde JSON exportée (avec pièces jointes) 💾' : 'Sauvegarde JSON exportée (sans pièces jointes) 💾')
+    } catch {
+      notify('Export impossible')
+    }
+  }
+  const commands: AppCommands = {
+    search: [
+      {
+        id: 'journal',
+        label: 'Dans le journal (rechercher dans les notes)',
+        placeholder: 'Rechercher dans les notes…',
+        run: (q) => {
+          setView('journal')
+          dispatchCmd('racine', { type: 'search', q })
+        }
+      }
+    ],
+    backups: [
+      { id: 'json-full', label: 'Exporter mes données Racine (JSON, avec pièces jointes)', hint: backupFileName(), run: () => void doBackup(true) },
+      { id: 'json-light', label: 'Exporter sans les pièces jointes (JSON léger)', hint: backupFileName(), run: () => void doBackup(false) }
+    ],
+    help: [
+      {
+        title: 'Racine',
+        items: [
+          { keys: 'Ctrl+F', label: 'rechercher dans le journal (notes)' },
+          { keys: 'Échap', label: 'ferme les popovers' }
+        ]
+      }
+    ]
+  }
+
   return (
     <AppShell
       appId="racine"
       appName="Racine"
       logo={app.logo!}
       sidebar={sidebar}
+      commands={commands}
       settingsPanel={
         <SettingsPanel events={events} refs={refs} profile={profile ?? emptyProfile()} settings={settings} onSettings={onSettings} onReload={reload} />
       }

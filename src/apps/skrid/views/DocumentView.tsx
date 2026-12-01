@@ -238,8 +238,9 @@ export default function DocumentView({ cmdSearch, state, current, updateDoc, bum
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') {
+        if (cmdSearch) return
         e.preventDefault()
-        if (!cmdSearch) setFindOpen(true)
+        setFindOpen(true)
       } else if (e.key === 'Escape' && findOpen) {
         closeFind()
       } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'v' && e.shiftKey) {
