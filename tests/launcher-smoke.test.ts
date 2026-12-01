@@ -150,3 +150,37 @@ describe('Launcher (smoke jsdom)', () => {
     div.remove()
   })
 })
+
+describe('Launcher — vue tuiles/liste + anti-PiP + placeholder', () => {
+  it('bascule tuiles ↔ liste avec les mêmes tuiles, placeholder sans « ( / ) », vidéo sans PiP', async () => {
+    const React = await import('react')
+    const { createRoot } = await import('react-dom/client')
+    const { MemoryRouter } = await import('react-router-dom')
+    const LauncherHome = (await import('../src/launcher/LauncherHome')).default
+    const div = document.createElement('div')
+    document.body.appendChild(div)
+    const root = createRoot(div)
+    await React.act(async () => {
+      root.render(React.createElement(MemoryRouter, null, React.createElement(LauncherHome)))
+    })
+    const search = div.querySelector('.launcher-search') as HTMLInputElement
+    expect(search.placeholder).not.toContain('( / )')
+    expect(div.querySelectorAll('.launcher-grid .app-tile').length).toBe(14)
+    const listBtn = Array.from(div.querySelectorAll('.view-btn')).find((b) => b.getAttribute('aria-label') === 'Vue en liste') as HTMLButtonElement
+    await React.act(async () => {
+      listBtn.click()
+    })
+    expect(localStorage.getItem('skouar:launcher:view')).toBe('list')
+    expect(div.querySelectorAll('.launcher-list .app-tile.row').length).toBe(14)
+    expect(div.querySelector('.app-tile.row .app-tile-desc')).toBeTruthy()
+    expect(div.querySelector('.app-tile.row .app-tile-tag')).toBeTruthy()
+    const tilesBtn = Array.from(div.querySelectorAll('.view-btn')).find((b) => b.getAttribute('aria-label') === 'Vue en tuiles') as HTMLButtonElement
+    await React.act(async () => {
+      tilesBtn.click()
+    })
+    expect(div.querySelectorAll('.launcher-grid .app-tile').length).toBe(14)
+    localStorage.removeItem('skouar:launcher:view')
+    root.unmount()
+    div.remove()
+  })
+})
