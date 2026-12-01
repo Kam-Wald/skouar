@@ -123,6 +123,22 @@ const feedFile = async (React: typeof import('react'), inp: HTMLInputElement, f:
 const previewDialog = (div: HTMLElement): HTMLElement | null =>
   (Array.from(div.querySelectorAll('[role="dialog"]')).find((d) => (d.getAttribute('aria-label') ?? '').startsWith('Aperçu avant restauration')) ?? null) as HTMLElement | null
 
+const dlDialog = (div: HTMLElement): HTMLElement | null =>
+  (Array.from(div.querySelectorAll('[role="dialog"]')).find((d) => (d.getAttribute('aria-label') ?? '').includes('ZIP de secours')) ?? null) as HTMLElement | null
+
+const waitFor = async (React: typeof import('react'), fn: () => unknown, timeoutMs = 9000): Promise<void> => {
+  const t0 = Date.now()
+  while (Date.now() - t0 < timeoutMs) {
+    let ok = false
+    await React.act(async () => {
+      ok = !!fn()
+    })
+    if (ok) return
+    await new Promise((r) => setTimeout(r, 50))
+  }
+  throw new Error('waitFor: état attendu introuvable')
+}
+
 const mkZip = async (ls: Record<string, string>, idb: unknown): Promise<Blob> =>
   zipFiles([
     { name: 'manifest.json', data: JSON.stringify({ format: BACKUP_FORMAT, version: BACKUP_VERSION, createdAt: 1, kind: 'global', settingsComplete: true }) },
@@ -252,24 +268,60 @@ describe('Réglages — sauvegardes et restauration (smoke UI)', () => {
     await unmount(React, root, div)
   })
 
-  it('grosse sauvegarde téléchargée (ZIP) réimportée via le parcours standard de l’interface', async () => {
+  it('grosse sauvegarde téléchargée (ZIP) : porte de confirmation, puis le ZIP se réimporte via le parcours standard', async () => {
     const gros = Array.from({ length: 2_700_000 }, () => String.fromCharCode(65 + Math.floor(Math.random() * 58))).join('')
     localStorage.setItem('skouar:gros', gros)
     await seedKod()
-    const how = await snapshotBeforeImport()
-    expect(how).toBe('download')
-    expect(dlNames[0]).toMatch(/^skouar-avant-import-.*\.zip$/)
-    expect(dlBlobs.length).toBe(1)
-    localStorage.removeItem('skouar:gros')
-    await dropDb('skouar-kod')
     const { React, root, div } = await renderSettings()
     await openPanel(React, div)
-    await feedFile(React, fileInput(div), new File([dlBlobs[0]], 'skouar-avant-import.zip', { type: 'application/zip' }))
-    const dlg = previewDialog(div)
-    expect(dlg).toBeTruthy()
-    await click(React, btn(dlg!, 'Confirmer la restauration')!)
-    await flush(React, 600)
+    const zip = await archiveKod()
+    await feedFile(React, fileInput(div), new File([zip], 'sauvegarde.zip', { type: 'application/zip' }))
+    const dlg = previewDialog(div)!
+    await click(React, btn(dlg, 'Confirmer la restauration')!)
+    await waitFor(React, () => dlDialog(div))
+    expect(dlNames.length).toBe(1)
+    expect(dlNames[0]).toMatch(/^skouar-avant-import-.*\.zip$/)
+    expect(dlBlobs.length).toBe(1)
+    const dl = dlDialog(div)!
+    expect(dl.textContent).toContain('skouar-avant-import')
+    await click(React, btn(dl, 'Confirmer que le ZIP de secours est conservé, puis continuer la restauration')!)
+    await waitFor(React, () => localStorage.getItem('skouar:theme') === 'light')
+    expect(((await readAll('skouar-kod', 'items'))[0] as { name: string }).name).toBe('APRÈS')
+    await unmount(React, root, div)
+
+    localStorage.removeItem('skouar:gros')
+    localStorage.setItem('skouar:theme', 'solarized')
+    await dropDb('skouar-kod')
+    const r2 = await renderSettings()
+    await openPanel(r2.React, r2.div)
+    await feedFile(r2.React, fileInput(r2.div), new File([dlBlobs[0]], 'skouar-avant-import.zip', { type: 'application/zip' }))
+    const dlg2 = previewDialog(r2.div)
+    expect(dlg2).toBeTruthy()
+    await click(r2.React, btn(dlg2!, 'Confirmer la restauration')!)
+    await waitFor(r2.React, () => localStorage.getItem('skouar:gros') === gros)
+    expect(localStorage.getItem('skouar:theme')).toBe('dark')
+    expect(((await readAll('skouar-kod', 'items'))[0] as { name: string }).name).toBe('AVANT')
+    await unmount(r2.React, r2.root, r2.div)
+  })
+
+  it('ZIP de secours volumineux puis ANNULÉ sans confirmation : aucune donnée modifiée', async () => {
+    const gros = Array.from({ length: 2_700_000 }, (_, i) => String.fromCharCode(65 + (i % 26))).join('')
+    localStorage.setItem('skouar:gros', gros)
+    await seedKod()
+    const { React, root, div } = await renderSettings()
+    await openPanel(React, div)
+    const zip = await archiveKod()
+    await feedFile(React, fileInput(div), new File([zip], 'sauvegarde.zip', { type: 'application/zip' }))
+    const dlg = previewDialog(div)!
+    await click(React, btn(dlg, 'Confirmer la restauration')!)
+    await waitFor(React, () => dlDialog(div))
+    expect(dlNames.length).toBe(1)
+    expect(dlNames[0]).toMatch(/^skouar-avant-import-.*\.zip$/)
+    await click(React, btn(dlDialog(div)!, 'Annuler la restauration, données intactes')!)
+    await waitFor(React, () => !previewDialog(div) && !dlDialog(div))
     expect(localStorage.getItem('skouar:gros')).toBe(gros)
+    expect(localStorage.getItem('skouar:theme')).toBe('dark')
+    expect(localStorage.getItem('skouar:neuf')).toBeNull()
     expect(((await readAll('skouar-kod', 'items'))[0] as { name: string }).name).toBe('AVANT')
     await unmount(React, root, div)
   })
