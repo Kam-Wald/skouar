@@ -10,7 +10,8 @@ import PagesManager from './PagesManager'
 import type { PageOpResult } from './pages'
 import { loadDoc } from './pdf'
 import { useDocViewer } from './viewer'
-import { ab, filterDocs, sortDocs, type SortMode } from './logic'
+import { ab, filterDocs, safeName, sortDocs, type SortMode } from './logic'
+import { dispatchCmd, type AppCommands, type CmdExportAction, type CmdSearchScope } from '../../shared/cmdbar'
 import {
   addDoc,
   addFolder,
@@ -50,7 +51,7 @@ export default function MargeApp() {
   const [cmp, setCmp] = useState<[MargeDoc, MargeDoc] | null>(null)
   const [pagesMgr, setPagesMgr] = useState<MargeDoc | null>(null)
   const mainRef = useRef<HTMLElement>(null)
-  const v = useDocViewer(view === 'view' ? cur : null)
+  const v = useDocViewer(view === 'view' ? cur : null, { noFind: true })
   const fileRef = useRef<HTMLInputElement>(null)
 
   const openFile = (d: MargeDoc): void => {
@@ -241,11 +242,66 @@ export default function MargeApp() {
     if (e.dataTransfer?.files?.length) void importFiles(Array.from(e.dataTransfer.files))
   }
 
+  // Commandes réelles de la barre commune (lot 4) : recherche (lecteur ou bibliothèque)
+  // pilotée directement ici ; les exports du PDF ouvert sont exécutés dans DocSidebar
+  // via le bus skouar:cmd:marge pour réutiliser ses fonctions existantes.
+  const commands: AppCommands = (() => {
+    const search: CmdSearchScope[] = []
+    if (view === 'view' && cur) {
+      const t = cur.title
+      search.push(
+        { id: 'doc', label: `Dans ce PDF « ${t} » (texte)`, placeholder: 'Rechercher dans le PDF…', run: (q) => { v.setSearchFilter('doc'); v.setSearchQ(q); v.setSearchOpen(true) } },
+        { id: 'annots', label: `Dans mes annotations de « ${t} »`, placeholder: 'Rechercher dans mes annotations…', run: (q) => { v.setSearchFilter('annots'); v.setSearchQ(q); v.setSearchOpen(true) } },
+        { id: 'all', label: `Dans ce PDF + annotations « ${t} »`, placeholder: 'Rechercher dans le PDF et les annotations…', run: (q) => { v.setSearchFilter('all'); v.setSearchQ(q); v.setSearchOpen(true) } }
+      )
+    } else if (view === 'lib') {
+      search.push({ id: 'lib', label: 'Dans la bibliothèque (noms des PDF)', placeholder: 'Rechercher un document…', run: (q) => setQuery(q) })
+    }
+    const exports: CmdExportAction[] = []
+    if (view === 'view' && cur) {
+      const base = safeName(cur.title.replace(/\.pdf$/i, ''))
+      exports.push(
+        { id: 'flat', label: `Exporter ce PDF annoté — « ${cur.title} »`, hint: `${base}-annote.pdf`, run: () => dispatchCmd('marge', { type: 'export', kind: 'flat' }) },
+        { id: 'png', label: `Exporter la page ${v.page} en PNG`, hint: `${base}-p${v.page}.png`, run: () => dispatchCmd('marge', { type: 'export', kind: 'png' }) },
+        { id: 'reading', label: 'Exporter la fiche de lecture (Markdown)', hint: `${base}-fiche-de-lecture.md`, run: () => dispatchCmd('marge', { type: 'export', kind: 'reading' }) },
+        { id: 'json', label: 'Exporter les annotations + notes (JSON)', hint: `${base}-annotations.json`, run: () => dispatchCmd('marge', { type: 'export', kind: 'json' }) },
+        { id: 'orig', label: 'Télécharger le PDF original', hint: `${safeName(cur.title)}.pdf`, run: () => dispatchCmd('marge', { type: 'export', kind: 'orig' }) }
+      )
+    }
+    return {
+      search,
+      exports,
+      backups: [],
+      help: [
+        {
+          title: 'Lecteur PDF',
+          items: [
+            { keys: 'Ctrl+F', label: 'rechercher dans le PDF / mes annotations' },
+            { keys: '← → ↑ ↓, PgPréc/PgSuiv', label: 'changer de page' },
+            { keys: 'Home / Fin', label: 'première / dernière page' },
+            { keys: '+ / −', label: 'zoom' },
+            { keys: 'Ctrl+Z / Ctrl+Y', label: 'annuler / rétablir une annotation' },
+            { keys: 'Entrée (recherche ouverte)', label: 'occurrence suivante (Maj+Entrée : précédente)' },
+            { keys: 'Échap', label: 'fermer la recherche / quitter la présentation' }
+          ]
+        },
+        {
+          title: 'Annotations',
+          items: [
+            { keys: 'touche de l’outil', label: 'sélectionner l’outil d’annotation (barre latérale)' },
+            { keys: 'clic sur la page', label: 'poser l’annotation avec l’outil actif' }
+          ]
+        }
+      ]
+    }
+  })()
+
   return (
     <AppShell
       appId="marge"
       appName="Marge"
       logo={`${BASE}app-icons/marge.svg`}
+      commands={commands}
       className={`marge-app${dragOver ? ' drag-over' : ''}`}
       mainClass="marge-main"
       mainRef={mainRef}

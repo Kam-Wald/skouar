@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { notify } from '../../../shared/notify'
 import { useDismiss } from '../../../shared/useDismiss'
+import { onCmd } from '../../../shared/cmdbar'
 import { htmlToMarkdown, standaloneHtml, stripHtml, todayKey, wordCount, wordHtml } from '../extra'
 import { cleanHtml, cycleCaseText, extractToc, filterChars, fmtClock, markFindings, replaceInHtml, replaceMarks, searchBook, unmarkFindings, type FindOpts } from '../editor'
 import { filterEmojis } from '../emoji'
@@ -54,6 +55,8 @@ export interface EditorApi {
 }
 
 interface Props {
+  /** true quand la barre commune pilote la recherche (Ctrl+F) */
+  cmdSearch?: boolean
   state: SkridState
   current: SkridDoc
   updateDoc: (id: string, patch: Partial<SkridDoc>) => void
@@ -89,7 +92,7 @@ const downloadBlob = (blob: Blob, filename: string): void => {
   setTimeout(() => URL.revokeObjectURL(url), 4000)
 }
 
-export default function DocumentView({ state, current, updateDoc, bumpDaily, undo, redo, savedAt, saveStatus, openDoc, setState, onImport, tabs, dirty, onCloseTab, onPinTab, onReorderTabs, onReopenTab }: Props): JSX.Element {
+export default function DocumentView({ cmdSearch, state, current, updateDoc, bumpDaily, undo, redo, savedAt, saveStatus, openDoc, setState, onImport, tabs, dirty, onCloseTab, onPinTab, onReorderTabs, onReopenTab }: Props): JSX.Element {
   const editorRef = useRef<HTMLDivElement>(null)
   const imgRef = useRef<HTMLInputElement>(null)
   const impRef = useRef<HTMLInputElement>(null)
@@ -233,7 +236,7 @@ export default function DocumentView({ state, current, updateDoc, bumpDaily, und
     const onKey = (e: KeyboardEvent): void => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') {
         e.preventDefault()
-        setFindOpen(true)
+        if (!cmdSearch) setFindOpen(true)
       } else if (e.key === 'Escape' && findOpen) {
         closeFind()
       } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'v' && e.shiftKey) {
@@ -392,6 +395,20 @@ export default function DocumentView({ state, current, updateDoc, bumpDaily, und
     }
     notify(`Export ${kind.toUpperCase()} 📤`)
   }
+
+  // Barre commune (lot 4) : recherche page/livre + exports de page commandés depuis la barre
+  useEffect(() => {
+    return onCmd<{ type: string; scope?: 'page' | 'book'; q?: string; kind?: 'html' | 'md' | 'doc' | 'pdf' }>('skrid', (d) => {
+      if (!d) return
+      if (d.type === 'search') {
+        if (d.scope) setScope(d.scope)
+        setFindQ(d.q ?? '')
+        setFindOpen(true)
+      } else if (d.type === 'export' && d.kind) {
+        exportChapter(d.kind)
+      }
+    })
+  })
 
   const annexes = state.docs.filter((d) => d.kind === 'fiche' || d.kind === 'memo')
   const mentionList = annexes.filter((d) => `${d.title}`.toLowerCase().includes(menQ.toLowerCase()))

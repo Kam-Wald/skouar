@@ -49,7 +49,7 @@ async function renderApp() {
     root.render(React.createElement(MemoryRouter, { initialEntries: ['/app/fichorama'] }, React.createElement(FichoramaApp)))
   })
   await flush(React, 60)
-  const sideBtn = (t: string) => Array.from(div.querySelectorAll('.blocs-sidebar button')).find((b) => b.textContent?.includes(t)) as HTMLButtonElement
+  const sideBtn = (t: string) => Array.from(div.querySelectorAll('.cmdbar button, .blocs-sidebar button')).find((b) => b.textContent?.includes(t) || b.getAttribute('aria-label') === t) as HTMLButtonElement
   const btnByText = (t: string) => Array.from(div.querySelectorAll('button')).find((b) => b.textContent?.trim() === t) as HTMLButtonElement
   const setSelect = (el: HTMLSelectElement, v: string) => {
     Object.getOwnPropertyDescriptor(window.HTMLSelectElement.prototype, 'value')!.set!.call(el, v)
