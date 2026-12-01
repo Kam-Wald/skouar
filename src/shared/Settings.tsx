@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { exportBackup, listSnapshots, planRestore, planRestoreSnapshot, executeRestore, snapshotBeforeImport, SNAPSHOT_PREFIX, type RestorePlan, type SnapshotInfo } from './backup'
 import { APP_DB_MAP, deleteDatabaseSafe } from './db'
 import { notify } from './notify'
@@ -55,8 +55,22 @@ export default function SettingsButton({ appId, appName, panel }: Props) {
   const [snapshots, setSnapshots] = useState<SnapshotInfo[]>([])
   const [preview, setPreview] = useState<{ plan: RestorePlan; source: string; snapshotKey?: string; file?: File } | null>(null)
   const [busy, setBusy] = useState(false)
+  const wrapRef = useRef<HTMLDivElement>(null)
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  const panelRef = useRef<HTMLDivElement>(null)
+  const previewRef = useRef<HTMLDivElement>(null)
+  const prevFocusRef = useRef<HTMLElement | null>(null)
 
-  useDismiss('settings', open, () => setOpen(false))
+  const closeSettings = useCallback((): void => {
+    setOpen(false)
+    setPreview(null)
+    const el = prevFocusRef.current
+    prevFocusRef.current = null
+    if (el && el !== document.body && document.contains(el)) el.focus()
+    else triggerRef.current?.focus()
+  }, [])
+
+  useDismiss('settings', open, closeSettings)
 
   useEffect(() => {
     if (!open) return
@@ -67,6 +81,57 @@ export default function SettingsButton({ appId, appName, panel }: Props) {
     setPreview(null)
     setSnapshots(listSnapshots())
   }, [open, appId])
+
+  useEffect(() => {
+    if (!open) return
+    prevFocusRef.current = (document.activeElement as HTMLElement | null) ?? null
+    const firstTab = wrapRef.current?.querySelector('.settings-tab-btn') as HTMLElement | null
+    ;(firstTab ?? panelRef.current)?.focus()
+  }, [open])
+
+  useEffect(() => {
+    if (preview) previewRef.current?.focus()
+  }, [preview])
+
+  const onWrapKeyDown = (e: React.KeyboardEvent): void => {
+    if (e.key === 'Escape' && preview) {
+      e.stopPropagation()
+      setPreview(null)
+      panelRef.current?.focus()
+      return
+    }
+    if (e.key !== 'Tab' || !wrapRef.current) return
+    const focusables = Array.from(
+      wrapRef.current.querySelectorAll<HTMLElement>('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])')
+    ).filter((el) => !el.hasAttribute('disabled') && (el.getAttribute('type') ?? '') !== 'hidden')
+    if (!focusables.length) return
+    const first = focusables[0]
+    const last = focusables[focusables.length - 1]
+    const active = document.activeElement as HTMLElement | null
+    if (e.shiftKey && (active === first || !active || !wrapRef.current.contains(active))) {
+      e.preventDefault()
+      last.focus()
+    } else if (!e.shiftKey && (active === last || !active || !wrapRef.current.contains(active))) {
+      e.preventDefault()
+      first.focus()
+    }
+  }
+
+  const onTabsKeyDown = (e: React.KeyboardEvent): void => {
+    if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(e.key)) return
+    const tabs = Array.from(wrapRef.current?.querySelectorAll<HTMLElement>('[role="tab"]') ?? [])
+    if (!tabs.length) return
+    e.preventDefault()
+    const idx = tabs.findIndex((t) => t.getAttribute('aria-selected') === 'true')
+    let next = idx < 0 ? 0 : idx
+    if (e.key === 'ArrowRight') next = (idx + 1) % tabs.length
+    else if (e.key === 'ArrowLeft') next = (idx - 1 + tabs.length) % tabs.length
+    else if (e.key === 'Home') next = 0
+    else next = tabs.length - 1
+    const t = tabs[next]
+    t.focus()
+    t.click()
+  }
 
   const choose = (t: ThemeChoice): void => {
     applyTheme(t)
@@ -191,8 +256,9 @@ export default function SettingsButton({ appId, appName, panel }: Props) {
   }
 
   return (
-    <div className="settings-wrap" data-pop="settings">
+    <div className="settings-wrap" data-pop="settings" ref={wrapRef} onKeyDown={onWrapKeyDown}>
       <button
+        ref={triggerRef}
         className="blocs-io"
         aria-label="Réglages"
         title="Réglages (généraux + de l'appli)"
@@ -201,26 +267,40 @@ export default function SettingsButton({ appId, appName, panel }: Props) {
         ⚙️ Réglages
       </button>
       {open && (
-        <div className="settings-modal" role="dialog" aria-label="Réglages">
+        <div className="settings-modal" role="dialog" aria-modal="true" aria-label="Réglages" ref={panelRef} tabIndex={-1}>
           <div className="settings-head">
             <strong>⚙️ Réglages</strong>
-            <button className="db-btn" aria-label="Fermer les réglages" onClick={() => setOpen(false)}>
+            <button className="db-btn" aria-label="Fermer les réglages" onClick={closeSettings}>
               ✕
             </button>
           </div>
-          <div className="settings-tabs" role="tablist">
-            <button role="tab" aria-selected={tab === 'global'} className={`settings-tab-btn${tab === 'global' ? ' active' : ''}`} onClick={() => setTab('global')}>
+          <div className="settings-tabs" role="tablist" aria-label="Onglets des réglages" onKeyDown={onTabsKeyDown}>
+            <button
+              role="tab"
+              id="settings-tab-global"
+              aria-controls="settings-panel-global"
+              aria-selected={tab === 'global'}
+              className={`settings-tab-btn${tab === 'global' ? ' active' : ''}`}
+              onClick={() => setTab('global')}
+            >
               🌐 Général
             </button>
             {appId && (
-              <button role="tab" aria-selected={tab === 'app'} className={`settings-tab-btn${tab === 'app' ? ' active' : ''}`} onClick={() => setTab('app')}>
+              <button
+                role="tab"
+                id="settings-tab-app"
+                aria-controls="settings-panel-app"
+                aria-selected={tab === 'app'}
+                className={`settings-tab-btn${tab === 'app' ? ' active' : ''}`}
+                onClick={() => setTab('app')}
+              >
                 🧩 {appName ?? appId}
               </button>
             )}
           </div>
           <div className="settings-body">
             {tab === 'global' && (
-            <section>
+            <section role="tabpanel" id="settings-panel-global" aria-labelledby="settings-tab-global" tabIndex={0}>
               <h3>🌐 Général — tout Skouar</h3>
               <div className="theme-row">
                 <button className={`db-btn${theme === 'system' ? ' active' : ''}`} onClick={() => choose('system')}>
@@ -302,7 +382,7 @@ export default function SettingsButton({ appId, appName, panel }: Props) {
             </section>
             )}
             {tab === 'app' && appId && (
-              <section>
+              <section role="tabpanel" id="settings-panel-app" aria-labelledby="settings-tab-app" tabIndex={0}>
                 <h3>🧩 {appName ?? appId}</h3>
                 {panel ?? <p className="settings-muted">Les réglages de cette appli arrivent bientôt ici.</p>}
                 <button className={`db-btn danger${armed ? ' armed' : ''}`} onClick={wipeApp}>
@@ -314,7 +394,7 @@ export default function SettingsButton({ appId, appName, panel }: Props) {
         </div>
       )}
       {preview && (
-        <div className="settings-modal" role="dialog" aria-label={`Aperçu avant restauration — ${preview.source}`}>
+        <div className="settings-modal" role="dialog" aria-modal="true" aria-label={`Aperçu avant restauration — ${preview.source}`} ref={previewRef} tabIndex={-1}>
           <div className="settings-head">
             <strong>Aperçu avant restauration — {preview.source}</strong>
             <button className="db-btn" aria-label="Annuler la restauration" onClick={() => setPreview(null)}>

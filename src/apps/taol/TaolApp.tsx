@@ -912,10 +912,19 @@ export default function TaolApp(): JSX.Element {
       const [dc, dr] = arrows[e.key]
       const base = sel ?? activeBox
       if (base) {
-        const nb = moveBox(base, dc, dr, dims.maxC + 1, dims.maxR + 1)
-        setSel(nb)
-        const key = keyOf(nb.c1, nb.r1)
-        commitWb({ ...wb, activeCell: key })
+        if (e.shiftKey) {
+          const a = activeBox ?? base
+          const tc = Math.max(0, Math.min(a.c1 + dc, dims.maxC))
+          const tr = Math.max(0, Math.min(a.r1 + dr, dims.maxR))
+          const anchor = sel ?? a
+          setSel(normBox(anchor.c1, anchor.r1, tc, tr))
+          commitWb({ ...wb, activeCell: keyOf(tc, tr) })
+        } else {
+          const nb = moveBox(base, dc, dr, dims.maxC + 1, dims.maxR + 1)
+          setSel(nb)
+          const key = keyOf(nb.c1, nb.r1)
+          commitWb({ ...wb, activeCell: key })
+        }
       }
       return
     }
