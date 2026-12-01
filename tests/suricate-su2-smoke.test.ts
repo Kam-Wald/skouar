@@ -108,7 +108,7 @@ describe('Suricate — SU2 (smoke jsdom, CDC §6/§7)', () => {
     expect(div.textContent).toContain('Allergique au poulet')
     const { ageOf } = await import('../src/apps/suricate/logic')
     expect(div.textContent).toContain(ageOf('2022-03-15'))
-    expect(div.querySelector('svg')).toBeFalsy() // pas encore de courbe (0 pesée)
+    expect(div.querySelector('.blocs-main svg')).toBeFalsy() // pas encore de courbe (0 pesée) — la barre commune contient déjà des icônes SVG
     expect(div.textContent).toContain('pour tracer la courbe')
 
     // retour liste + édition
