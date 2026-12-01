@@ -1,4 +1,5 @@
 import { createAppDb, kvOf, uid } from '../../shared/db'
+import { defaultCatStyle } from './catStyle'
 
 export const db = createAppDb('skouar-fichorama', [
   { version: 1, stores: { kv: 'id', categories: 'id', sheets: 'id' } }
@@ -19,6 +20,8 @@ export interface FieldDef {
 export interface Category {
   id: string
   name: string
+  icon: string
+  color: string
   fields: FieldDef[]
   removedFields: FieldDef[]
   createdAt: number
@@ -77,13 +80,19 @@ export async function seedDefaultCategories(): Promise<void> {
     return
   }
   const now = Date.now()
-  const rows: Category[] = DEFAULT_CATEGORY_SEEDS.map((c, i) => ({
-    id: uid(),
-    name: c.name,
-    fields: c.fields.map((f) => ({ id: uid(), label: f.label, type: f.type, options: f.options ? [...f.options] : undefined })),
-    removedFields: [],
-    createdAt: now + i
-  }))
+  const rows: Category[] = DEFAULT_CATEGORY_SEEDS.map((c, i) => {
+    const id = uid()
+    const style = defaultCatStyle(id)
+    return {
+      id,
+      name: c.name,
+      icon: style.icon,
+      color: style.color,
+      fields: c.fields.map((f) => ({ id: uid(), label: f.label, type: f.type, options: f.options ? [...f.options] : undefined })),
+      removedFields: [],
+      createdAt: now + i
+    }
+  })
   await db.table<Category, string>('categories').bulkPut(rows)
   await kv.saveKV('seeded', true)
 }

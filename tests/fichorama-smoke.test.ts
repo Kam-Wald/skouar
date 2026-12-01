@@ -63,3 +63,32 @@ describe('Fichorama — mise en place (smoke jsdom)', () => {
     div.remove()
   })
 })
+
+describe('Fichorama — tuiles de catégories avec picto et couleur', () => {
+  it('chaque carte a une pastille picto colorée et la sidebar affiche le picto', async () => {
+    const React = await import('react')
+    const { createRoot } = await import('react-dom/client')
+    const { MemoryRouter } = await import('react-router-dom')
+    const FichoramaApp = (await import('../src/apps/fichorama/FichoramaApp')).default
+    const div = document.createElement('div')
+    document.body.appendChild(div)
+    const root = createRoot(div)
+    await React.act(async () => {
+      root.render(React.createElement(MemoryRouter, { initialEntries: ['/app/fichorama'] }, React.createElement(FichoramaApp)))
+    })
+    await React.act(async () => {
+      await new Promise((r) => setTimeout(r, 50))
+    })
+    const cards = Array.from(div.querySelectorAll('.fi-cat-card')) as HTMLElement[]
+    expect(cards.length).toBe(9)
+    for (const c of cards) {
+      const ic = c.querySelector('.fi-cat-ic') as HTMLElement
+      expect(ic).toBeTruthy()
+      expect(ic.querySelector('svg')).toBeTruthy()
+      expect((c.style.getPropertyValue('--cat-c') ?? '').startsWith('#')).toBe(true)
+    }
+    expect(div.querySelectorAll('.fi-side-btn .fi-side-ic svg').length).toBe(9)
+    root.unmount()
+    div.remove()
+  })
+})
