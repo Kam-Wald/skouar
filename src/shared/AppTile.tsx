@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import type { AppMeta } from '../apps/registry'
 
 interface DndProps {
+  layout?: 'tiles' | 'list'
   edit?: boolean
   dragging?: boolean
   dropBefore?: boolean
@@ -15,7 +16,7 @@ interface DndProps {
 
 export default function AppTile({ app, idx, ...dnd }: { app: AppMeta; idx: string } & DndProps): JSX.Element {
   const wip = !app.soon && !app.component
-  const cls = `app-tile${app.soon ? ' soon' : ''}${wip ? ' wip' : ''}${dnd.dragging ? ' dragging' : ''}${dnd.dropBefore ? ' drop-before' : ''}`
+  const cls = `app-tile${dnd.layout === 'list' ? ' row' : ''}${app.soon ? ' soon' : ''}${wip ? ' wip' : ''}${dnd.dragging ? ' dragging' : ''}${dnd.dropBefore ? ' drop-before' : ''}`
   const grip = dnd.edit ? (
     <span
       className="app-tile-grip"

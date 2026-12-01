@@ -48,6 +48,10 @@ describe('launcher — sélecteur de fond 17 presets + vidéo lively à la deman
     const { React, root, div } = await renderLauncher()
     try {
       const dots = () => Array.from(div.querySelectorAll('.bg-dot')) as HTMLButtonElement[]
+      expect(div.querySelector('.launcher-bg-pop')).toBeNull()
+      await React.act(async () => {
+        ;(div.querySelector('.bg-open-btn') as HTMLButtonElement).click()
+      })
       expect(dots().length).toBe(17)
       expect(dots().filter((d) => d.classList.contains('lively')).length).toBe(7)
       expect(dots()[0].classList.contains('on')).toBe(true)
@@ -90,6 +94,9 @@ describe('launcher — sélecteur de fond 17 presets + vidéo lively à la deman
     localStorage.setItem('skouar:launcherBg', 'lively-02')
     const { React, root, div } = await renderLauncher()
     try {
+      await React.act(async () => {
+        ;(div.querySelector('.bg-open-btn') as HTMLButtonElement).click()
+      })
       await until(React, () => div.querySelectorAll('.bg-dot').length === 17)
       expect(div.querySelector('.launcher-video')).toBeNull()
       expect((div.querySelector('.launcher') as HTMLElement).style.background).toContain('#111827')

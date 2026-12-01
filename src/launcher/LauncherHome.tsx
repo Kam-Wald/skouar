@@ -6,6 +6,7 @@ import { getTheme, resolveTheme } from '../shared/ThemeButton'
 import { applyOrder, loadLauncherOrder, moveId, resetLauncherOrder, saveLauncherOrder } from '../shared/launcherOrder'
 import { apps, type AppMeta } from '../apps/registry'
 import ThemeButton from '../shared/ThemeButton'
+import { LayoutGrid, List } from 'lucide-react'
 import SettingsButton from '../shared/Settings'
 
 function isCoarsePointer(): boolean {
@@ -26,6 +27,8 @@ export default function LauncherHome() {
   const [dragId, setDragId] = useState<string | null>(null)
   const [dropId, setDropId] = useState<string | null>(null)
   const [status, setStatus] = useState('')
+  const [view, setView] = useState<'tiles' | 'list'>(() => (localStorage.getItem('skouar:launcher:view') === 'list' ? 'list' : 'tiles'))
+  const [bgOpen, setBgOpen] = useState(false)
   const [reading, setReading] = useState<{ id: string; title: string; lastPage: number; pages: number }[]>([])
   const statusTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const searchRef = useRef<HTMLInputElement>(null)
@@ -131,6 +134,7 @@ export default function LauncherHome() {
           loop
           playsInline
           preload="auto"
+          disablePictureInPicture
           aria-hidden="true"
           style={veil ? { filter: veil } : undefined}
         />
@@ -169,15 +173,45 @@ export default function LauncherHome() {
           </p>
         </div>
       </header>
-      <input
-        ref={searchRef}
-        className="launcher-search"
-        type="search"
-        aria-label="Rechercher une application"
-        placeholder="Rechercher une app… ( / )"
-        value={q}
-        onChange={(e) => setQ(e.target.value)}
-      />
+      <div className="launcher-searchrow">
+        <input
+          ref={searchRef}
+          className="launcher-search"
+          type="search"
+          aria-label="Rechercher une application"
+          placeholder="Rechercher une app…"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+        />
+        <div className="launcher-viewtoggle" role="group" aria-label="Mode d’affichage">
+          <button
+            type="button"
+            className={`view-btn${view === 'tiles' ? ' active' : ''}`}
+            aria-pressed={view === 'tiles'}
+            aria-label="Vue en tuiles"
+            title="Tuiles"
+            onClick={() => {
+              setView('tiles')
+              localStorage.setItem('skouar:launcher:view', 'tiles')
+            }}
+          >
+            <LayoutGrid size={16} aria-hidden />
+          </button>
+          <button
+            type="button"
+            className={`view-btn${view === 'list' ? ' active' : ''}`}
+            aria-pressed={view === 'list'}
+            aria-label="Vue en liste"
+            title="Liste"
+            onClick={() => {
+              setView('list')
+              localStorage.setItem('skouar:launcher:view', 'list')
+            }}
+          >
+            <List size={16} aria-hidden />
+          </button>
+        </div>
+      </div>
       {query && (
         <p className="launcher-count" role="status" aria-live="polite">
           {visible.length === 0 ? 'Aucune app' : `${visible.length} app${visible.length > 1 ? 's' : ''}`}
@@ -215,7 +249,7 @@ export default function LauncherHome() {
         </p>
       )}
       <main
-        className={`launcher-grid${edit ? ' editing' : ''}${edit && dragId && !dropId ? ' drop-end' : ''}`}
+        className={`${view === 'list' ? 'launcher-list' : 'launcher-grid'}${edit ? ' editing' : ''}${edit && dragId && !dropId ? ' drop-end' : ''}`}
         id="launcher-main"
         onDragOver={(e) => {
           if (edit && dragId && e.target === e.currentTarget) {
@@ -248,28 +282,44 @@ export default function LauncherHome() {
               setDropId(null)
             }}
             onTileKeyDown={onTileKeyDown}
+            layout={view}
           />
         ))}
         {visible.length === 0 && <p className="launcher-subtitle">Aucune app ne correspond à « {q} ».</p>}
       </main>
-      <div className="launcher-bg-picker" role="radiogroup" aria-label="Fond du launcher">
-        {BG_PRESETS.map((p) => (
-          <button
-            key={p.id}
-            type="button"
-            role="radio"
-            aria-checked={bgId === p.id}
-            className={`bg-dot${bgId === p.id ? ' on' : ''}${p.kind === 'lively' ? ' lively' : ''}`}
-            style={{ background: presetSwatch(p.id, mode) }}
-            title={p.name}
-            onClick={() => {
-              saveLauncherBgId(p.id)
-              setBgId(p.id)
-            }}
-          >
-            {p.kind === 'lively' && <span aria-hidden="true">▶</span>}
-          </button>
-        ))}
+      <div className="launcher-bg-wrap">
+        <button
+          type="button"
+          className={`bg-open-btn${bgOpen ? ' active' : ''}`}
+          aria-expanded={bgOpen}
+          aria-label="Choisir un fond"
+          onClick={() => setBgOpen(!bgOpen)}
+        >
+          <span className="bg-open-swatch" style={{ background: presetSwatch(bgId, mode) }} aria-hidden="true" />
+          Fond : {preset.name}
+        </button>
+        {bgOpen && (
+          <div className="launcher-bg-pop" role="radiogroup" aria-label="Fond du launcher">
+            {BG_PRESETS.map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                role="radio"
+                aria-checked={bgId === p.id}
+                className={`bg-dot${bgId === p.id ? ' on' : ''}${p.kind === 'lively' ? ' lively' : ''}`}
+                style={{ background: presetSwatch(p.id, mode) }}
+                title={p.name}
+                onClick={() => {
+                  saveLauncherBgId(p.id)
+                  setBgId(p.id)
+                }}
+              >
+                <span className="bg-dot-name">{p.name}</span>
+                {p.kind === 'lively' && <span aria-hidden="true">▶</span>}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
       <footer className="launcher-footer">
         Local-first : tes données restent sur cet appareil.

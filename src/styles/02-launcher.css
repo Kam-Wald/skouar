@@ -295,3 +295,170 @@
   outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
+
+/* rangée recherche + bascule tuiles/liste */
+.launcher-searchrow {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  max-width: 720px;
+  margin: 0 auto;
+  width: 100%;
+}
+.launcher-searchrow .launcher-search {
+  flex: 1;
+  margin: 0;
+}
+.launcher-viewtoggle {
+  display: inline-flex;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--glass);
+  backdrop-filter: blur(8px);
+  padding: 2px;
+  gap: 2px;
+}
+.view-btn {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.view-btn.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.view-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* vue liste : mêmes infos qu'une tuile, en ligne */
+.launcher-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 860px;
+  margin: 0 auto;
+  width: 100%;
+}
+.app-tile.row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  text-decoration: none;
+  color: var(--text);
+}
+.app-tile.row .app-tile-index {
+  position: static;
+}
+.app-tile.row .app-tile-logo,
+.app-tile.row .app-tile-icon {
+  width: 34px;
+  height: 34px;
+  font-size: 20px;
+}
+.app-tile.row .app-tile-name {
+  flex: none;
+  font-size: 15px;
+}
+.app-tile.row .app-tile-desc {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+}
+@media (max-width: 720px) {
+  .app-tile.row .app-tile-desc {
+    display: none;
+  }
+}
+
+/* sélecteur de fond : bouton + popover nommé */
+.launcher-bg-wrap {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  margin-top: 14px;
+}
+.bg-open-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--glass);
+  backdrop-filter: blur(8px);
+  color: var(--text);
+  padding: 7px 14px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.bg-open-btn.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.bg-open-swatch {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 1.5px solid var(--border);
+  display: inline-block;
+}
+.launcher-bg-pop {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 4px;
+  max-width: min(560px, 92vw);
+  max-height: 260px;
+  overflow: auto;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--panel);
+  box-shadow: var(--shadow);
+  z-index: 40;
+}
+.launcher-bg-pop .bg-dot {
+  width: auto;
+  height: auto;
+  border-radius: 10px;
+  padding: 6px 10px 6px 30px;
+  position: relative;
+  justify-content: flex-start;
+  font-size: 12px;
+  color: var(--text);
+  text-shadow: none;
+  background-size: cover;
+}
+.launcher-bg-pop .bg-dot::before {
+  content: '';
+  position: absolute;
+  left: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: inherit;
+  border: 1.5px solid var(--border);
+}
+.launcher-bg-pop .bg-dot .bg-dot-name {
+  position: relative;
+  z-index: 1;
+}
