@@ -1,10 +1,13 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { useCallback, useEffect, useRef, useState, lazy, Suspense, type ReactNode, type RefObject } from 'react'
 import { exportBackup, listSnapshots, planRestore, planRestoreSnapshot, executeRestore, snapshotBeforeImport, SNAPSHOT_PREFIX, type RestorePlan, type SnapshotInfo } from './backup'
 import { APP_DB_MAP, deleteDatabaseSafe } from './db'
 import { notify } from './notify'
 import { useDismiss } from './useDismiss'
 import { applyTheme, getTheme, type ThemeChoice } from './ThemeButton'
+import { stampLastBackup } from './diagnostic/model'
 import { apps } from '../apps/registry'
+
+const DiagnosticPanel = lazy(() => import('./diagnostic/DiagnosticPanel'))
 
 export const SETTINGS_EVENT = 'skouar:settings'
 const KEY = 'skouar:settings'
@@ -55,7 +58,7 @@ export function SettingsDialog({ appId, appName, panel, onClose, triggerRef: ext
     return Number.isFinite(v) && v >= 180 && v <= 440 ? v : 240
   })
   const [armed, setArmed] = useState(false)
-  const [tab, setTab] = useState<'global' | 'app'>('global')
+  const [tab, setTab] = useState<'global' | 'app' | 'diagnostic'>('global')
   const [armedBackup, setArmedBackup] = useState(false)
   const backupRef = useRef<HTMLInputElement>(null)
   const [snapshots, setSnapshots] = useState<SnapshotInfo[]>([])
@@ -279,6 +282,7 @@ export function SettingsDialog({ appId, appName, panel, onClose, triggerRef: ext
       a.download = `skouar-sauvegarde-${new Date().toISOString().slice(0, 10)}.zip`
       a.click()
       setTimeout(() => URL.revokeObjectURL(a.href), 4000)
+      stampLastBackup()
       notify('Sauvegarde exportée 📦')
     } catch {
       notify('Export impossible')
@@ -321,6 +325,16 @@ export function SettingsDialog({ appId, appName, panel, onClose, triggerRef: ext
                 🧩 {appName ?? appId}
               </button>
             )}
+            <button
+              role="tab"
+              id="settings-tab-diagnostic"
+              aria-controls="settings-panel-diagnostic"
+              aria-selected={tab === 'diagnostic'}
+              className={`settings-tab-btn${tab === 'diagnostic' ? ' active' : ''}`}
+              onClick={() => setTab('diagnostic')}
+            >
+              🔎 Diagnostic
+            </button>
           </div>
           <div className="settings-body">
             {tab === 'global' && (
@@ -412,6 +426,13 @@ export function SettingsDialog({ appId, appName, panel, onClose, triggerRef: ext
                 <button className={`db-btn danger${armed ? ' armed' : ''}`} onClick={wipeApp}>
                   {armed ? `⚠️ Confirmer : effacer toutes les données de ${appName ?? appId} ?` : `🗑 Effacer les données de ${appName ?? appId}`}
                 </button>
+              </section>
+            )}
+            {tab === 'diagnostic' && (
+              <section role="tabpanel" id="settings-panel-diagnostic" aria-labelledby="settings-tab-diagnostic" tabIndex={0}>
+                <Suspense fallback={<p className="settings-muted">Chargement du diagnostic…</p>}>
+                  <DiagnosticPanel />
+                </Suspense>
               </section>
             )}
           </div>
