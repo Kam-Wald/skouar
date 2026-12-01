@@ -1,11 +1,31 @@
-import { zipFiles, unzipFiles, entryText } from './zip'
-import { deleteDatabaseSafe } from './db'
+import { zipFiles, unzipFiles, entryText, blobToU8 } from './zip'
+import { APP_DB_MAP, closeAllDbs, deleteDatabaseSafe, isDeletePending } from './db'
+
+export const BACKUP_FORMAT = 'skouar-backup'
+export const BACKUP_VERSION = 2
+export const SNAPSHOT_PREFIX = 'skouar:preImport:'
+export const JOURNAL_PREFIX = 'skouar:restoreJournal:'
+export const SNAPSHOT_LS_MAX_CHARS = 3_500_000
+export const SNAPSHOT_KEEP = 5
 
 const LS_PREFIX = 'skouar:'
-const PREIMPORT_PREFIX = 'skouar:preImport:'
 
-const b64encode = (buf: ArrayBufferLike): string => {
-  const bytes = new Uint8Array(buf)
+export const isRecoveryKey = (k: string): boolean => k.startsWith(SNAPSHOT_PREFIX) || k.startsWith(JOURNAL_PREFIX)
+
+export const isBackupKey = (k: string): boolean => k.startsWith(LS_PREFIX) && !isRecoveryKey(k)
+
+export class BackupError extends Error {}
+
+export class RestoreError extends Error {
+  report: RestoreReport
+  constructor(report: RestoreReport, message: string) {
+    super(message)
+    this.report = report
+  }
+}
+
+const b64encode = (buf: ArrayBufferLike | ArrayBufferView): string => {
+  const bytes = ArrayBuffer.isView(buf) ? new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength) : new Uint8Array(buf)
   let bin = ''
   for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
   return btoa(bin)
@@ -18,23 +38,143 @@ const b64decode = (b64: string): Uint8Array => {
   return bytes
 }
 
-export async function dumpAll(): Promise<{ localStorage: Record<string, string>; idb: Record<string, unknown> }> {
+export interface BackupManifest {
+  format: string
+  version: number
+  createdAt: number
+  kind: 'global' | 'pre-import' | 'legacy'
+  settingsComplete: boolean
+}
+
+export interface StoreDump {
+  keyPath: IDBValidKey | null
+  autoIncrement: boolean
+  records: [IDBValidKey, unknown][]
+}
+
+export interface DbDump {
+  version: number
+  stores: Record<string, StoreDump>
+}
+
+export interface ParsedBackup {
+  manifest: BackupManifest
+  localStorage: Record<string, string>
+  idb: Record<string, DbDump>
+  warnings: string[]
+}
+
+export interface SettingsPlan {
+  mode: 'replace' | 'merge'
+  complete: boolean
+  add: string[]
+  modify: string[]
+  remove: string[]
+}
+
+export interface DbPlan {
+  name: string
+  appId: string | null
+  version: number
+  stores: number
+  records: number
+}
+
+export interface RestorePlan {
+  manifest: BackupManifest
+  settings: SettingsPlan
+  dbs: DbPlan[]
+  warnings: string[]
+  parsed: ParsedBackup
+  signature: string
+}
+
+export interface RestoreReport {
+  settings: SettingsPlan & { errors: string[] }
+  dbs: { name: string; state: 'restored' | 'failed' | 'blocked'; error?: string }[]
+  journalKey: string
+}
+
+const tagOf = (v: object): string => Object.prototype.toString.call(v)
+
+const errMsg = (e: unknown): string =>
+  e instanceof Error ? e.message : e && typeof e === 'object' && 'message' in e ? String((e as { message: unknown }).message) : String(e)
+
+const isBlobLike = (v: object): boolean => {
+  const b = v as Blob
+  return typeof b.arrayBuffer === 'function' && typeof b.size === 'number' && typeof b.type === 'string'
+}
+
+const serializeValueAsync = async (v: unknown): Promise<unknown> => {
+  if (v && typeof v === 'object') {
+    const tag = tagOf(v)
+    if (tag === '[object Blob]' || isBlobLike(v)) return { __blob: true, type: (v as Blob).type, b64: b64encode(await (v as Blob).arrayBuffer()) }
+    if (tag === '[object ArrayBuffer]') return { __ab: true, b64: b64encode(v as ArrayBuffer) }
+  }
+  if (ArrayBuffer.isView(v)) {
+    const bytes = new Uint8Array(v.buffer, v.byteOffset, v.byteLength)
+    return { __u8: true, b64: b64encode(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer) }
+  }
+  if (v && typeof v === 'object' && !Array.isArray(v)) {
+    const out: Record<string, unknown> = {}
+    for (const [k, val] of Object.entries(v)) out[k] = await serializeValueAsync(val)
+    return out
+  }
+  if (Array.isArray(v)) {
+    const out: unknown[] = []
+    for (const item of v) out.push(await serializeValueAsync(item))
+    return out
+  }
+  return v
+}
+
+const isLegacyU8Object = (o: Record<string, unknown>): boolean => {
+  const keys = Object.keys(o)
+  if (!keys.length) return false
+  for (let i = 0; i < keys.length; i++) {
+    if (keys[i] !== String(i)) return false
+    const v = o[keys[i]]
+    if (typeof v !== 'number' || !Number.isInteger(v) || v < 0 || v > 255) return false
+  }
+  return true
+}
+
+const deserializeValueAsync = async (v: unknown, legacy: boolean): Promise<unknown> => {
+  if (v && typeof v === 'object' && !Array.isArray(v)) {
+    const o = v as Record<string, unknown>
+    if (o.__blob === true && typeof o.b64 === 'string') return new Blob([b64decode(o.b64) as BlobPart], { type: String(o.type ?? 'application/octet-stream') })
+    if (o.__ab === true && typeof o.b64 === 'string') { const u = b64decode(o.b64); return u.buffer.slice(u.byteOffset, u.byteOffset + u.byteLength) as ArrayBuffer }
+    if (o.__u8 === true && typeof o.b64 === 'string') return b64decode(o.b64)
+    if (legacy && isLegacyU8Object(o)) return new Uint8Array(Object.values(o) as number[])
+    const out: Record<string, unknown> = {}
+    for (const [k, val] of Object.entries(o)) out[k] = await deserializeValueAsync(val, legacy)
+    return out
+  }
+  if (Array.isArray(v)) {
+    const out: unknown[] = []
+    for (const item of v) out.push(await deserializeValueAsync(item, legacy))
+    return out
+  }
+  return v
+}
+
+export async function dumpAll(): Promise<{ localStorage: Record<string, string>; idb: Record<string, DbDump> }> {
   const ls: Record<string, string> = {}
   for (let i = 0; i < localStorage.length; i++) {
     const k = localStorage.key(i)
-    if (k && k.startsWith(LS_PREFIX)) ls[k] = localStorage.getItem(k) ?? ''
+    if (k && isBackupKey(k)) ls[k] = localStorage.getItem(k) ?? ''
   }
-  const idb: Record<string, unknown> = {}
+  const idb: Record<string, DbDump> = {}
   if (!('indexedDB' in window)) return { localStorage: ls, idb }
-  const dbs = await indexedDB.databases()
-  for (const d of dbs) {
-    if (!d.name) continue
+  const metas = await indexedDB.databases()
+  for (const meta of metas) {
+    if (!meta.name) continue
     const db = await new Promise<IDBDatabase>((res, rej) => {
-      const r = indexedDB.open(d.name!)
+      const r = indexedDB.open(meta.name!)
       r.onsuccess = () => res(r.result)
       r.onerror = () => rej(r.error)
     })
-    const stores: Record<string, unknown> = {}
+    const stores: Record<string, StoreDump> = {}
     for (const sn of Array.from(db.objectStoreNames)) {
       const tx = db.transaction(sn, 'readonly')
       const os = tx.objectStore(sn)
@@ -54,124 +194,382 @@ export async function dumpAll(): Promise<{ localStorage: Record<string, string>;
         records: await Promise.all(vals.map(async (v, i) => [keys[i], await serializeValueAsync(v)] as [IDBValidKey, unknown]))
       }
     }
-    idb[d.name] = stores
+    idb[meta.name] = { version: meta.version ?? 1, stores }
     db.close()
   }
   return { localStorage: ls, idb }
 }
 
-const serializeValueAsync = async (v: unknown): Promise<unknown> => {
-  if (v instanceof Blob) return { __blob: true, type: v.type, b64: b64encode(await v.arrayBuffer()) }
-  if (v && typeof v === 'object' && !Array.isArray(v)) {
-    const out: Record<string, unknown> = {}
-    for (const [k, val] of Object.entries(v)) out[k] = await serializeValueAsync(val)
-    return out
-  }
-  if (Array.isArray(v)) {
-    const out: unknown[] = []
-    for (const item of v) out.push(await serializeValueAsync(item))
-    return out
-  }
-  return v
-}
-
-const deserializeValueAsync = async (v: unknown): Promise<unknown> => {
-  if (v && typeof v === 'object' && !Array.isArray(v)) {
-    const o = v as Record<string, unknown>
-    if (o.__blob === true && typeof o.b64 === 'string') return new Blob([b64decode(o.b64) as BlobPart], { type: String(o.type ?? 'application/octet-stream') })
-    const out: Record<string, unknown> = {}
-    for (const [k, val] of Object.entries(o)) out[k] = await deserializeValueAsync(val)
-    return out
-  }
-  if (Array.isArray(v)) {
-    const out: unknown[] = []
-    for (const item of v) out.push(await deserializeValueAsync(item))
-    return out
-  }
-  return v
-}
-
-export async function exportBackup(): Promise<Blob> {
-  const data = await dumpAll()
+async function buildBackupZip(data: { localStorage: Record<string, string>; idb: Record<string, DbDump> }, kind: 'global' | 'pre-import'): Promise<Blob> {
+  const manifest: BackupManifest = { format: BACKUP_FORMAT, version: BACKUP_VERSION, createdAt: Date.now(), kind, settingsComplete: true }
   return zipFiles([
+    { name: 'manifest.json', data: JSON.stringify(manifest) },
     { name: 'localStorage.json', data: JSON.stringify(data.localStorage) },
     { name: 'idb.json', data: JSON.stringify(data.idb) }
   ])
 }
 
+export async function exportBackup(): Promise<Blob> {
+  return buildBackupZip(await dumpAll(), 'global')
+}
+
+const downloadZip = (zip: Blob, filename: string): void => {
+  if (typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function' || typeof document === 'undefined') return
+  const a = document.createElement('a')
+  a.href = URL.createObjectURL(zip)
+  a.download = filename
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000)
+}
+
+export interface SnapshotInfo {
+  key: string
+  ts: number
+  sizeChars: number
+  kind: 'zip' | 'legacy'
+}
+
+export function listSnapshots(): SnapshotInfo[] {
+  const out: SnapshotInfo[] = []
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i)
+    if (!k || !k.startsWith(SNAPSHOT_PREFIX)) continue
+    const v = localStorage.getItem(k) ?? ''
+    const ts = Number(k.slice(SNAPSHOT_PREFIX.length))
+    out.push({ key: k, ts: Number.isFinite(ts) ? ts : 0, sizeChars: v.length, kind: v.startsWith('{') ? 'legacy' : 'zip' })
+  }
+  return out.sort((a, b) => b.ts - a.ts)
+}
+
+const pruneSnapshots = (): void => {
+  const keys = listSnapshots().slice(SNAPSHOT_KEEP).map((s) => s.key)
+  for (const k of keys) localStorage.removeItem(k)
+}
+
 export async function snapshotBeforeImport(): Promise<'localStorage' | 'download'> {
-  const data = await dumpAll()
-  const json = JSON.stringify(data)
-  const ts = Date.now()
-  if (json.length < 3_500_000) {
-    const keys = Object.keys(localStorage).filter((k) => k.startsWith(PREIMPORT_PREFIX)).sort()
-    for (const k of keys.slice(0, Math.max(0, keys.length - 1))) localStorage.removeItem(k)
-    localStorage.setItem(`${PREIMPORT_PREFIX}${ts}`, json)
-    return 'localStorage'
+  const zip = await buildBackupZip(await dumpAll(), 'pre-import')
+  const b64 = b64encode(await blobToU8(zip))
+  const key = `${SNAPSHOT_PREFIX}${Date.now()}`
+  if (b64.length < SNAPSHOT_LS_MAX_CHARS) {
+    try {
+      localStorage.setItem(key, b64)
+      if (localStorage.getItem(key) === b64) {
+        await parseBackup(new Blob([b64decode(b64) as unknown as BlobPart], { type: 'application/zip' }))
+        pruneSnapshots()
+        return 'localStorage'
+      }
+      localStorage.removeItem(key)
+    } catch {
+      try {
+        localStorage.removeItem(key)
+      } catch {
+        // ignore
+      }
+    }
   }
-  const zip = await zipFiles([
-    { name: 'localStorage.json', data: JSON.stringify(data.localStorage) },
-    { name: 'idb.json', data: json }
-  ])
-  if (typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function' && typeof document !== 'undefined') {
-    const a = document.createElement('a')
-    a.href = URL.createObjectURL(zip)
-    a.download = `skouar-avant-import-${new Date(ts).toISOString().replace(/[:T]/g, '-').slice(0, 16)}.zip`
-    a.click()
-    setTimeout(() => URL.revokeObjectURL(a.href), 5000)
-  }
+  downloadZip(zip, `skouar-avant-import-${new Date().toISOString().replace(/[:T]/g, '-').slice(0, 16)}.zip`)
   return 'download'
 }
 
-export async function importBackup(zip: Blob): Promise<{ ls: number; dbs: number }> {
-  const entries = await unzipFiles(zip)
+const normalizeIdb = (raw: unknown, legacy: boolean, warnings: string[]): Record<string, DbDump> => {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new BackupError('idb.json malformé (objet attendu)')
+  const out: Record<string, DbDump> = {}
+  for (const [name, val] of Object.entries(raw as Record<string, unknown>)) {
+    if (!val || typeof val !== 'object' || Array.isArray(val)) throw new BackupError(`base « ${name} » malformée dans idb.json`)
+    let stores: Record<string, StoreDump>
+    let version = 1
+    const v = val as Record<string, unknown>
+    if (v.stores && typeof v.stores === 'object' && !Array.isArray(v.stores)) {
+      stores = v.stores as Record<string, StoreDump>
+      version = typeof v.version === 'number' ? v.version : 1
+    } else {
+      stores = v as Record<string, StoreDump>
+      if (legacy) warnings.push(`archive v1 : base « ${name} » lue sans version de schéma (v1 supposée)`)
+    }
+    const normStores: Record<string, StoreDump> = {}
+    for (const [sn, meta] of Object.entries(stores)) {
+      const m = meta as Partial<StoreDump>
+      if (!m || typeof m !== 'object' || !Array.isArray(m.records)) throw new BackupError(`store « ${sn} » de « ${name} » malformé (records attendu)`)
+      normStores[sn] = { keyPath: (m.keyPath ?? null) as IDBValidKey | null, autoIncrement: !!m.autoIncrement, records: m.records as [IDBValidKey, unknown][] }
+    }
+    out[name] = { version, stores: normStores }
+  }
+  return out
+}
+
+export async function parseBackup(zip: Blob): Promise<ParsedBackup> {
+  let entries
+  try {
+    entries = await unzipFiles(zip)
+  } catch (e) {
+    throw new BackupError(`ZIP illisible (${e instanceof Error ? e.message : 'archive corrompue'})`)
+  }
+  const manifestEntry = entries.find((e) => e.name === 'manifest.json')
   const lsEntry = entries.find((e) => e.name === 'localStorage.json')
-  let ls = 0
-  if (lsEntry) {
-    const parsed = JSON.parse(entryText(lsEntry)) as Record<string, string>
-    for (const [k, v] of Object.entries(parsed)) {
-      if (k.startsWith(LS_PREFIX)) {
-        localStorage.setItem(k, v)
-        ls++
+  const idbEntry = entries.find((e) => e.name === 'idb.json')
+  let manifest: BackupManifest
+  let legacy = false
+  const warnings: string[] = []
+  if (manifestEntry) {
+    let m: Record<string, unknown>
+    try {
+      m = JSON.parse(entryText(manifestEntry))
+    } catch {
+      throw new BackupError('manifest.json illisible')
+    }
+    if (m.format !== BACKUP_FORMAT) {
+      throw new BackupError(
+        `archive non reconnue (format « ${String(m.format ?? m.app ?? '?')} ») : ce n'est pas une sauvegarde globale Skouar — les exports d'appli se restaurent dans leur appli`
+      )
+    }
+    const version = Number(m.version ?? 1)
+    if (version > BACKUP_VERSION) throw new BackupError(`version d'archive non supportée (${version} > ${BACKUP_VERSION})`)
+    manifest = { format: BACKUP_FORMAT, version, createdAt: Number(m.createdAt ?? 0), kind: (m.kind as BackupManifest['kind']) ?? 'global', settingsComplete: m.settingsComplete === true }
+    if (version === 1) legacy = true
+  } else if (!lsEntry || !idbEntry) {
+    throw new BackupError('archive incomplète : localStorage.json ou idb.json absent')
+  } else {
+    legacy = true
+    manifest = { format: BACKUP_FORMAT, version: 1, createdAt: 0, kind: 'legacy', settingsComplete: false }
+    warnings.push('archive ancienne (v1, sans manifest) : les réglages seront fusionnés (clés absentes conservées), les Uint8Array dégradés sont récupérés quand c’est possible')
+  }
+  if (!lsEntry || !idbEntry) throw new BackupError('archive incomplète : localStorage.json ou idb.json absent')
+  let lsRaw: unknown
+  let idbRaw: unknown
+  try {
+    lsRaw = JSON.parse(entryText(lsEntry))
+    idbRaw = JSON.parse(entryText(idbEntry))
+  } catch {
+    throw new BackupError('localStorage.json ou idb.json illisible (JSON invalide)')
+  }
+  if (!lsRaw || typeof lsRaw !== 'object' || Array.isArray(lsRaw)) throw new BackupError('localStorage.json malformé (objet attendu)')
+  const localStorage: Record<string, string> = {}
+  for (const [k, v] of Object.entries(lsRaw as Record<string, unknown>)) {
+    if (typeof v === 'string' && isBackupKey(k)) localStorage[k] = v
+  }
+  const idb = normalizeIdb(idbRaw, legacy, warnings)
+  return { manifest, localStorage, idb, warnings }
+}
+
+const appIdOfDb = (name: string): string | null => {
+  for (const [appId, dbName] of Object.entries(APP_DB_MAP)) if (dbName === name) return appId
+  return null
+}
+
+const currentBackupKeys = (): Record<string, string> => {
+  const cur: Record<string, string> = {}
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i)
+    if (k && isBackupKey(k)) cur[k] = localStorage.getItem(k) ?? ''
+  }
+  return cur
+}
+
+export async function planRestore(source: Blob): Promise<RestorePlan> {
+  const parsed = await parseBackup(source)
+  const cur = currentBackupKeys()
+  const arch = parsed.localStorage
+  const add: string[] = []
+  const modify: string[] = []
+  const remove: string[] = []
+  for (const k of Object.keys(arch)) {
+    if (!(k in cur)) add.push(k)
+    else if (cur[k] !== arch[k]) modify.push(k)
+  }
+  const complete = parsed.manifest.settingsComplete
+  if (complete) for (const k of Object.keys(cur)) if (!(k in arch)) remove.push(k)
+  const settings: SettingsPlan = { mode: complete ? 'replace' : 'merge', complete, add, modify, remove }
+  const dbs: DbPlan[] = Object.entries(parsed.idb).map(([name, d]) => ({
+    name,
+    appId: appIdOfDb(name),
+    version: d.version,
+    stores: Object.keys(d.stores).length,
+    records: Object.values(d.stores).reduce((n, s) => n + s.records.length, 0)
+  }))
+  const signature = JSON.stringify({ s: [add, modify, remove, complete], d: dbs.map((d) => [d.name, d.records]) })
+  return { manifest: parsed.manifest, settings, dbs, warnings: parsed.warnings, parsed, signature }
+}
+
+export async function planRestoreSnapshot(key: string): Promise<RestorePlan> {
+  const v = localStorage.getItem(key)
+  if (!v) throw new BackupError('snapshot introuvable (clé supprimée entre-temps)')
+  if (v.startsWith('{')) {
+    const raw = JSON.parse(v) as { localStorage?: Record<string, string>; idb?: unknown }
+    const warnings = ['snapshot local ancien (JSON brut) : réglages fusionnés, clés absentes conservées']
+    const idb = normalizeIdb(raw.idb ?? {}, true, warnings)
+    const ls: Record<string, string> = {}
+    for (const [k, val] of Object.entries(raw.localStorage ?? {})) if (typeof val === 'string' && isBackupKey(k)) ls[k] = val
+    const parsed: ParsedBackup = { manifest: { format: BACKUP_FORMAT, version: 1, createdAt: Number(key.slice(SNAPSHOT_PREFIX.length)) || 0, kind: 'legacy', settingsComplete: false }, localStorage: ls, idb, warnings }
+    return buildPlanFromParsed(parsed)
+  }
+  const blob = new Blob([b64decode(v) as BlobPart], { type: 'application/zip' })
+  return planRestore(blob)
+}
+
+const buildPlanFromParsed = (parsed: ParsedBackup): RestorePlan => {
+  const cur = currentBackupKeys()
+  const arch = parsed.localStorage
+  const add: string[] = []
+  const modify: string[] = []
+  const remove: string[] = []
+  for (const k of Object.keys(arch)) {
+    if (!(k in cur)) add.push(k)
+    else if (cur[k] !== arch[k]) modify.push(k)
+  }
+  const complete = parsed.manifest.settingsComplete
+  if (complete) for (const k of Object.keys(cur)) if (!(k in arch)) remove.push(k)
+  const settings: SettingsPlan = { mode: complete ? 'replace' : 'merge', complete, add, modify, remove }
+  const dbs: DbPlan[] = Object.entries(parsed.idb).map(([name, d]) => ({
+    name,
+    appId: appIdOfDb(name),
+    version: d.version,
+    stores: Object.keys(d.stores).length,
+    records: Object.values(d.stores).reduce((n, s) => n + s.records.length, 0)
+  }))
+  const signature = JSON.stringify({ s: [add, modify, remove, complete], d: dbs.map((d) => [d.name, d.records]) })
+  return { manifest: parsed.manifest, settings, dbs, warnings: parsed.warnings, parsed, signature }
+}
+
+const openRaw = (name: string, version: number, stores: Record<string, StoreDump>): Promise<IDBDatabase> =>
+  new Promise((res, rej) => {
+    const r = indexedDB.open(name, version)
+    r.onupgradeneeded = () => {
+      const d = r.result
+      for (const [sn, meta] of Object.entries(stores)) {
+        if (!d.objectStoreNames.contains(sn)) d.createObjectStore(sn, { keyPath: (meta.keyPath ?? undefined) as string | string[] | null | undefined, autoIncrement: meta.autoIncrement })
       }
     }
+    r.onsuccess = () => res(r.result)
+    r.onerror = () => rej(r.error)
+    r.onblocked = () => rej(new BackupError(`ouverture de « ${name} » bloquée par une connexion ouverte`))
+  })
+
+export async function executeRestore(plan: RestorePlan, opts: { deleteTimeoutMs?: number } = {}): Promise<RestoreReport> {
+  const legacy = plan.parsed.manifest.version < BACKUP_VERSION
+  const journalKey = `${JOURNAL_PREFIX}${Date.now()}`
+  localStorage.setItem(journalKey, JSON.stringify({ at: Date.now(), kind: plan.manifest.kind, settings: plan.settings, dbs: plan.dbs.map((d) => d.name) }))
+
+  const errors: string[] = []
+  const sp = plan.settings
+  try {
+    for (const k of sp.remove) localStorage.removeItem(k)
+    for (const k of sp.add) localStorage.setItem(k, plan.parsed.localStorage[k])
+    for (const k of sp.modify) localStorage.setItem(k, plan.parsed.localStorage[k])
+  } catch (e) {
+    errors.push(errMsg(e))
   }
-  const idbEntry = entries.find((e) => e.name === 'idb.json')
-  let dbs = 0
-  if (idbEntry && 'indexedDB' in window) {
-    const parsed = JSON.parse(entryText(idbEntry)) as Record<string, Record<string, { keyPath: IDBValidKey | null; autoIncrement: boolean; records: [IDBValidKey, unknown][] }>>
-    for (const [dbName, stores] of Object.entries(parsed)) {
-      const deleted = await deleteDatabaseSafe(dbName)
-      if (!deleted) {
-        throw new Error(`suppression de « ${dbName} » bloquée (connexion ouverte) — import interrompu, données actuelles intactes`)
+
+  const dbResults: RestoreReport['dbs'] = []
+  if ('indexedDB' in window) {
+    const metas = await indexedDB.databases()
+    for (const dp of plan.dbs) {
+      const dump = plan.parsed.idb[dp.name]
+      if (isDeletePending(dp.name)) {
+        dbResults.push({ name: dp.name, state: 'blocked', error: 'suppression déjà en cours pour cette base' })
+        continue
       }
-      const db = await new Promise<IDBDatabase>((res, rej) => {
-        const r = indexedDB.open(dbName, 1)
-        r.onupgradeneeded = () => {
-          const d = r.result
-          for (const [sn, meta] of Object.entries(stores)) {
-            if (!d.objectStoreNames.contains(sn)) d.createObjectStore(sn, { keyPath: (meta.keyPath ?? undefined) as string | string[] | null | undefined, autoIncrement: meta.autoIncrement })
+      let dbh: IDBDatabase | null = null
+      try {
+        closeAllDbs()
+        const prepared: Record<string, { keyPath: IDBValidKey | null; records: [IDBValidKey, unknown][] }> = {}
+        for (const [sn, meta] of Object.entries(dump.stores)) {
+          const recs: [IDBValidKey, unknown][] = []
+          for (const [key, val] of meta.records) recs.push([key, await deserializeValueAsync(val, legacy)])
+          prepared[sn] = { keyPath: (meta.keyPath ?? null) as IDBValidKey | null, records: recs }
+        }
+        const cur = metas.find((m) => m.name === dp.name)
+        const openVersion = Math.max(cur?.version ?? 0, dump.version, 1)
+        dbh = await openRaw(dp.name, openVersion, dump.stores)
+        if (Object.keys(dump.stores).some((sn) => !dbh!.objectStoreNames.contains(sn))) {
+          const nv = dbh.version + 1
+          dbh.close()
+          dbh = await openRaw(dp.name, nv, dump.stores)
+        }
+        let needRebuild = false
+        const existing: string[] = Array.from(dbh.objectStoreNames)
+        for (const [sn, meta] of Object.entries(dump.stores)) {
+          if (!existing.includes(sn)) continue
+          const kp = dbh.transaction(sn, 'readonly').objectStore(sn).keyPath
+          if (JSON.stringify(kp ?? null) !== JSON.stringify(meta.keyPath ?? null)) needRebuild = true
+        }
+        if (!needRebuild) {
+          const allStores = Array.from(new Set([...existing, ...Object.keys(dump.stores)]))
+          const tx = dbh.transaction(allStores, 'readwrite')
+          for (const sn of allStores) {
+            const os = tx.objectStore(sn)
+            os.clear()
+            const prep = prepared[sn]
+            if (prep) for (const [key, v] of prep.records) { if (prep.keyPath == null) os.put(v, key); else os.put(v) }
+          }
+          await new Promise<void>((res, rej) => {
+            tx.oncomplete = () => res()
+            tx.onerror = () => rej(tx.error ?? new Error('transaction interrompue'))
+            tx.onabort = () => rej(tx.error ?? new Error('transaction annulée'))
+          })
+          dbh.close()
+          dbh = null
+          dbResults.push({ name: dp.name, state: 'restored' })
+        } else {
+          dbh.close()
+          dbh = null
+          const h = deleteDatabaseSafe(dp.name, opts.deleteTimeoutMs ?? 8000)
+          const st = await h.promise
+          if (st === 'deleted') {
+            const db2 = await openRaw(dp.name, Math.max(dump.version, 1), dump.stores)
+            const names = Object.keys(dump.stores)
+            const tx = db2.transaction(names, 'readwrite')
+            for (const [sn, prep] of Object.entries(prepared)) {
+              const os = tx.objectStore(sn)
+              for (const [key, v] of prep.records) { if (prep.keyPath == null) os.put(v, key); else os.put(v) }
+            }
+            await new Promise<void>((res, rej) => {
+              tx.oncomplete = () => res()
+              tx.onerror = () => rej(tx.error ?? new Error('transaction interrompue'))
+              tx.onabort = () => rej(tx.error ?? new Error('transaction annulée'))
+            })
+            db2.close()
+            dbResults.push({ name: dp.name, state: 'restored' })
+          } else if (st === 'pending') {
+            dbResults.push({ name: dp.name, state: 'blocked', error: `suppression en attente${h.wasBlocked() ? ' (autre onglet ouvert)' : ''} — copie de secours conservée, reprise manuelle via Réglages` })
+          } else {
+            dbResults.push({ name: dp.name, state: 'failed', error: 'suppression refusée par IndexedDB' })
           }
         }
-        r.onsuccess = () => res(r.result)
-        r.onerror = () => rej(r.error)
-      })
-      for (const [sn, meta] of Object.entries(stores)) {
-        const tx = db.transaction(sn, 'readwrite')
-        const os = tx.objectStore(sn)
-        for (const [key, val] of meta.records) {
-          const v = await deserializeValueAsync(val)
-          if (meta.keyPath == null) os.put(v, key)
-          else os.put(v)
+      } catch (e) {
+        if (dbh) {
+          try {
+            dbh.close()
+          } catch {
+            // ignore
+          }
         }
-        await new Promise<void>((res, rej) => {
-          tx.oncomplete = () => res()
-          tx.onerror = () => rej(tx.error)
-        })
+        dbResults.push({ name: dp.name, state: 'failed', error: errMsg(e) })
       }
-      db.close()
-      dbs++
     }
   }
-  return { ls, dbs }
+
+  const report: RestoreReport = { settings: { ...sp, errors }, dbs: dbResults, journalKey }
+  const failed = dbResults.filter((d) => d.state !== 'restored')
+  if (errors.length || failed.length) {
+    const applied = dbResults.filter((d) => d.state === 'restored').map((d) => d.name)
+    throw new RestoreError(
+      report,
+      `restauration partielle : ${applied.length ? `appliquée pour ${applied.join(', ')}` : 'aucune base appliquée'}${
+        failed.length ? `, échouée pour ${failed.map((d) => d.name).join(', ')}` : ''
+      }${errors.length ? ', réglages en erreur' : ''} — copie de secours disponible dans Réglages → Sauvegardes et restauration (${journalKey})`
+    )
+  }
+  return report
+}
+
+export async function importBackup(zip: Blob): Promise<{ ls: number; dbs: number }> {
+  const plan = await planRestore(zip)
+  const report = await executeRestore(plan)
+  return { ls: report.settings.add.length + report.settings.modify.length, dbs: report.dbs.filter((d) => d.state === 'restored').length }
+}
+
+export async function restoreSnapshot(key: string): Promise<{ ls: number; dbs: number }> {
+  const plan = await planRestoreSnapshot(key)
+  const report = await executeRestore(plan)
+  return { ls: report.settings.add.length + report.settings.modify.length, dbs: report.dbs.filter((d) => d.state === 'restored').length }
 }

@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { exportBackup, importBackup, snapshotBeforeImport } from './backup'
+import { exportBackup, listSnapshots, planRestore, planRestoreSnapshot, executeRestore, snapshotBeforeImport, SNAPSHOT_PREFIX, type RestorePlan, type SnapshotInfo } from './backup'
 import { APP_DB_MAP, deleteDatabaseSafe } from './db'
 import { notify } from './notify'
 import { useDismiss } from './useDismiss'
 import { applyTheme, getTheme, type ThemeChoice } from './ThemeButton'
+import { apps } from '../apps/registry'
 
 export const SETTINGS_EVENT = 'skouar:settings'
 const KEY = 'skouar:settings'
@@ -51,6 +52,9 @@ export default function SettingsButton({ appId, appName, panel }: Props) {
   const [tab, setTab] = useState<'global' | 'app'>('global')
   const [armedBackup, setArmedBackup] = useState(false)
   const backupRef = useRef<HTMLInputElement>(null)
+  const [snapshots, setSnapshots] = useState<SnapshotInfo[]>([])
+  const [preview, setPreview] = useState<{ plan: RestorePlan; source: string; snapshotKey?: string; file?: File } | null>(null)
+  const [busy, setBusy] = useState(false)
 
   useDismiss('settings', open, () => setOpen(false))
 
@@ -60,6 +64,8 @@ export default function SettingsButton({ appId, appName, panel }: Props) {
     setArmed(false)
     setTab('global')
     setArmedBackup(false)
+    setPreview(null)
+    setSnapshots(listSnapshots())
   }, [open, appId])
 
   const choose = (t: ThemeChoice): void => {
@@ -73,16 +79,97 @@ export default function SettingsButton({ appId, appName, panel }: Props) {
       setArmed(true)
       return
     }
-    localStorage.removeItem(KEY)
     const name = APP_DB_MAP[appId]
-    if (name) {
-      await deleteDatabaseSafe(name)
+    const clearAppKeys = (): void => {
+      const all = loadAllSettings()
+      if (all.apps[appId]) {
+        delete all.apps[appId]
+        localStorage.setItem(KEY, JSON.stringify(all))
+      }
+      for (let i = localStorage.length - 1; i >= 0; i--) {
+        const k = localStorage.key(i)
+        if (k && k.startsWith(`skouar:${appId}`)) localStorage.removeItem(k)
+      }
     }
-    for (let i = localStorage.length - 1; i >= 0; i--) {
-      const k = localStorage.key(i)
-      if (k && k.startsWith(`skouar:${appId}`)) localStorage.removeItem(k)
+    if (!name) {
+      clearAppKeys()
+      location.reload()
+      return
     }
-    location.reload()
+    const h = deleteDatabaseSafe(name)
+    const st = await h.promise
+    if (st === 'deleted') {
+      clearAppKeys()
+      notify(`Données de ${appName ?? appId} effacées 🗑`)
+      setTimeout(() => location.reload(), 600)
+    } else if (st === 'failed') {
+      notify(`Échec de la suppression de « ${name} » — réglages conservés`)
+      setArmed(false)
+    } else {
+      notify(`Suppression toujours en attente${h.wasBlocked() ? ' — un autre onglet bloque l’opération' : ''}…`)
+      h.onSettled((s2) => {
+        if (s2 === 'deleted') {
+          clearAppKeys()
+          notify(`Suppression terminée — données de ${appName ?? appId} effacées 🗑`)
+          setTimeout(() => location.reload(), 600)
+        } else {
+          notify('Suppression échouée — réglages conservés')
+        }
+      })
+    }
+  }
+
+  const openPreviewZip = async (f: File): Promise<void> => {
+    try {
+      const plan = await planRestore(f)
+      setPreview({ plan, source: f.name, file: f })
+    } catch (e) {
+      notify(e instanceof Error ? e.message : 'Archive illisible')
+    }
+  }
+
+  const openPreviewSnapshot = async (key: string): Promise<void> => {
+    try {
+      const plan = await planRestoreSnapshot(key)
+      const ts = plan.manifest.createdAt || Number(key.slice(SNAPSHOT_PREFIX.length)) || Date.now()
+      setPreview({ plan, source: `snapshot local du ${new Date(ts).toLocaleString('fr-FR')}`, snapshotKey: key })
+    } catch (e) {
+      notify(e instanceof Error ? e.message : 'Snapshot illisible')
+    }
+  }
+
+  const confirmRestore = async (): Promise<void> => {
+    if (!preview || busy) return
+    setBusy(true)
+    try {
+      let how: 'localStorage' | 'download'
+      try {
+        how = await snapshotBeforeImport()
+      } catch {
+        notify('Copie de secours impossible — restauration annulée, aucune donnée modifiée')
+        setBusy(false)
+        setPreview(null)
+        return
+      }
+      const replan = preview.snapshotKey ? await planRestoreSnapshot(preview.snapshotKey) : await planRestore(preview.file!)
+      if (replan.signature !== preview.plan.signature) {
+        setPreview({ ...preview, plan: replan })
+        notify(`L’état local a changé depuis l’aperçu (copie de secours ${how === 'localStorage' ? 'enregistrée' : 'téléchargée'}) — vérifie l’aperçu et confirme à nouveau`)
+        setBusy(false)
+        return
+      }
+      const report = await executeRestore(replan)
+      setSnapshots(listSnapshots())
+      const sp = report.settings
+      notify(
+        `Restauration appliquée : +${sp.add.length} / ~${sp.modify.length} / −${sp.remove.length} réglage(s) (${sp.mode === 'replace' ? 'remplacer' : 'fusionner'}), ${report.dbs.length} base(s) — rechargement…`
+      )
+      setTimeout(() => location.reload(), 900)
+    } catch (e) {
+      notify(e instanceof Error ? e.message : 'Restauration interrompue — copie de secours disponible dans cette liste')
+      setSnapshots(listSnapshots())
+      setBusy(false)
+    }
   }
 
   const doExport = async (): Promise<void> => {
@@ -100,15 +187,7 @@ export default function SettingsButton({ appId, appName, panel }: Props) {
   }
 
   const doImport = async (f: File): Promise<void> => {
-    try {
-      const how = await snapshotBeforeImport()
-      notify(how === 'localStorage' ? 'Sauvegarde de sécurité enregistrée avant import' : 'Sauvegarde de sécurité téléchargée (ZIP) avant import')
-      const r = await importBackup(f)
-      notify(`Sauvegarde importée : ${r.ls} réglage(s), ${r.dbs} base(s) — rechargement…`)
-      setTimeout(() => location.reload(), 900)
-    } catch (e) {
-      notify(`Import interrompu (${e instanceof Error ? e.message : 'ZIP illisible'}) — vos données actuelles sont intactes, une sauvegarde de sécurité a été faite avant`)
-    }
+    await openPreviewZip(f)
   }
 
   return (
@@ -202,6 +281,24 @@ export default function SettingsButton({ appId, appName, panel }: Props) {
               <button className="db-btn" onClick={() => location.reload()}>
                 🔄 Recharger l'application
               </button>
+              <div className="settings-sep" />
+              <h3>🛟 Sauvegardes et restauration</h3>
+              {snapshots.length === 0 && (
+                <p className="settings-muted">Aucune sauvegarde de sécurité locale pour l'instant — une copie est créée automatiquement avant chaque import.</p>
+              )}
+              {snapshots.map((sn) => (
+                <div key={sn.key} className="settings-row">
+                  <span>
+                    {new Date(sn.ts).toLocaleString('fr-FR')} — {Math.max(1, Math.round(sn.sizeChars / 1024))} Ko{sn.kind === 'legacy' ? ' (ancien format, fusion)' : ''}
+                  </span>
+                  <button type="button" className="db-btn" aria-label={`Aperçu du snapshot du ${new Date(sn.ts).toLocaleString('fr-FR')}`} onClick={() => void openPreviewSnapshot(sn.key)}>
+                    Aperçu
+                  </button>
+                </div>
+              ))}
+              <p className="settings-muted">
+                Les grosses sauvegardes de secours sont téléchargées en ZIP : réimporte-les via « Importer une sauvegarde (ZIP) » ci-dessus (le téléchargement lancé ne confirme pas que le fichier est conservé — vérifie-le avant de confirmer).
+              </p>
             </section>
             )}
             {tab === 'app' && appId && (
@@ -213,6 +310,46 @@ export default function SettingsButton({ appId, appName, panel }: Props) {
                 </button>
               </section>
             )}
+          </div>
+        </div>
+      )}
+      {preview && (
+        <div className="settings-modal" role="dialog" aria-label={`Aperçu avant restauration — ${preview.source}`}>
+          <div className="settings-head">
+            <strong>Aperçu avant restauration — {preview.source}</strong>
+            <button className="db-btn" aria-label="Annuler la restauration" onClick={() => setPreview(null)}>
+              ✕
+            </button>
+          </div>
+          <div className="settings-body">
+            <p className="settings-muted">Validation effectuée, aucune donnée modifiée pour l'instant. Une copie de secours de l'état actuel sera créée à la confirmation.</p>
+            <p>
+              <b>Réglages :</b> mode <b>{preview.plan.settings.mode === 'replace' ? 'remplacer' : 'fusionner'}</b> — +{preview.plan.settings.add.length} ajouté(s), ~{preview.plan.settings.modify.length} modifié(s), −{preview.plan.settings.remove.length} supprimé(s)
+              {preview.plan.settings.mode === 'merge' && ' (archive ancienne : les clés absentes sont conservées)'}
+            </p>
+            <p>
+              <b>Bases ({preview.plan.dbs.length}) :</b>
+            </p>
+            <ul>
+              {preview.plan.dbs.map((d) => (
+                <li key={d.name}>
+                  {d.appId ? apps.find((a) => a.id === d.appId)?.name ?? d.appId : d.name} ({d.name}) — {d.records} enregistrement(s), {d.stores} table(s), schéma v{d.version}
+                </li>
+              ))}
+            </ul>
+            {preview.plan.warnings.map((w) => (
+              <p key={w} className="settings-muted">
+                ⚠️ {w}
+              </p>
+            ))}
+            <div className="settings-row">
+              <button type="button" className="db-btn danger" aria-label="Confirmer la restauration" disabled={busy} onClick={() => void confirmRestore()}>
+                Confirmer la restauration
+              </button>
+              <button type="button" className="db-btn" aria-label="Annuler la restauration (aucune modification)" onClick={() => setPreview(null)}>
+                Annuler
+              </button>
+            </div>
           </div>
         </div>
       )}

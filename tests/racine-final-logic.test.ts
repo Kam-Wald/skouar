@@ -34,16 +34,17 @@ describe('racine — rapports + export/import (CDC §13/§17, logique)', () => {
   })
 
   it('rapportMensuel : compte/ moyennes du mois courant', () => {
-    const now = Date.now()
+    const d = new Date()
+    const mid = new Date(d.getFullYear(), d.getMonth(), 15, 12, 0, 0, 0).getTime()
     const events: HealthEvent[] = [
-      makeEvent('crise', now, { intensity: 7 }),
-      makeEvent('moral', now, { level: 4 }),
-      makeEvent('moral', now - DAY, { level: 2 }),
-      makeEvent('energie', now, { level: 5 }),
-      makeEvent('sommeil', now, { coucher: '23:00', reveil: '07:00', qualite: 3 }),
-      makeEvent('note', now - 40 * DAY, {})
+      makeEvent('crise', mid, { intensity: 7 }),
+      makeEvent('moral', mid, { level: 4 }),
+      makeEvent('moral', mid - DAY, { level: 2 }),
+      makeEvent('energie', mid, { level: 5 }),
+      makeEvent('sommeil', mid, { coucher: '23:00', reveil: '07:00', qualite: 3 }),
+      makeEvent('note', mid - 40 * DAY, {})
     ]
-    const r = rapportMensuel(events, now)
+    const r = rapportMensuel(events, mid)
     expect(r.nbCrises).toBe(1)
     expect(r.avgMoral).toBe(3)
     expect(r.avgEnergie).toBe(5)

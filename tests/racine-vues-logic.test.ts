@@ -27,9 +27,10 @@ describe('racine — journal/calendrier/courbes (CDC §12/§14, logique)', () =>
   it('monthGrid : 42 cases, lundi en tête, marqueurs crise/cycle/saisie, inMonth', () => {
     const y = new Date().getFullYear()
     const m = new Date().getMonth()
+    const cycleDay = startOfDay(new Date(y, m, 8).getTime())
     const events = [
       makeEvent('crise', startOfDay(Date.now()), { intensity: 5 }),
-      makeEvent('cycle', startOfDay(Date.now()) - 2 * DAY, { debut: 0, fin: 1 })
+      makeEvent('cycle', cycleDay, { debut: 0, fin: 1 })
     ]
     const cells = monthGrid(y, m, events)
     expect(cells.length).toBe(42)
@@ -38,7 +39,7 @@ describe('racine — journal/calendrier/courbes (CDC §12/§14, logique)', () =>
     const todayCell = cells.find((c) => c.start === startOfDay(Date.now()))!
     expect(todayCell.hasCrise).toBe(true)
     expect(todayCell.hasAny).toBe(true)
-    const cycleCell = cells.find((c) => c.start === startOfDay(Date.now()) - 2 * DAY)!
+    const cycleCell = cells.find((c) => c.start === cycleDay)!
     expect(cycleCell.hasCycle).toBe(true)
     expect(cells.filter((c) => c.inMonth).length).toBe(new Date(y, m + 1, 0).getDate())
     expect(cells.some((c) => !c.hasAny)).toBe(true)
