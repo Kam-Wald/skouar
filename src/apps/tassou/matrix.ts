@@ -259,6 +259,7 @@ export interface Caps {
   webpEncode: boolean
   avifDecode: boolean
   mp3Encode: boolean
+  oggEncode: boolean
   heicDecode: boolean
   compressionStream: boolean
 }
@@ -267,6 +268,7 @@ export const DEFAULT_CAPS: Caps = {
   webpEncode: true,
   avifDecode: false,
   mp3Encode: false,
+  oggEncode: false,
   heicDecode: false,
   compressionStream: true
 }
@@ -286,9 +288,11 @@ export function matrixFor(det: Detection, caps: Caps = DEFAULT_CAPS): MatrixResu
     if (t.id === 'webp' && !caps.webpEncode) unavailable.push('WebP (encodage indisponible sur cet appareil)')
     if (det.format === 'avif' && !caps.avifDecode) unavailable.push('AVIF (décodage indisponible sur cet appareil)')
     if (t.id === 'mp3' && !caps.mp3Encode) unavailable.push('MP3 (encodage indisponible sur cet appareil)')
+    if (t.id === 'ogg' && !caps.oggEncode) unavailable.push('OGG (encodage indisponible sur cet appareil — v2)')
     if (det.format === 'heic' && !caps.heicDecode) unavailable.push('HEIC (décodeur indisponible sur cet appareil)')
     if (t.id === 'webp' && !caps.webpEncode) return false
     if (t.id === 'mp3' && !caps.mp3Encode) return false
+    if (t.id === 'ogg' && !caps.oggEncode) return false
     return true
   })
   if (det.format === 'avif' && !caps.avifDecode) return { source, targets: [], unavailable: [...unavailable, 'AVIF (décodage indisponible sur cet appareil)'] }
