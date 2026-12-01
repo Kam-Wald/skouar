@@ -22,7 +22,7 @@ Tes données restent sur ton appareil (IndexedDB + localStorage).
 | Taol 🧮 | · tableur | en reconstruction |
 | Fichorama 👢 | · fiches & notation | squelette en place (CDC : `docs/cdc-fichorama.md`) |
 | Salveto 🩺 | · santé & humeur (desktop-only) | en reconstruction |
-| Tres ✏️ | · dessin & vectoriel | bientôt |
+| Tres ✏️ | · dessin & moodboard | en place — croquis immédiat (crayon à pression, formes, texte, calques, undo/redo), planches d'inspiration, pistes + calques d'étude, exports PNG/SVG/PDF et paquet projet `.tres.zip` ; hors ligne |
 | Tassou 🗜️ | · conversion & compression | en place — images (JPEG/PNG/WebP/BMP/GIF/SVG/HEIC/AVIF), audio (WAV/MP3), TXT/MD/HTML/CSV/JSON, PDF→images, ZIP/TAR/GZ ; hors ligne |
 | Klevet 🎤 | · audio | bientôt |
 

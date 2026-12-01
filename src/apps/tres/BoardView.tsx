@@ -35,6 +35,7 @@ interface Props {
   boardId: string
   settings: TresSettings
   onSettings: (patch: Partial<TresSettings>) => void
+  readOnly?: boolean
 }
 
 interface DragState {
@@ -47,7 +48,7 @@ interface DragState {
   lasso?: Vec[]
 }
 
-export default function BoardView({ projectId, boardId, settings, onSettings }: Props) {
+export default function BoardView({ projectId, boardId, settings, onSettings, readOnly = false }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const wrapRef = useRef<HTMLDivElement>(null)
   const fileRef = useRef<HTMLInputElement>(null)
@@ -73,6 +74,7 @@ export default function BoardView({ projectId, boardId, settings, onSettings }: 
   const saveTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
 
   const persist = useCallback((b: Board) => {
+    if (readOnly) return
     setSaveState('saving')
     if (saveTimer.current) clearTimeout(saveTimer.current)
     saveTimer.current = setTimeout(() => {
@@ -80,7 +82,7 @@ export default function BoardView({ projectId, boardId, settings, onSettings }: 
         .then(() => setSaveState('saved'))
         .catch(() => setSaveState('error'))
     }, 400)
-  }, [projectId])
+  }, [projectId, readOnly])
 
   const apply = useCallback((next: Board) => {
     setBoard(next)
@@ -146,6 +148,7 @@ export default function BoardView({ projectId, boardId, settings, onSettings }: 
     const onKey = (e: KeyboardEvent): void => {
       const t = e.target as HTMLElement | null
       if (t && t.closest('input, textarea, select, [contenteditable="true"]')) return
+      if (readOnly) return
       if (e.key === 'Delete' || e.key === 'Backspace') {
         if (selRef.current.size && boardRef.current) {
           e.preventDefault()
@@ -161,7 +164,7 @@ export default function BoardView({ projectId, boardId, settings, onSettings }: 
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [apply])
+  }, [apply, readOnly])
 
   const toLocal = (e: { clientX: number; clientY: number }): Vec => {
     const canvas = canvasRef.current!
@@ -256,6 +259,7 @@ export default function BoardView({ projectId, boardId, settings, onSettings }: 
       dragRef.current = { mode: 'pan', start: { x: e.clientX, y: e.clientY }, last: { x: e.clientX, y: e.clientY } }
       return
     }
+    if (readOnly) return
     const hit = topItemAt(b, p)
     if (hit && !hit.locked) {
       let sel = selRef.current
@@ -382,6 +386,7 @@ export default function BoardView({ projectId, boardId, settings, onSettings }: 
 
   const onDrop = (e: React.DragEvent): void => {
     e.preventDefault()
+    if (readOnly) return
     if (e.dataTransfer.files?.length) void addFiles(e.dataTransfer.files)
   }
 
@@ -485,33 +490,34 @@ export default function BoardView({ projectId, boardId, settings, onSettings }: 
 
   return (
     <section className="tres-view">
+      {readOnly && <p className="tres-readonly" role="status">Lecture seule — ce projet est en cours d'édition dans un autre onglet.</p>}
       <div className="tres-toolbar" role="toolbar" aria-label="Outils de la planche">
-        <button type="button" className="tres-mini" onClick={() => fileRef.current?.click()} title="Ajouter des images locales (ou glisser-déposer / coller)">
+        <button type="button" className="tres-mini" disabled={readOnly} onClick={() => fileRef.current?.click()} title="Ajouter des images locales (ou glisser-déposer / coller)">
           🖼️ Image
         </button>
         <input ref={fileRef} type="file" accept="image/*" multiple className="tres-hidden" aria-label="Parcourir des images" onChange={(e) => { void addFiles(e.target.files ?? []); e.target.value = '' }} />
-        <button type="button" className="tres-mini" onClick={addNote}>📝 Note</button>
-        <button type="button" className="tres-mini" onClick={addRef}>🔖 Référence</button>
-        <button type="button" className="tres-mini" onClick={addSwatch}>🎨 Nuancier</button>
-        <button type="button" className="tres-mini" onClick={() => void addFrame()}>🖼️ Cadre</button>
+        <button type="button" className="tres-mini" disabled={readOnly} onClick={addNote}>📝 Note</button>
+        <button type="button" className="tres-mini" disabled={readOnly} onClick={addRef}>🔖 Référence</button>
+        <button type="button" className="tres-mini" disabled={readOnly} onClick={addSwatch}>🎨 Nuancier</button>
+        <button type="button" className="tres-mini" disabled={readOnly} onClick={() => void addFrame()}>🖼️ Cadre</button>
         <span className="tres-sep" />
         {(['left', 'center', 'right', 'top', 'middle', 'bottom'] as AlignKind[]).map((a) => (
-          <button key={a} type="button" className="tres-mini" disabled={selected.size < 2} title={`Aligner ${a}`} aria-label={`Aligner ${a}`} onClick={() => boardRef.current && apply(alignItems(boardRef.current, [...selected], a))}>
+          <button key={a} type="button" className="tres-mini" disabled={readOnly || selected.size < 2} title={`Aligner ${a}`} aria-label={`Aligner ${a}`} onClick={() => boardRef.current && apply(alignItems(boardRef.current, [...selected], a))}>
             {a === 'left' ? '⇤' : a === 'center' ? '↔' : a === 'right' ? '⇥' : a === 'top' ? '⤒' : a === 'middle' ? '↕' : '⤓'}
           </button>
         ))}
-        <button type="button" className="tres-mini" disabled={selected.size < 3} title="Distribuer horizontalement" onClick={() => boardRef.current && apply(distributeItems(boardRef.current, [...selected], 'h'))}>⇆</button>
-        <button type="button" className="tres-mini" disabled={selected.size < 3} title="Distribuer verticalement" onClick={() => boardRef.current && apply(distributeItems(boardRef.current, [...selected], 'v'))}>⇅</button>
+        <button type="button" className="tres-mini" disabled={readOnly || selected.size < 3} title="Distribuer horizontalement" onClick={() => boardRef.current && apply(distributeItems(boardRef.current, [...selected], 'h'))}>⇆</button>
+        <button type="button" className="tres-mini" disabled={readOnly || selected.size < 3} title="Distribuer verticalement" onClick={() => boardRef.current && apply(distributeItems(boardRef.current, [...selected], 'v'))}>⇅</button>
         <span className="tres-sep" />
-        <button type="button" className="tres-mini" disabled={!selected.size} title="Grouper" onClick={() => boardRef.current && apply(groupItems(boardRef.current, [...selected], uid()))}>⧉</button>
-        <button type="button" className="tres-mini" disabled={!selected.size} title="Dégrouper" onClick={() => boardRef.current && apply(ungroupItems(boardRef.current, [...selected]))}>⧉̸</button>
-        <button type="button" className="tres-mini" disabled={!selected.size} title="Premier plan" onClick={() => boardRef.current && apply(moveZ(boardRef.current, [...selected], 'top'))}>⤒</button>
-        <button type="button" className="tres-mini" disabled={!selected.size} title="Dernier plan" onClick={() => boardRef.current && apply(moveZ(boardRef.current, [...selected], 'bottom'))}>⤓</button>
+        <button type="button" className="tres-mini" disabled={readOnly || !selected.size} title="Grouper" onClick={() => boardRef.current && apply(groupItems(boardRef.current, [...selected], uid()))}>⧉</button>
+        <button type="button" className="tres-mini" disabled={readOnly || !selected.size} title="Dégrouper" onClick={() => boardRef.current && apply(ungroupItems(boardRef.current, [...selected]))}>⧉̸</button>
+        <button type="button" className="tres-mini" disabled={readOnly || !selected.size} title="Premier plan" onClick={() => boardRef.current && apply(moveZ(boardRef.current, [...selected], 'top'))}>⤒</button>
+        <button type="button" className="tres-mini" disabled={readOnly || !selected.size} title="Dernier plan" onClick={() => boardRef.current && apply(moveZ(boardRef.current, [...selected], 'bottom'))}>⤓</button>
         <span className="tres-sep" />
         <button
           type="button"
           className="tres-mini"
-          disabled={!selected.size}
+          disabled={readOnly || !selected.size}
           title="Créer une piste : cadre de dessin associé à la sélection, avec volet de références"
           onClick={() => void createPiste()}
         >
@@ -525,8 +531,8 @@ export default function BoardView({ projectId, boardId, settings, onSettings }: 
         <span className="tres-zoom" aria-live="polite">{zoomLabel}%</span>
         <button type="button" className="tres-mini" onClick={() => setView((v) => ({ ...v, zoom: Math.min(4, v.zoom * 1.25) }))} aria-label="Zoomer">+</button>
         <button type="button" className="tres-mini" onClick={fitView} title="Vue d’ensemble">⤢</button>
-        <span className="tres-save" data-state={saveState}>
-          {saveState === 'saving' ? 'Enregistrement…' : saveState === 'error' ? 'Erreur d’enregistrement' : 'Enregistré'}
+        <span className="tres-save" data-state={readOnly ? 'readonly' : saveState}>
+          {readOnly ? 'Lecture seule' : saveState === 'saving' ? 'Enregistrement…' : saveState === 'error' ? 'Erreur d’enregistrement' : 'Enregistré'}
         </span>
       </div>
       <div className="tres-body">

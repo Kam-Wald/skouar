@@ -9,6 +9,7 @@ import { loadAppSettings, saveAppSettings, SETTINGS_EVENT } from '../../shared/S
 import { BOARD_TEMPLATES, newBoard, newDrawing, type Board } from './model'
 import { DEFAULT_SETTINGS, deleteProject, kv, listDrawingsOf, listMediaOf, listPistesOf, listProjects, loadDrawing, saveBoard, saveDrawing, saveMedia, savePiste, saveProject, type ProjectRow, type TresSettings } from './store'
 import { validateProjectPackage, remapPackage, PackageError } from './export'
+import { acquireEditLock, type EditLock } from './tabLock'
 import SketchView from './SketchView'
 import BoardView from './BoardView'
 
@@ -31,6 +32,18 @@ export default function TresApp() {
   const [settings, setSettings] = useState<TresSettings | null>(null)
   const [q, setQ] = useState('')
   const [searchScope, setSearchScope] = useState<'projects'>('projects')
+  const [readOnly, setReadOnly] = useState(false)
+  const lockRef = useRef<EditLock | null>(null)
+
+  useEffect(() => () => lockRef.current?.release(), [])
+
+  const takeLock = useCallback(async (projectId: string): Promise<boolean> => {
+    lockRef.current?.release()
+    lockRef.current = null
+    const l = await acquireEditLock(projectId)
+    if (l.granted) lockRef.current = l
+    return l.granted
+  }, [])
 
   const reload = useCallback(async (): Promise<void> => {
     try {
@@ -84,6 +97,8 @@ export default function TresApp() {
       await saveProject(p)
       await saveDrawing(pid, d)
       await kv.saveKV('settings', { ...(settings ?? DEFAULT_SETTINGS), lastProjectId: pid })
+      void takeLock(pid)
+      setReadOnly(false)
       setOpen({ projectId: pid, kind: 'sketch', drawingId: did, name: 'Croquis' })
       setView('sketch')
       void reload()
@@ -93,6 +108,9 @@ export default function TresApp() {
   }
 
   const openProject = async (p: ProjectRow): Promise<void> => {
+    const granted = await takeLock(p.id)
+    setReadOnly(!granted)
+    if (!granted) notify('Projet déjà ouvert en édition dans un autre onglet — lecture seule ici')
     if (p.kind === 'board') {
       setOpen({ projectId: p.id, kind: 'board', boardId: p.drawingIds[0], name: p.name })
       setView('board')
@@ -121,6 +139,8 @@ export default function TresApp() {
       await saveProject(p)
       await saveBoard(pid, board)
       setTplOpen(false)
+      void takeLock(pid)
+      setReadOnly(false)
       setOpen({ projectId: pid, kind: 'board', boardId: bid, name: board.name })
       setView('board')
       void reload()
@@ -139,6 +159,8 @@ export default function TresApp() {
       for (const m of r.media) await saveMedia(r.projectId, m)
       if (r.board) await saveBoard(r.projectId, r.board)
       for (const p of r.pistes) await savePiste(r.projectId, p)
+      void takeLock(r.projectId)
+      setReadOnly(false)
       notify(`Projet « ${r.project.name} » importé en nouveau projet`)
       void reload()
     } catch (e) {
@@ -159,6 +181,7 @@ export default function TresApp() {
       if (p) await saveProject({ ...p, kind: 'board', name: board.name, drawingIds: [bid], updatedAt: Date.now() })
       await saveBoard(o.projectId, board)
       setOpen({ projectId: o.projectId, kind: 'board', boardId: bid, name: board.name })
+      setReadOnly(false)
       setView('board')
       notify('Planche créée autour du croquis — le cadre garde ses traits et calques')
       void reload()
@@ -293,6 +316,7 @@ export default function TresApp() {
         <SketchView
           projectId={open.projectId}
           drawingId={open.drawingId}
+          readOnly={readOnly}
           settings={settings ?? DEFAULT_SETTINGS}
           onSettings={onSettings}
           onAddBoardAround={() => void addBoardAroundSketch()}
@@ -305,7 +329,7 @@ export default function TresApp() {
         />
       )}
       {view === 'board' && open?.boardId && (
-        <BoardView projectId={open.projectId} boardId={open.boardId} settings={settings ?? DEFAULT_SETTINGS} onSettings={onSettings} />
+        <BoardView projectId={open.projectId} boardId={open.boardId} readOnly={readOnly} settings={settings ?? DEFAULT_SETTINGS} onSettings={onSettings} />
       )}
     </AppShell>
   )

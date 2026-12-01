@@ -48,6 +48,7 @@ interface Props {
   onRefNote?: (note: string) => void
   images?: Map<string, HTMLImageElement>
   onClose?: () => void
+  readOnly?: boolean
 }
 
 const TOOLS: { id: Tool; label: string; icon: string }[] = [
@@ -63,7 +64,7 @@ const TOOLS: { id: Tool; label: string; icon: string }[] = [
   { id: 'eyedropper', label: 'Pipette', icon: '💧' }
 ]
 
-export default function SketchView({ projectId, drawingId, settings, onRenamed, onAddBoardAround, refs, refNote, onRefNote, images, onClose }: Props) {
+export default function SketchView({ projectId, drawingId, settings, onRenamed, onAddBoardAround, refs, refNote, onRefNote, images, onClose, readOnly = false }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const wrapRef = useRef<HTMLDivElement>(null)
   const [hist, setHist] = useState<History | null>(null)
@@ -147,6 +148,7 @@ export default function SketchView({ projectId, drawingId, settings, onRenamed, 
   }, [drawingId])
 
   const persist = useCallback((dr: Drawing) => {
+    if (readOnly) return
     setSaveState('saving')
     if (saveTimer.current) clearTimeout(saveTimer.current)
     saveTimer.current = setTimeout(() => {
@@ -154,7 +156,7 @@ export default function SketchView({ projectId, drawingId, settings, onRenamed, 
         .then(() => setSaveState('saved'))
         .catch(() => setSaveState('error'))
     }, 400)
-  }, [projectId])
+  }, [projectId, readOnly])
 
   const apply = useCallback((next: Drawing, opts: { save?: boolean } = {}) => {
     setHist((h) => {
@@ -169,6 +171,7 @@ export default function SketchView({ projectId, drawingId, settings, onRenamed, 
     const onKey = (e: KeyboardEvent): void => {
       const t = e.target as HTMLElement | null
       if (t && t.closest('input, textarea, select, [contenteditable="true"]')) return
+      if (readOnly) return
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
         e.preventDefault()
         setHist((h) => {
@@ -201,7 +204,7 @@ export default function SketchView({ projectId, drawingId, settings, onRenamed, 
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [selected, persist])
+  }, [selected, persist, readOnly])
 
   useEffect(() => {
     return onCmd<{ type: 'export-svg' }>('tres', () => {
@@ -257,6 +260,7 @@ export default function SketchView({ projectId, drawingId, settings, onRenamed, 
       dragRef.current = { mode: 'pan', start: { x: e.clientX, y: e.clientY }, last: { x: e.clientX, y: e.clientY } }
       return
     }
+    if (readOnly) return
     const h = histRef.current.present
     const layerId = h.layers[h.layers.length - 1]?.id ?? ''
     if (tool === 'pencil') {
@@ -445,6 +449,7 @@ export default function SketchView({ projectId, drawingId, settings, onRenamed, 
 
   return (
     <section className="tres-view">
+      {readOnly && <p className="tres-readonly" role="status">Lecture seule — ce projet est en cours d'édition dans un autre onglet.</p>}
       <div className="tres-toolbar" role="toolbar" aria-label="Outils de dessin">
         {TOOLS.map((t) => (
           <button
@@ -454,6 +459,7 @@ export default function SketchView({ projectId, drawingId, settings, onRenamed, 
             aria-pressed={tool === t.id}
             title={t.label}
             aria-label={t.label}
+            disabled={readOnly}
             onClick={() => setTool(t.id)}
           >
             <span aria-hidden>{t.icon}</span>
@@ -480,10 +486,10 @@ export default function SketchView({ projectId, drawingId, settings, onRenamed, 
           <input type="range" min={5} max={100} value={Math.round(opacity * 100)} aria-label="Opacité" onChange={(e) => setOpacity(Number(e.target.value) / 100)} />
         </label>
         <span className="tres-sep" />
-        <button type="button" className="tres-mini" disabled={!canUndo(hist)} title="Annuler (Ctrl+Z)" aria-label="Annuler" onClick={() => setHist((h) => (h ? undo(h) : h))}>
+        <button type="button" className="tres-mini" disabled={readOnly || !canUndo(hist)} title="Annuler (Ctrl+Z)" aria-label="Annuler" onClick={() => setHist((h) => (h ? undo(h) : h))}>
           ↶
         </button>
-        <button type="button" className="tres-mini" disabled={!canRedo(hist)} title="Rétablir (Ctrl+Maj+Z)" aria-label="Rétablir" onClick={() => setHist((h) => (h ? redo(h) : h))}>
+        <button type="button" className="tres-mini" disabled={readOnly || !canRedo(hist)} title="Rétablir (Ctrl+Maj+Z)" aria-label="Rétablir" onClick={() => setHist((h) => (h ? redo(h) : h))}>
           ↷
         </button>
         <span className="tres-sep" />
@@ -501,8 +507,8 @@ export default function SketchView({ projectId, drawingId, settings, onRenamed, 
         <span className="tres-zoom" aria-live="polite">{zoomLabel}%</span>
         <button type="button" className="tres-mini" onClick={() => setView((v) => ({ ...v, zoom: Math.min(8, v.zoom * 1.25) }))} aria-label="Zoomer">+</button>
         <button type="button" className="tres-mini" onClick={fitView} title="Ajuster à la feuille">⤢</button>
-        <span className="tres-save" data-state={saveState}>
-          {saveState === 'saving' ? 'Enregistrement…' : saveState === 'error' ? 'Erreur d’enregistrement' : 'Enregistré'}
+        <span className="tres-save" data-state={readOnly ? 'readonly' : saveState}>
+          {readOnly ? 'Lecture seule' : saveState === 'saving' ? 'Enregistrement…' : saveState === 'error' ? 'Erreur d’enregistrement' : 'Enregistré'}
         </span>
       </div>
       <div className="tres-body">
