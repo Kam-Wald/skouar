@@ -73,7 +73,8 @@ import {
 } from './grid'
 import { CLEAR_PATCH, GRID_FONTS, QUICK_STYLES, loadGridFont, saveGridFont } from './format'
 import { insertRef } from './fnmeta'
-import { createWorkbook, deleteWorkbook, duplicateWorkbook, flushAllSaves, importWorkbook, listVersions, loadPreRestore, loadState, onSaveStatus, pushVersion, renameWorkbook, retrySave, savePreRestore, saveWorkbookDebounced, setActiveWb, uid, type SaveStatus, type StoredVersion } from './store'
+import { createWorkbook, deleteWorkbook, duplicateWorkbook, importWorkbook, listVersions, loadPreRestore, loadState, pushVersion, renameWorkbook, retrySave, savePreRestore, saveWorkbookDebounced, setActiveWb, uid, type StoredVersion } from './store'
+import { useWbSave } from './parts/useWbSave'
 import { csvFileName, csvToSheet, diffWorkbooks, parseWorkbookFile, safeFileName, serializeWorkbook, wbSizeBytes } from './wbfile'
 import { snapshotBeforeImport } from '../../shared/backup'
 import Grid, { gridOffsets } from './parts/Grid'
@@ -87,8 +88,7 @@ const app = apps.find((a) => a.id === 'taol')!
 export default function TaolApp(): JSX.Element {
   const [wbs, setWbs] = useState<Workbook[]>([])
   const [activeId, setActiveId] = useState<string | null>(null)
-  const [savedAtById, setSavedAtById] = useState<Record<string, number>>({})
-  const [saveStatusById, setSaveStatusById] = useState<Record<string, SaveStatus>>({})
+  const { savedAtById, saveStatusById } = useWbSave()
   const [toast, setToast] = useState('')
   const [sel, setSel] = useState<Sel | null>(null)
   const [multi, setMulti] = useState<Sel[]>([])
@@ -173,21 +173,6 @@ export default function TaolApp(): JSX.Element {
     window.addEventListener('skouar:toast', on)
     return () => window.removeEventListener('skouar:toast', on)
   }, [])
-
-  useEffect(() => {
-    const off = onSaveStatus((id, st) => {
-      setSaveStatusById((m) => ({ ...m, [id]: st }))
-      if (st === 'saved') setSavedAtById((m) => ({ ...m, [id]: Date.now() }))
-    })
-    return off
-  }, [])
-
-  useEffect(
-    () => () => {
-      void flushAllSaves()
-    },
-    []
-  )
 
   useEffect(() => {
     if (!toast) return
