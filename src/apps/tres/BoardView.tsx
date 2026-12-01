@@ -21,7 +21,10 @@ import {
   updateItem,
   type AlignKind
 } from './board'
-import { drawBoard, identityView, toWorld, type ViewTransform } from './render'
+import { drawBoard, identityView, renderPng, toWorld, type ViewTransform } from './render'
+import { onCmd } from '../../shared/cmdbar'
+import { boardToPdfBlob, exportProjectPackage } from './export'
+import { listPistesOf as lp, listMediaOf as lm } from './store'
 import { getMedia, listMediaOf, loadBoard, saveBoard, saveDrawing, saveMedia, listDrawingsOf, listPistesOf, savePiste, type TresSettings } from './store'
 import SketchView from './SketchView'
 import { createPisteData, newPisteDrawing, pisteRefs, mediaInUse } from './pistes'
@@ -381,6 +384,53 @@ export default function BoardView({ projectId, boardId, settings, onSettings }: 
     e.preventDefault()
     if (e.dataTransfer.files?.length) void addFiles(e.dataTransfer.files)
   }
+
+  useEffect(() => {
+    const off = onCmd<{ type: string }>('tres', (d) => {
+      const b = boardRef.current
+      if (!b) return
+      if (d.type === 'export-board-png') {
+        const canvas = document.createElement('canvas')
+        canvas.width = b.w
+        canvas.height = b.h
+        const ctx = canvas.getContext('2d')!
+        drawBoard(ctx, b, { zoom: 1, ox: 0, oy: 0 }, { drawings, images })
+        canvas.toBlob((blob) => {
+          if (!blob) return
+          const a = document.createElement('a')
+          a.href = URL.createObjectURL(blob)
+          a.download = `${b.name.replace(/\s+/g, '-').toLowerCase() || 'planche'}.png`
+          a.click()
+          setTimeout(() => URL.revokeObjectURL(a.href), 4000)
+          notify('PNG de la planche exporté')
+        }, 'image/png')
+      }
+      if (d.type === 'export-pdf') {
+        void boardToPdfBlob(b, [...drawings.values()], (d2) => renderPng(d2, 2)).then((blob) => {
+          const a = document.createElement('a')
+          a.href = URL.createObjectURL(blob)
+          a.download = `${b.name.replace(/\s+/g, '-').toLowerCase() || 'planche'}.pdf`
+          a.click()
+          setTimeout(() => URL.revokeObjectURL(a.href), 4000)
+          notify('PDF exporté')
+        })
+      }
+      if (d.type === 'export-package') {
+        void (async () => {
+          const [ps, ms] = await Promise.all([lp(projectId), lm(projectId)])
+          const proj = { id: projectId, kind: 'board' as const, name: b.name, drawingIds: [boardId], createdAt: 0, updatedAt: Date.now() }
+          const blob = await exportProjectPackage(proj, b, [...drawings.values()], ps, ms)
+          const a = document.createElement('a')
+          a.href = URL.createObjectURL(blob)
+          a.download = `${b.name.replace(/\s+/g, '-').toLowerCase() || 'projet'}.tres.zip`
+          a.click()
+          setTimeout(() => URL.revokeObjectURL(a.href), 4000)
+          notify('Paquet projet exporté (.tres.zip)')
+        })()
+      }
+    })
+    return off
+  }, [boardId, drawings, images, projectId])
 
   useEffect(() => {
     const onPaste = (e: ClipboardEvent): void => {

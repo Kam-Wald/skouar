@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import '../../styles/15-tres.css'
 import AppShell from '../../shared/AppShell'
 import { notify } from '../../shared/notify'
@@ -7,7 +7,8 @@ import { apps } from '../registry'
 import { dispatchCmd, onCmd, type AppCommands } from '../../shared/cmdbar'
 import { loadAppSettings, saveAppSettings, SETTINGS_EVENT } from '../../shared/Settings'
 import { BOARD_TEMPLATES, newBoard, newDrawing, type Board } from './model'
-import { DEFAULT_SETTINGS, deleteProject, kv, listProjects, loadDrawing, saveBoard, saveDrawing, saveProject, type ProjectRow, type TresSettings } from './store'
+import { DEFAULT_SETTINGS, deleteProject, kv, listDrawingsOf, listMediaOf, listPistesOf, listProjects, loadDrawing, saveBoard, saveDrawing, saveMedia, savePiste, saveProject, type ProjectRow, type TresSettings } from './store'
+import { validateProjectPackage, remapPackage, PackageError } from './export'
 import SketchView from './SketchView'
 import BoardView from './BoardView'
 
@@ -24,6 +25,7 @@ interface OpenState {
 export default function TresApp() {
   const [view, setView] = useState<'home' | 'sketch' | 'board'>('home')
   const [tplOpen, setTplOpen] = useState(false)
+  const importRef = useRef<HTMLInputElement>(null)
   const [open, setOpen] = useState<OpenState | null>(null)
   const [projects, setProjects] = useState<ProjectRow[]>([])
   const [settings, setSettings] = useState<TresSettings | null>(null)
@@ -127,6 +129,23 @@ export default function TresApp() {
     }
   }
 
+  const importPackage = async (file: File): Promise<void> => {
+    try {
+      const pkg = await validateProjectPackage(file)
+      const r = remapPackage(pkg)
+      const now = Date.now()
+      await saveProject({ id: r.projectId, kind: r.project.kind, name: `${r.project.name} (import)`, drawingIds: r.project.drawingIds, createdAt: now, updatedAt: now })
+      for (const d of r.drawings) await saveDrawing(r.projectId, d)
+      for (const m of r.media) await saveMedia(r.projectId, m)
+      if (r.board) await saveBoard(r.projectId, r.board)
+      for (const p of r.pistes) await savePiste(r.projectId, p)
+      notify(`Projet « ${r.project.name} » importé en nouveau projet`)
+      void reload()
+    } catch (e) {
+      notify(e instanceof PackageError ? `Paquet refusé : ${e.message}` : 'Import impossible — aucun projet créé')
+    }
+  }
+
   const addBoardAroundSketch = async (): Promise<void> => {
     const o = open
     if (!o?.drawingId) return
@@ -164,8 +183,17 @@ export default function TresApp() {
   const commands: AppCommands = {
     search: [{ id: 'projects', label: 'Dans les projets Tres', placeholder: 'Nom de projet…', run: (s) => dispatchCmd('tres', { type: 'search', q: s }) }],
     exports: open
-      ? [{ id: 'png', label: 'Exporter le croquis en PNG', run: () => dispatchCmd('tres', { type: 'export-png' }) }]
-      : [{ id: 'none', label: 'Aucun rendu à exporter pour l’instant', run: () => notify('Ouvre un croquis pour exporter') }],
+      ? open.kind === 'sketch'
+        ? [
+            { id: 'png', label: 'Exporter le croquis en PNG', run: () => dispatchCmd('tres', { type: 'export-png' }) },
+            { id: 'svg', label: 'Exporter le croquis en SVG (vectoriel)', run: () => dispatchCmd('tres', { type: 'export-svg' }) }
+          ]
+        : [
+            { id: 'png', label: 'Exporter la planche en PNG', run: () => dispatchCmd('tres', { type: 'export-board-png' }) },
+            { id: 'pdf', label: 'Exporter la planche en PDF (cadres ordonnés)', run: () => dispatchCmd('tres', { type: 'export-pdf' }) },
+            { id: 'pkg', label: 'Exporter le projet éditable (.tres.zip)', run: () => dispatchCmd('tres', { type: 'export-package' }) }
+          ]
+      : [{ id: 'none', label: 'Aucun rendu à exporter pour l’instant', run: () => notify('Ouvre un projet pour exporter') }],
     backups: [],
     help: [
       {
@@ -227,6 +255,23 @@ export default function TresApp() {
               ))}
             </div>
           )}
+          <div>
+            <button type="button" className="tres-mini" onClick={() => importRef.current?.click()}>
+              📥 Importer un projet (.tres.zip)
+            </button>
+            <input
+              ref={importRef}
+              type="file"
+              accept=".zip,application/zip"
+              className="tres-hidden"
+              aria-label="Importer un projet Tres"
+              onChange={(e) => {
+                const f = e.target.files?.[0]
+                if (f) void importPackage(f)
+                e.target.value = ''
+              }}
+            />
+          </div>
           <h3 className="tres-home-sub">Projets récents</h3>
           {!visible.length && <p className="tres-empty">{projects.length ? 'Aucun projet ne correspond à la recherche.' : 'Aucun projet pour l’instant — clique sur « Nouveau croquis ».'}</p>}
           <ul className="tres-list">
