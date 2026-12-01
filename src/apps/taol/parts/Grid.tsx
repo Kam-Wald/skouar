@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import { indexToCol, keyOf, type Sheet } from '../models'
 import { fmtWithStyle, coveredBy, type Cell, type ViewState } from '../logic'
 import { selContains, type Sel } from '../grid'
@@ -67,14 +68,35 @@ export default function Grid(props: Props): JSX.Element {
   const visibleCols: number[] = []
   for (let c = 0; c <= maxC; c++) if (!hiddenCols[c]) visibleCols.push(c)
   const { colLeft, rowTop } = gridOffsets(sheet)
+  const wrapRef = useRef<HTMLDivElement>(null)
+  const wasEditing = useRef(false)
+  useEffect(() => {
+    if (wasEditing.current && !edit) wrapRef.current?.focus()
+    wasEditing.current = !!edit
+  }, [edit])
+  const activeCellDef = sheet.cells[activeCell]
+  const activeText = activeCellDef ? showOf(activeCellDef) : ''
   return (
-    <div className="tl-grid-wrap" tabIndex={0} role="grid" aria-label="Grille de la feuille" onKeyDown={props.onKeyDown}>
+    <div
+      ref={wrapRef}
+      className="tl-grid-wrap"
+      tabIndex={0}
+      role="grid"
+      aria-label="Grille de la feuille"
+      aria-rowcount={displayRows.length + 1}
+      aria-colcount={visibleCols.length + 1}
+      aria-activedescendant={`tl-cell-${activeCell}`}
+      onKeyDown={props.onKeyDown}
+    >
+      <span className="tl-sr" role="status" aria-live="polite">
+        {`Cellule ${activeCell}${activeText ? ` : ${activeText}` : ' vide'}`}
+      </span>
       <table className="tl-grid">
         <thead>
-          <tr>
+          <tr role="row">
             <th className="tl-corner" aria-hidden="true" />
             {visibleCols.map((c) => (
-              <th key={c} style={{ width: widths[c] ?? DEF_COL_W, position: 'sticky', top: 0, zIndex: freeze ? 4 : 2 }} className="tl-colth">
+              <th key={c} role="columnheader" style={{ width: widths[c] ?? DEF_COL_W, position: 'sticky', top: 0, zIndex: freeze ? 4 : 2 }} className="tl-colth">
                 <button
                   type="button"
                   className={`tl-colhead${sel && c >= sel.c1 && c <= sel.c2 ? ' sel' : ''}`}
@@ -92,8 +114,8 @@ export default function Grid(props: Props): JSX.Element {
         </thead>
         <tbody>
           {displayRows.map((r) => (
-            <tr key={r} style={{ height: rowHeights[r] ?? DEF_ROW_H }}>
-              <th style={{ position: 'sticky', left: 0, zIndex: freeze ? 3 : 1 }} className="tl-rowth">
+            <tr key={r} role="row" style={{ height: rowHeights[r] ?? DEF_ROW_H }}>
+              <th role="rowheader" style={{ position: 'sticky', left: 0, zIndex: freeze ? 3 : 1 }} className="tl-rowth">
                 <button
                   type="button"
                   className={`tl-rowhead${sel && r >= sel.r1 && r <= sel.r2 ? ' sel' : ''}`}
@@ -127,7 +149,7 @@ export default function Grid(props: Props): JSX.Element {
                 }
                 const spark = cell?.s?.spark && typeof cell?.v === 'number' ? sparkPct(sheet, c, cell.v) : null
                 return (
-                  <td key={c} style={tdStyle} colSpan={mbox ? mbox.c2 - mbox.c1 + 1 : undefined} rowSpan={mbox ? mbox.r2 - mbox.r1 + 1 : undefined} className={`${frozen ? 'tl-frozen' : ''}${printHide && printHide(c, r) ? ' tl-print-hide' : ''}`}>
+                  <td key={c} role="gridcell" style={tdStyle} colSpan={mbox ? mbox.c2 - mbox.c1 + 1 : undefined} rowSpan={mbox ? mbox.r2 - mbox.r1 + 1 : undefined} className={`${frozen ? 'tl-frozen' : ''}${printHide && printHide(c, r) ? ' tl-print-hide' : ''}`}>
                     {edit && edit.key === key ? (
                       <span className="tl-editwrap">
                         <input
@@ -159,6 +181,8 @@ export default function Grid(props: Props): JSX.Element {
                     ) : (
                       <button
                         type="button"
+                        id={`tl-cell-${key}`}
+                        tabIndex={-1}
                         className={`tl-cell${isActive ? ' active' : ''}${isSel ? ' sel' : ''}`}
                         aria-label={`Cellule ${key}`}
                         aria-selected={isActive}
