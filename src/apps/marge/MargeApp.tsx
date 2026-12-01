@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type DragEvent as ReactDragEvent } from 'react'
+import '../../styles/07-marge.css'
 import { useSearchParams } from 'react-router-dom'
 import { PDFDocument } from 'pdf-lib'
 import AppShell from '../../shared/AppShell'

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import '../../styles/08-kod.css'
 import AppShell from '../../shared/AppShell'
 import { notify } from '../../shared/notify'
 import { uid } from '../../shared/db'

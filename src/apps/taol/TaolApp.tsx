@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import '../../styles/09-taol.css'
 import AppShell from '../../shared/AppShell'
 import ColorSwatches from '../../shared/ColorSwatches'
 import { notify } from '../../shared/notify'

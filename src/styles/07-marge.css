@@ -1,47 +1,40 @@
-.marge-main {
+.marge-main{
   min-height: 100%;
 }
-
-.marge-app.drag-over .marge-main {
+.marge-app.drag-over .marge-main{
   outline: 2px dashed var(--accent);
   outline-offset: -8px;
 }
-
-.marge-side {
+.marge-side{
   padding: 10px 12px;
   display: flex;
   flex-direction: column;
   gap: 4px;
 }
-
-.marge-side-label {
+.marge-side-label{
   font-size: 0.72rem;
   text-transform: uppercase;
   letter-spacing: 0.08em;
   color: var(--muted);
   margin-bottom: 4px;
 }
-
-.marge-empty {
+.marge-empty{
   font-size: 0.8rem;
   color: var(--muted);
   margin: 0;
 }
-
-.marge-side-actions {
+.marge-side-actions{
   padding: 10px 12px;
   display: flex;
   flex-direction: column;
   gap: 8px;
   border-top: 1px solid var(--border);
 }
-
-.marge-side-btn {
+.marge-side-btn{
   width: 100%;
   text-align: left;
 }
-
-.marge-folder {
+.marge-folder{
   display: flex;
   align-items: center;
   gap: 8px;
@@ -55,37 +48,31 @@
   font-size: 0.88rem;
   text-align: left;
 }
-
-.marge-folder:hover {
+.marge-folder:hover{
   background: var(--panel-2);
 }
-
-.marge-folder.on {
+.marge-folder.on{
   border-color: var(--accent);
   background: var(--accent-soft);
 }
-
-.marge-folder-ic {
+.marge-folder-ic{
   display: grid;
   place-items: center;
   width: 18px;
   flex: none;
 }
-
-.marge-folder-name {
+.marge-folder-name{
   flex: 1;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-
-.marge-folder-count {
+.marge-folder-count{
   font-size: 0.72rem;
   color: var(--muted);
   font-family: var(--font-mono);
 }
-
-.marge-folder-del {
+.marge-folder-del{
   border: none;
   background: transparent;
   color: var(--muted);
@@ -96,12 +83,10 @@
   height: 22px;
   line-height: 1;
 }
-
-.marge-folder-del:hover {
+.marge-folder-del:hover{
   color: #ff6b6b;
 }
-
-.marge-folder-pop {
+.marge-folder-pop{
   position: fixed;
   left: calc(var(--side-w, 240px) + 12px);
   top: 90px;
@@ -115,14 +100,12 @@
   display: grid;
   gap: 10px;
 }
-
-.marge-folder-pop-actions {
+.marge-folder-pop-actions{
   display: flex;
   justify-content: flex-end;
   gap: 8px;
 }
-
-.marge-placeholder {
+.marge-placeholder{
   min-height: 60vh;
   display: grid;
   place-content: center;
@@ -130,48 +113,40 @@
   text-align: center;
   gap: 0.5rem;
 }
-
-.marge-placeholder h1 {
+.marge-placeholder h1{
   margin: 0;
   font-size: 2.5rem;
 }
-
-.marge-lib {
+.marge-lib{
   padding: 18px 22px 40px;
   max-width: 1100px;
   margin: 0 auto;
 }
-
-.marge-lib-head {
+.marge-lib-head{
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
   flex-wrap: wrap;
 }
-
-.marge-lib-title {
+.marge-lib-title{
   font-size: 1.3rem;
   font-weight: 700;
 }
-
-.marge-lib-actions {
+.marge-lib-actions{
   display: flex;
   gap: 8px;
   flex-wrap: wrap;
 }
-
-.marge-lib-search {
+.marge-lib-search{
   min-width: 180px;
 }
-
-.marge-lib-hint {
+.marge-lib-hint{
   color: var(--muted);
   font-size: 0.85rem;
   margin: 6px 0 18px;
 }
-
-.marge-empty-cta {
+.marge-empty-cta{
   border: 1.5px dashed var(--border);
   border-radius: var(--radius);
   padding: 56px 24px;
@@ -182,23 +157,19 @@
   cursor: pointer;
   color: var(--muted);
 }
-
-.marge-empty-cta:hover {
+.marge-empty-cta:hover{
   border-color: var(--accent);
   color: var(--text);
 }
-
-.marge-empty-ic {
+.marge-empty-ic{
   font-size: 2.2rem;
 }
-
-.marge-grid {
+.marge-grid{
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
   gap: 14px;
 }
-
-.marge-card {
+.marge-card{
   position: relative;
   background: var(--panel);
   border: 1px solid var(--border);
@@ -207,13 +178,11 @@
   cursor: grab;
   transition: border-color 0.15s, transform 0.15s;
 }
-
-.marge-card:hover {
+.marge-card:hover{
   border-color: var(--accent);
   transform: translateY(-2px);
 }
-
-.marge-card-check {
+.marge-card-check{
   position: absolute;
   top: 8px;
   left: 8px;
@@ -222,8 +191,7 @@
   height: 18px;
   accent-color: var(--accent);
 }
-
-.marge-card-thumb {
+.marge-card-thumb{
   aspect-ratio: 1 / 1.35;
   display: grid;
   place-items: center;
@@ -231,33 +199,28 @@
   border-bottom: 1px solid var(--border);
   overflow: hidden;
 }
-
-.marge-thumb-cv {
+.marge-thumb-cv{
   max-width: 100%;
   height: auto;
   display: block;
 }
-
-.marge-card-body {
+.marge-card-body{
   padding: 10px 12px 12px;
   display: grid;
   gap: 2px;
 }
-
-.marge-card-body strong {
+.marge-card-body strong{
   font-size: 0.92rem;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-
-.marge-card-meta {
+.marge-card-meta{
   font-size: 0.75rem;
   color: var(--muted);
   font-family: var(--font-mono);
 }
-
-.marge-progress {
+.marge-progress{
   display: block;
   height: 4px;
   border-radius: 2px;
@@ -265,15 +228,13 @@
   overflow: hidden;
   margin-top: 4px;
 }
-
-.marge-progress > span {
+.marge-progress > span{
   display: block;
   height: 100%;
   background: var(--accent);
   border-radius: 2px;
 }
-
-.marge-card-tools {
+.marge-card-tools{
   position: absolute;
   top: 6px;
   right: 6px;
@@ -281,8 +242,7 @@
   display: flex;
   gap: 4px;
 }
-
-.marge-card-tools button {
+.marge-card-tools button{
   width: 26px;
   height: 26px;
   border-radius: 8px;
@@ -293,64 +253,53 @@
   font-size: 0.95rem;
   line-height: 1;
 }
-
-.marge-card-tools button:hover {
+.marge-card-tools button:hover{
   color: var(--text);
   border-color: var(--accent);
 }
-
-.marge-card-del:hover {
+.marge-card-del:hover{
   color: #ff6b6b !important;
   border-color: #ff6b6b !important;
 }
-
-.marge-pages {
+.marge-pages{
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 18px;
   padding: 24px 16px 60px;
 }
-
-.marge-pages.two {
+.marge-pages.two{
   display: grid;
   grid-template-columns: 1fr 1fr;
   align-items: start;
 }
-
-.marge-page {
+.marge-page{
   position: relative;
   background: #fff;
   box-shadow: var(--shadow);
 }
-
-.marge-cv {
+.marge-cv{
   display: block;
 }
-
-.marge-tl {
+.marge-tl{
   position: absolute;
   inset: 0;
   overflow: hidden;
 }
-
-.marge-tl span {
+.marge-tl span{
   position: absolute;
   white-space: pre;
   color: transparent;
   transform-origin: 0 0;
   cursor: text;
 }
-
-.marge-pages.night .marge-cv {
+.marge-pages.night .marge-cv{
   filter: invert(0.92) hue-rotate(180deg);
 }
-
-.marge-pages.night .marge-page {
+.marge-pages.night .marge-page{
   background: #111;
 }
-
-.marge-present {
+.marge-present{
   position: fixed;
   inset: 0;
   z-index: 90;
@@ -359,13 +308,11 @@
   place-items: center;
   cursor: zoom-out;
 }
-
-.marge-present-cv {
+.marge-present-cv{
   max-width: 100vw;
   max-height: 100vh;
 }
-
-.marge-present-hud {
+.marge-present-hud{
   position: fixed;
   bottom: 16px;
   left: 50%;
@@ -378,37 +325,31 @@
   padding: 8px 14px;
   border-radius: 999px;
 }
-
-.marge-viewopts {
+.marge-viewopts{
   display: flex;
   gap: 6px;
   align-items: center;
   flex-wrap: wrap;
   margin-bottom: 8px;
 }
-
-.marge-page-in {
+.marge-page-in{
   width: 64px;
 }
-
-.marge-muted {
+.marge-muted{
   font-size: 0.75rem;
   color: var(--muted);
   font-family: var(--font-mono);
 }
-
-.marge-side-scroll {
+.marge-side-scroll{
   overflow-y: auto;
   max-height: calc(100vh - 200px);
 }
-
-.marge-thumbs {
+.marge-thumbs{
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 8px;
 }
-
-.marge-thumb {
+.marge-thumb{
   border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--panel);
@@ -418,23 +359,19 @@
   gap: 2px;
   justify-items: center;
 }
-
-.marge-thumb.on {
+.marge-thumb.on{
   border-color: var(--accent);
 }
-
-.marge-thumb canvas {
+.marge-thumb canvas{
   max-width: 100%;
   height: auto;
 }
-
-.marge-outline {
+.marge-outline{
   display: grid;
   gap: 2px;
   margin-bottom: 10px;
 }
-
-.marge-outline-item {
+.marge-outline-item{
   display: flex;
   justify-content: space-between;
   gap: 8px;
@@ -447,18 +384,15 @@
   cursor: pointer;
   font-size: 0.85rem;
 }
-
-.marge-outline-item:hover {
+.marge-outline-item:hover{
   background: var(--panel-2);
 }
-
-.marge-overlay {
+.marge-overlay{
   position: absolute;
   inset: 0;
   pointer-events: none;
 }
-
-.marge-search {
+.marge-search{
   position: fixed;
   top: 12px;
   left: 50%;
@@ -473,19 +407,16 @@
   box-shadow: var(--shadow);
   padding: 8px 10px;
 }
-
-.marge-search .db-input {
+.marge-search .db-input{
   min-width: 220px;
 }
-
-.marge-tools {
+.marge-tools{
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 4px;
   margin-bottom: 8px;
 }
-
-.marge-tool {
+.marge-tool{
   border: 1px solid var(--border);
   background: var(--panel);
   color: var(--text);
@@ -495,19 +426,16 @@
   cursor: pointer;
   text-align: left;
 }
-
-.marge-tool.active {
+.marge-tool.active{
   border-color: var(--accent);
   background: var(--accent-soft);
 }
-
-.marge-colors {
+.marge-colors{
   display: flex;
   gap: 6px;
   margin-bottom: 8px;
 }
-
-.marge-dot {
+.marge-dot{
   width: 20px;
   height: 20px;
   border-radius: 50%;
@@ -515,18 +443,15 @@
   cursor: pointer;
   padding: 0;
 }
-
-.marge-dot.on {
+.marge-dot.on{
   border-color: var(--text);
 }
-
-.marge-annots {
+.marge-annots{
   display: grid;
   gap: 2px;
   margin-bottom: 12px;
 }
-
-.marge-annot-row {
+.marge-annot-row{
   display: flex;
   align-items: center;
   gap: 8px;
@@ -535,25 +460,21 @@
   cursor: pointer;
   font-size: 0.82rem;
 }
-
-.marge-annot-row:hover {
+.marge-annot-row:hover{
   background: var(--panel-2);
 }
-
-.marge-annot-row .marge-dot {
+.marge-annot-row .marge-dot{
   width: 10px;
   height: 10px;
   flex: none;
 }
-
-.marge-annot-txt {
+.marge-annot-txt{
   flex: 1;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-
-.marge-annot-del {
+.marge-annot-del{
   border: none;
   background: transparent;
   color: var(--muted);
@@ -563,12 +484,10 @@
   height: 22px;
   line-height: 1;
 }
-
-.marge-annot-del:hover {
+.marge-annot-del:hover{
   color: #ff6b6b;
 }
-
-.marge-hint {
+.marge-hint{
   position: fixed;
   bottom: 18px;
   left: 50%;
@@ -582,8 +501,7 @@
   font-size: 0.85rem;
   box-shadow: var(--shadow);
 }
-
-.marge-note-pop {
+.marge-note-pop{
   z-index: 60;
   width: 300px;
   background: var(--panel);
@@ -594,13 +512,11 @@
   display: grid;
   gap: 8px;
 }
-
-.marge-note-ta {
+.marge-note-ta{
   min-height: 90px;
   resize: vertical;
 }
-
-.marge-anote {
+.marge-anote{
   position: absolute;
   width: 18px;
   height: 18px;
@@ -610,8 +526,7 @@
   font-size: 11px;
   line-height: 1;
 }
-
-.marge-atext {
+.marge-atext{
   position: absolute;
   background: transparent;
   border: none;
@@ -621,38 +536,32 @@
   text-align: left;
   padding: 0;
 }
-
-.marge-astamp {
+.marge-astamp{
   position: absolute;
   background: transparent;
   border: none;
   cursor: pointer;
   font-weight: 700;
 }
-
-.marge-asign {
+.marge-asign{
   position: absolute;
   pointer-events: none;
 }
-
-.marge-pagenote {
+.marge-pagenote{
   display: flex;
   flex-direction: column;
   gap: 6px;
 }
-
-.marge-pn-ta {
+.marge-pn-ta{
   min-height: 72px;
   resize: vertical;
 }
-
-.marge-signs {
+.marge-signs{
   display: grid;
   gap: 2px;
   margin-bottom: 8px;
 }
-
-.marge-sign-row {
+.marge-sign-row{
   display: flex;
   align-items: center;
   gap: 8px;
@@ -662,17 +571,14 @@
   cursor: pointer;
   font-size: 0.82rem;
 }
-
-.marge-sign-row:hover {
+.marge-sign-row:hover{
   background: var(--panel-2);
 }
-
-.marge-sign-row.on {
+.marge-sign-row.on{
   border-color: var(--accent);
   background: var(--accent-soft);
 }
-
-.marge-sign-thumb {
+.marge-sign-thumb{
   width: 52px;
   height: 22px;
   object-fit: contain;
@@ -680,15 +586,13 @@
   border-radius: 4px;
   flex: none;
 }
-
-.marge-signpad {
+.marge-signpad{
   display: flex;
   flex-direction: column;
   gap: 6px;
   margin-bottom: 12px;
 }
-
-.marge-signpad-cv {
+.marge-signpad-cv{
   width: 100%;
   max-width: 300px;
   height: 120px;
@@ -698,19 +602,16 @@
   cursor: crosshair;
   touch-action: none;
 }
-
-.marge-signpad-row {
+.marge-signpad-row{
   display: flex;
   gap: 6px;
 }
-
-.marge-form {
+.marge-form{
   display: grid;
   gap: 4px;
   margin-bottom: 12px;
 }
-
-.marge-form-row {
+.marge-form-row{
   display: flex;
   align-items: center;
   gap: 6px;
@@ -719,25 +620,20 @@
   cursor: pointer;
   font-size: 0.8rem;
 }
-
-.marge-form-row:hover {
+.marge-form-row:hover{
   background: var(--panel-2);
 }
-
-.marge-form-row .db-input {
+.marge-form-row .db-input{
   flex: 1;
   min-width: 0;
 }
-
-.marge-form-row input[type='checkbox'] {
+.marge-form-row input[type='checkbox']{
   flex: none;
 }
-
-.marge-form-empty {
+.marge-form-empty{
   margin-bottom: 12px;
 }
-
-.marge-pm-overlay {
+.marge-pm-overlay{
   position: fixed;
   inset: 0;
   background: rgba(0, 0, 0, 0.45);
@@ -746,8 +642,7 @@
   justify-content: center;
   z-index: 60;
 }
-
-.marge-pm {
+.marge-pm{
   background: var(--panel);
   border: 1px solid var(--border);
   border-radius: 12px;
@@ -758,50 +653,42 @@
   flex-direction: column;
   padding: 12px;
 }
-
-.marge-pm-head {
+.marge-pm-head{
   display: flex;
   align-items: center;
   gap: 10px;
   margin-bottom: 10px;
 }
-
-.marge-pm-head .marge-muted {
+.marge-pm-head .marge-muted{
   flex: 1;
   font-size: 0.78rem;
 }
-
-.marge-pm-grid {
+.marge-pm-grid{
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
   overflow-y: auto;
   padding: 4px;
 }
-
-.marge-pm-thumb {
+.marge-pm-thumb{
   position: relative;
   border: 1.5px solid var(--border);
   border-radius: 8px;
   cursor: grab;
 }
-
-.marge-pm-thumb.on {
+.marge-pm-thumb.on{
   border-color: var(--accent);
 }
-
-.marge-pm-thumb.off {
+.marge-pm-thumb.off{
   opacity: 0.35;
 }
-
-.marge-pm-thumb-in {
+.marge-pm-thumb-in{
   display: flex;
   flex-direction: column;
   align-items: center;
   padding: 4px;
 }
-
-.marge-pm-badge {
+.marge-pm-badge{
   position: absolute;
   top: 2px;
   left: 2px;
@@ -811,15 +698,13 @@
   border-radius: 4px;
   padding: 0 4px;
 }
-
-.marge-pm-orig {
+.marge-pm-orig{
   position: absolute;
   bottom: 2px;
   left: 4px;
   font-size: 10px;
 }
-
-.marge-pm-del {
+.marge-pm-del{
   position: absolute;
   top: 2px;
   right: 2px;
@@ -830,26 +715,22 @@
   font-size: 12px;
   line-height: 1;
 }
-
-.marge-pm-actions {
+.marge-pm-actions{
   display: flex;
   flex-direction: column;
   gap: 6px;
   margin-top: 10px;
 }
-
-.marge-pm-row {
+.marge-pm-row{
   display: flex;
   gap: 6px;
   align-items: center;
   flex-wrap: wrap;
 }
-
-.marge-pm-num {
+.marge-pm-num{
   width: 64px;
 }
-
-.marge-pm-png {
+.marge-pm-png{
   position: absolute;
   bottom: 2px;
   right: 2px;
@@ -860,15 +741,13 @@
   font-size: 11px;
   line-height: 1;
 }
-
-.marge-cmp-wrap {
+.marge-cmp-wrap{
   display: flex;
   flex-direction: column;
   height: 100%;
   min-height: 0;
 }
-
-.marge-cmp-head {
+.marge-cmp-head{
   display: flex;
   align-items: center;
   gap: 10px;
@@ -876,37 +755,31 @@
   border-bottom: 1px solid var(--border);
   flex-wrap: wrap;
 }
-
-.marge-cmp-title {
+.marge-cmp-title{
   font-size: 0.82rem;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   max-width: 40%;
 }
-
-.marge-cmp-zoom {
+.marge-cmp-zoom{
   width: auto;
 }
-
-.marge-cmp {
+.marge-cmp{
   display: flex;
   flex: 1;
   min-height: 0;
 }
-
-.marge-cmp-side {
+.marge-cmp-side{
   flex: 1;
   min-width: 0;
   overflow-y: auto;
   padding: 8px;
 }
-
-.marge-cmp-side + .marge-cmp-side {
+.marge-cmp-side + .marge-cmp-side{
   border-left: 1px solid var(--border);
 }
-
-.marge-annots-actions {
+.marge-annots-actions{
   display: flex;
   gap: 6px;
   flex-wrap: wrap;

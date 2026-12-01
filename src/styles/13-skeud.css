@@ -1,8 +1,8 @@
-.sk-batch-check {
+.sk-batch-check{
   accent-color: var(--accent);
   flex: none;
 }
-.sk-thumb {
+.sk-thumb{
   width: 40px;
   height: 40px;
   object-fit: cover;
@@ -11,24 +11,24 @@
   flex: none;
   background: var(--panel-2);
 }
-.sk-lib-meta {
+.sk-lib-meta{
   flex: 1;
   min-width: 0;
   display: flex;
   flex-direction: column;
 }
-.sk-lib-name {
+.sk-lib-name{
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   font-weight: 600;
 }
-.sk-lib-sub {
+.sk-lib-sub{
   color: var(--muted);
   font-family: var(--font-mono);
   font-size: 10px;
 }
-.sk-mini {
+.sk-mini{
   border: 0;
   background: transparent;
   color: var(--muted);
@@ -38,11 +38,11 @@
   border-radius: 6px;
   flex: none;
 }
-.sk-mini:hover {
+.sk-mini:hover{
   color: #ef4444;
   background: var(--panel-2);
 }
-.sk-btn {
+.sk-btn{
   border: 1px solid var(--border);
   background: var(--panel-2);
   color: var(--text);
@@ -52,27 +52,27 @@
   cursor: pointer;
   white-space: nowrap;
 }
-.sk-btn:hover:not(:disabled) {
+.sk-btn:hover:not(:disabled){
   border-color: var(--accent);
 }
-.sk-btn:disabled {
+.sk-btn:disabled{
   opacity: 0.4;
   cursor: default;
 }
-.sk-btn.primary {
+.sk-btn.primary{
   background: var(--accent);
   border-color: var(--accent);
   color: #fff;
   font-weight: 600;
 }
-.sk-btn.ghost {
+.sk-btn.ghost{
   background: transparent;
 }
-.sk-btn.danger {
+.sk-btn.danger{
   color: #ef4444;
   border-color: rgba(239, 68, 68, 0.4);
 }
-.sk-input {
+.sk-input{
   background: var(--bg);
   border: 1px solid var(--border);
   color: var(--text);
@@ -81,18 +81,18 @@
   font-size: 13px;
   box-sizing: border-box;
 }
-.sk-input:focus {
+.sk-input:focus{
   outline: 2px solid var(--accent-soft);
   border-color: var(--accent);
 }
-.sk-field {
+.sk-field{
   display: flex;
   flex-direction: column;
   gap: 4px;
   font-size: 12px;
   color: var(--muted);
 }
-.sk-empty {
+.sk-empty{
   flex: 1;
   display: flex;
   flex-direction: column;
@@ -105,13 +105,13 @@
   margin: 18px;
   border-radius: var(--radius);
 }
-.sk-empty-icon {
+.sk-empty-icon{
   font-size: 56px;
 }
-.sk-empty h2 {
+.sk-empty h2{
   margin: 0;
 }
-.sk-batch-bar {
+.sk-batch-bar{
   position: fixed;
   bottom: 16px;
   left: 50%;
@@ -127,13 +127,13 @@
   z-index: 50;
   font-size: 13px;
 }
-.sk-editor {
+.sk-editor{
   flex: 1;
   display: flex;
   flex-direction: column;
   min-height: 0;
 }
-.sk-ed-head {
+.sk-ed-head{
   display: flex;
   align-items: center;
   gap: 12px;
@@ -142,7 +142,7 @@
   flex: none;
   flex-wrap: wrap;
 }
-.sk-ed-title {
+.sk-ed-title{
   font-size: 15px;
   cursor: pointer;
   overflow: hidden;
@@ -150,16 +150,16 @@
   white-space: nowrap;
   max-width: 40vw;
 }
-.sk-ed-dims {
+.sk-ed-dims{
   font-family: var(--font-mono);
   font-size: 11px;
   color: var(--muted);
   flex: 1;
 }
-.sk-rename {
+.sk-rename{
   width: 260px;
 }
-.sk-toolbar {
+.sk-toolbar{
   display: flex;
   align-items: center;
   gap: 8px;
@@ -168,41 +168,41 @@
   flex-wrap: wrap;
   flex: none;
 }
-.sk-tb-group {
+.sk-tb-group{
   display: flex;
   align-items: center;
   gap: 6px;
   flex-wrap: wrap;
 }
-.sk-tb-sep {
+.sk-tb-sep{
   width: 1px;
   height: 24px;
   background: var(--border);
 }
-.sk-filters {
+.sk-filters{
   max-width: 420px;
 }
-.sk-slider {
+.sk-slider{
   display: flex;
   align-items: center;
   gap: 6px;
   font-size: 11px;
   color: var(--muted);
 }
-.sk-slider input {
+.sk-slider input{
   width: 90px;
   accent-color: var(--accent);
 }
-.sk-slider-val {
+.sk-slider-val{
   font-family: var(--font-mono);
   font-size: 10px;
   min-width: 38px;
   text-align: right;
 }
-.sk-aspect {
+.sk-aspect{
   width: 76px;
 }
-.sk-color {
+.sk-color{
   width: 34px;
   height: 30px;
   border: 1px solid var(--border);
@@ -211,14 +211,14 @@
   padding: 2px;
   cursor: pointer;
 }
-.sk-num {
+.sk-num{
   display: flex;
   align-items: center;
   gap: 4px;
   font-size: 11px;
   color: var(--muted);
 }
-.sk-num input {
+.sk-num input{
   width: 60px;
   background: var(--bg);
   border: 1px solid var(--border);
@@ -227,7 +227,7 @@
   padding: 4px 6px;
   font-size: 12px;
 }
-.sk-canvas-wrap {
+.sk-canvas-wrap{
   flex: 1;
   overflow: auto;
   display: flex;
@@ -238,31 +238,29 @@
   background:
     repeating-conic-gradient(var(--panel-2) 0% 25%, transparent 0% 50%) 0 0 / 22px 22px;
 }
-.sk-canvas {
+.sk-canvas{
   border: 1px solid var(--border);
   border-radius: 6px;
   box-shadow: var(--shadow);
   max-width: 100%;
 }
-.sk-canvas.cropping {
+.sk-canvas.cropping{
   cursor: crosshair;
 }
-.sk-crop-hint {
+.sk-crop-hint{
   margin-top: 8px;
 }
-
-/* ===== Skeud v2 : presets ===== */
-.sk-tb-label {
+.sk-tb-label{
   font-size: 11px;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.05em;
   color: var(--muted);
 }
-.sk-presets {
+.sk-presets{
   max-width: 340px;
 }
-.sk-preset-row {
+.sk-preset-row{
   display: inline-flex;
   gap: 4px;
   overflow-x: auto;
@@ -270,7 +268,7 @@
   scrollbar-width: thin;
   padding-bottom: 2px;
 }
-.sk-preset {
+.sk-preset{
   border: 1px solid var(--border);
   background: var(--bg);
   color: var(--text);
@@ -281,21 +279,21 @@
   white-space: nowrap;
   flex: none;
 }
-.sk-preset:hover {
+.sk-preset:hover{
   border-color: var(--accent);
 }
-.sk-preset.active {
+.sk-preset.active{
   background: var(--accent-soft);
   border-color: var(--accent);
   color: var(--accent);
   font-weight: 600;
 }
-.sk-chip-row {
+.sk-chip-row{
   display: inline-flex;
   gap: 4px;
   flex-wrap: wrap;
 }
-.sk-chip-btn {
+.sk-chip-btn{
   border: 1px solid var(--border);
   background: transparent;
   color: var(--text);
@@ -304,24 +302,24 @@
   font-size: 11px;
   cursor: pointer;
 }
-.sk-chip-btn.active {
+.sk-chip-btn.active{
   background: var(--accent);
   border-color: var(--accent);
   color: #fff;
   font-weight: 600;
 }
-.sk-frame-hint {
+.sk-frame-hint{
   font-size: 10px;
   color: var(--muted);
   font-style: italic;
 }
-.sk-frame-custom {
+.sk-frame-custom{
   display: inline-flex;
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
 }
-.sk-check {
+.sk-check{
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -329,15 +327,13 @@
   color: var(--muted);
   cursor: pointer;
 }
-.sk-check input {
+.sk-check input{
   accent-color: var(--accent);
 }
-.sk-frames {
+.sk-frames{
   max-width: 52vw;
 }
-
-/* ===== Skeud v3 : calques, zoom, comparatif ===== */
-.sk-layer-panel {
+.sk-layer-panel{
   flex: none;
   border-bottom: 1px solid var(--border);
   background: var(--panel);
@@ -348,37 +344,37 @@
   max-height: 220px;
   overflow-y: auto;
 }
-.sk-layer-head {
+.sk-layer-head{
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
 }
-.sk-layer-body {
+.sk-layer-body{
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
-.sk-layer-text {
+.sk-layer-text{
   resize: vertical;
   font-size: 14px;
 }
-.sk-layer-grid {
+.sk-layer-grid{
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
   gap: 8px;
 }
-.sk-align {
+.sk-align{
   width: 110px;
 }
-.sk-sticker-grid {
+.sk-sticker-grid{
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
   max-height: 110px;
   overflow-y: auto;
 }
-.sk-sticker-btn {
+.sk-sticker-btn{
   border: 1px solid var(--border);
   background: var(--bg);
   border-radius: 8px;
@@ -386,14 +382,14 @@
   padding: 3px 6px;
   cursor: pointer;
 }
-.sk-sticker-btn.active {
+.sk-sticker-btn.active{
   border-color: var(--accent);
   background: var(--accent-soft);
 }
-.sk-canvas.comparing {
+.sk-canvas.comparing{
   cursor: ew-resize;
 }
-.sk-zoombar {
+.sk-zoombar{
   flex: none;
   display: flex;
   align-items: center;
@@ -402,27 +398,25 @@
   border-top: 1px solid var(--border);
   background: var(--panel);
 }
-.sk-zoombar input {
+.sk-zoombar input{
   width: 160px;
   accent-color: var(--accent);
 }
-.sk-zoom-val {
+.sk-zoom-val{
   font-family: var(--font-mono);
   font-size: 11px;
   color: var(--muted);
   min-width: 44px;
 }
-
-/* ===== Skeud v4 : barre slim + onglets ===== */
-.sk-toolbar {
+.sk-toolbar{
   flex-wrap: nowrap;
 }
-.sk-tabs {
+.sk-tabs{
   display: flex;
   gap: 4px;
   flex-wrap: wrap;
 }
-.sk-tab-btn {
+.sk-tab-btn{
   border: 1px solid transparent;
   background: transparent;
   color: var(--muted);
@@ -432,17 +426,17 @@
   cursor: pointer;
   white-space: nowrap;
 }
-.sk-tab-btn:hover {
+.sk-tab-btn:hover{
   color: var(--text);
   background: var(--panel-2);
 }
-.sk-tab-btn.active {
+.sk-tab-btn.active{
   background: var(--accent-soft);
   border-color: var(--accent);
   color: var(--accent);
   font-weight: 600;
 }
-.sk-panel {
+.sk-panel{
   display: flex;
   align-items: center;
   gap: 10px;
@@ -455,49 +449,40 @@
   overflow-y: auto;
   overflow-x: hidden;
 }
-.sk-panel-col {
+.sk-panel-col{
   flex-direction: column;
   align-items: stretch;
   flex-wrap: nowrap;
   gap: 6px;
 }
-.sk-preset-wrap {
+.sk-preset-wrap{
   max-width: none;
   overflow: visible;
   flex-wrap: wrap;
 }
-.sk-filters {
+.sk-filters{
   display: flex;
   flex-wrap: wrap;
   gap: 4px 12px;
   max-width: none;
   width: 100%;
 }
-.sk-fine {
+.sk-fine{
   font-size: 12px;
   width: 100%;
 }
-.sk-fine-sum {
+.sk-fine-sum{
   cursor: pointer;
   user-select: none;
   display: inline-block;
 }
-.sk-fine[open] .sk-filters {
+.sk-fine[open] .sk-filters{
   margin-top: 6px;
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
   gap: 4px 16px;
 }
-
-/* ===== Sélecteur de couleur partagé (palette fixe + récents + pipette) ===== */
-.cs-wrap {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  flex-wrap: wrap;
-  max-width: 360px;
-}
-.cs-swatch {
+.cs-swatch{
   width: 20px;
   height: 20px;
   border-radius: 6px;
@@ -506,33 +491,22 @@
   padding: 0;
   flex: none;
 }
-.cs-swatch:hover {
+.cs-swatch:hover{
   transform: scale(1.12);
 }
-.cs-swatch.active {
+.cs-swatch.active{
   outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
-.cs-recent {
+.cs-recent{
   border-style: dashed;
 }
-.cs-custom {
-  width: 30px;
-  height: 24px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: transparent;
-  padding: 1px;
-  cursor: pointer;
-}
-
-/* ===== Skeud v5 : templates, palette, animé ===== */
-.sk-palette {
+.sk-palette{
   display: inline-flex;
   gap: 4px;
   align-items: center;
 }
-.sk-pal-swatch {
+.sk-pal-swatch{
   border: 1px solid var(--border);
   border-radius: 8px;
   color: #fff;
@@ -542,48 +516,40 @@
   padding: 4px 7px;
   cursor: copy;
 }
-
-.settings-sep {
-  height: 1px;
-  background: var(--border);
-  margin: 10px 0;
-}
-
-/* SK1 — bibliothèque (sidebar) + aperçu */
-.sk-side {
+.sk-side{
   display: flex;
   flex-direction: column;
   gap: 10px;
   height: 100%;
 }
-.sk-import {
+.sk-import{
   width: 100%;
 }
-.sk-file-hidden {
+.sk-file-hidden{
   display: none;
 }
-.sk-side-sec {
+.sk-side-sec{
   display: flex;
   flex-direction: column;
   gap: 6px;
 }
-.sk-side-h {
+.sk-side-h{
   font-size: 12px;
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: var(--muted);
   margin: 4px 0 2px;
 }
-.sk-hint {
+.sk-hint{
   font-size: 12px;
   color: var(--muted);
 }
-.sk-recents {
+.sk-recents{
   display: flex;
   gap: 6px;
   flex-wrap: wrap;
 }
-.sk-recent {
+.sk-recent{
   width: 52px;
   height: 52px;
   border-radius: 8px;
@@ -593,15 +559,15 @@
   cursor: pointer;
   background: var(--card);
 }
-.sk-recent.active {
+.sk-recent.active{
   border-color: var(--accent);
 }
-.sk-recent img {
+.sk-recent img{
   width: 100%;
   height: 100%;
   object-fit: cover;
 }
-.sk-grid {
+.sk-grid{
   list-style: none;
   margin: 0;
   padding: 0;
@@ -610,7 +576,7 @@
   gap: 8px;
   overflow: auto;
 }
-.sk-thumb {
+.sk-thumb{
   position: relative;
   border: 1px solid var(--line);
   border-radius: 10px;
@@ -620,11 +586,11 @@
   flex-direction: column;
   gap: 4px;
 }
-.sk-thumb.active {
+.sk-thumb.active{
   border-color: var(--accent);
   box-shadow: 0 0 0 2px var(--accent);
 }
-.sk-batch-check {
+.sk-batch-check{
   position: absolute;
   top: 6px;
   left: 6px;
@@ -633,7 +599,7 @@
   border-radius: 6px;
   padding: 2px;
 }
-.sk-thumb-img {
+.sk-thumb-img{
   border: none;
   background: var(--bg);
   border-radius: 8px;
@@ -643,18 +609,18 @@
   padding: 0;
   width: 100%;
 }
-.sk-thumb-img img {
+.sk-thumb-img img{
   width: 100%;
   height: 100%;
   object-fit: cover;
 }
-.sk-lib-meta {
+.sk-lib-meta{
   display: flex;
   flex-direction: column;
   gap: 2px;
   min-width: 0;
 }
-.sk-lib-name {
+.sk-lib-name{
   border: none;
   background: none;
   padding: 0;
@@ -667,25 +633,25 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.sk-lib-sub {
+.sk-lib-sub{
   font-size: 11px;
   color: var(--muted);
   display: flex;
   gap: 6px;
   align-items: center;
 }
-.sk-badge {
+.sk-badge{
   background: var(--accent);
   color: #fff;
   border-radius: 999px;
   padding: 1px 8px;
   font-size: 10px;
 }
-.sk-thumb-actions {
+.sk-thumb-actions{
   display: flex;
   gap: 4px;
 }
-.sk-batch-bar {
+.sk-batch-bar{
   display: flex;
   align-items: center;
   gap: 6px;
@@ -696,44 +662,44 @@
   border-radius: 8px;
   padding: 6px 8px;
 }
-.sk-side-actions {
+.sk-side-actions{
   margin-top: auto;
 }
-.sk-btn.mini {
+.sk-btn.mini{
   min-height: 32px;
   padding: 4px 8px;
   font-size: 12px;
 }
-.sk-btn.danger {
+.sk-btn.danger{
   color: #dc2626;
 }
-.sk-view {
+.sk-view{
   display: flex;
   flex-direction: column;
   gap: 12px;
   height: 100%;
 }
-.sk-view-head {
+.sk-view-head{
   display: flex;
   flex-direction: column;
   gap: 4px;
 }
-.sk-view-title {
+.sk-view-title{
   font-size: 20px;
   margin: 0;
 }
-.sk-view-sub {
+.sk-view-sub{
   color: var(--muted);
   font-size: 13px;
   margin: 0;
 }
-.sk-actions {
+.sk-actions{
   display: flex;
   gap: 8px;
   flex-wrap: wrap;
   margin-top: 6px;
 }
-.sk-preview {
+.sk-preview{
   flex: 1;
   min-height: 200px;
   display: flex;
@@ -745,13 +711,13 @@
   overflow: auto;
   padding: 16px;
 }
-.sk-preview img {
+.sk-preview img{
   max-width: 100%;
   max-height: 70vh;
   border-radius: 8px;
   box-shadow: 0 6px 24px rgba(0, 0, 0, 0.18);
 }
-.sk-empty {
+.sk-empty{
   margin: auto;
   text-align: center;
   max-width: 420px;
@@ -760,11 +726,11 @@
   gap: 10px;
   align-items: center;
 }
-.sk-empty-icon {
+.sk-empty-icon{
   font-size: 48px;
   margin: 0;
 }
-.sk-drop-hint {
+.sk-drop-hint{
   position: fixed;
   inset: 12px;
   z-index: 60;
@@ -778,7 +744,7 @@
   font-weight: 600;
   pointer-events: none;
 }
-.sk-banner {
+.sk-banner{
   position: fixed;
   bottom: 16px;
   left: 50%;
@@ -793,7 +759,7 @@
   padding: 10px 14px;
   box-shadow: 0 8px 30px rgba(0, 0, 0, 0.25);
 }
-.sk-pop {
+.sk-pop{
   position: fixed;
   top: 50%;
   left: 50%;
@@ -808,11 +774,11 @@
   overflow: auto;
   box-shadow: 0 12px 40px rgba(0, 0, 0, 0.3);
 }
-.sk-pop-title {
+.sk-pop-title{
   margin: 0 0 8px;
   font-size: 16px;
 }
-.sk-help {
+.sk-help{
   margin: 0;
   padding-left: 18px;
   font-size: 14px;
@@ -820,12 +786,12 @@
   flex-direction: column;
   gap: 6px;
 }
-.sk-list {
+.sk-list{
   list-style: none;
   margin: 10px 0 0;
   padding: 0;
 }
-.sk-hist-row {
+.sk-hist-row{
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -834,15 +800,13 @@
   border-bottom: 1px solid var(--line);
   font-size: 13px;
 }
-
-/* SK2 — éditeur : onglets fichiers, ruban, canevas, barre d'état */
-.sk-filetabs {
+.sk-filetabs{
   display: flex;
   gap: 6px;
   align-items: center;
   flex-wrap: wrap;
 }
-.sk-filetab {
+.sk-filetab{
   display: inline-flex;
   align-items: center;
   gap: 2px;
@@ -851,12 +815,12 @@
   background: var(--card);
   padding: 2px 4px 2px 10px;
 }
-.sk-filetab.active {
+.sk-filetab.active{
   border-color: var(--accent);
   background: var(--accent);
   color: #fff;
 }
-.sk-filetab button[role="tab"] {
+.sk-filetab button[role="tab"]{
   border: none;
   background: none;
   color: inherit;
@@ -866,13 +830,13 @@
   min-height: 36px;
   padding: 4px 6px;
 }
-.sk-ribbon {
+.sk-ribbon{
   border: 1px solid var(--line);
   border-radius: 10px;
   background: var(--card);
   overflow: hidden;
 }
-.sk-ribbon-tabs {
+.sk-ribbon-tabs{
   display: flex;
   gap: 4px;
   align-items: center;
@@ -880,7 +844,7 @@
   border-bottom: 1px solid var(--line);
   flex-wrap: wrap;
 }
-.sk-ribbon-btn {
+.sk-ribbon-btn{
   border: 1px solid transparent;
   background: none;
   color: var(--text);
@@ -890,38 +854,38 @@
   cursor: pointer;
   font-size: 14px;
 }
-.sk-ribbon-btn:hover {
+.sk-ribbon-btn:hover{
   background: var(--bg);
 }
-.sk-ribbon-btn.active {
+.sk-ribbon-btn.active{
   background: var(--accent);
   color: #fff;
 }
-.sk-ribbon-panel {
+.sk-ribbon-panel{
   padding: 10px 14px;
   min-height: 44px;
 }
-.sk-editor {
+.sk-editor{
   display: flex;
   flex-direction: column;
   gap: 10px;
   flex: 1;
   min-height: 0;
 }
-.sk-ed-head {
+.sk-ed-head{
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
 }
-.sk-ed-title {
+.sk-ed-title{
   font-size: 18px;
   margin: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.sk-canvas-wrap {
+.sk-canvas-wrap{
   flex: 1;
   min-height: 240px;
   overflow: auto;
@@ -935,12 +899,12 @@
   justify-content: center;
   padding: 16px;
 }
-.sk-canvas {
+.sk-canvas{
   border-radius: 4px;
   box-shadow: 0 8px 28px rgba(0, 0, 0, 0.28);
   max-width: none;
 }
-.sk-status {
+.sk-status{
   display: flex;
   align-items: center;
   gap: 14px;
@@ -951,53 +915,51 @@
   padding: 6px 12px;
   font-size: 13px;
 }
-.sk-ed-dims {
+.sk-ed-dims{
   font-weight: 600;
 }
-.sk-zoom {
+.sk-zoom{
   display: inline-flex;
   align-items: center;
   gap: 6px;
 }
-.sk-zoom input[type="range"] {
+.sk-zoom input[type="range"]{
   width: 110px;
 }
-.sk-status-actions {
+.sk-status-actions{
   margin-left: auto;
   display: inline-flex;
   gap: 6px;
   align-items: center;
 }
-.sk-btn.primary {
+.sk-btn.primary{
   background: var(--accent);
   border-color: var(--accent);
   color: #fff;
 }
-
-/* SK3 — outils Ajuster, stage, comparatif */
-.sk-panel-col {
+.sk-panel-col{
   display: flex;
   flex-direction: column;
   gap: 10px;
 }
-.sk-panel {
+.sk-panel{
   border-top: 1px solid var(--line);
   padding-top: 8px;
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
-.sk-h3 {
+.sk-h3{
   margin: 0;
   font-size: 13px;
 }
-.sk-chip-row {
+.sk-chip-row{
   display: flex;
   gap: 6px;
   flex-wrap: wrap;
   align-items: center;
 }
-.sk-chip-btn {
+.sk-chip-btn{
   border: 1px solid var(--line);
   background: var(--bg);
   color: var(--text);
@@ -1007,33 +969,33 @@
   cursor: pointer;
   font-size: 13px;
 }
-.sk-chip-btn.active {
+.sk-chip-btn.active{
   background: var(--accent);
   border-color: var(--accent);
   color: #fff;
 }
-.sk-field {
+.sk-field{
   display: flex;
   flex-direction: column;
   gap: 4px;
   font-size: 12px;
   color: var(--muted);
 }
-.sk-num {
+.sk-num{
   width: 90px;
 }
-.sk-crop-nums {
+.sk-crop-nums{
   display: flex;
   gap: 8px;
   flex-wrap: wrap;
   align-items: end;
 }
-.sk-palette {
+.sk-palette{
   display: flex;
   gap: 6px;
   flex-wrap: wrap;
 }
-.sk-pal-swatch {
+.sk-pal-swatch{
   border: 1px solid var(--line);
   border-radius: 8px;
   min-width: 64px;
@@ -1043,10 +1005,10 @@
   color: #fff;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
 }
-.sk-stage {
+.sk-stage{
   position: relative;
 }
-.sk-stage-overlay {
+.sk-stage-overlay{
   position: absolute;
   left: 0;
   top: 0;
@@ -1055,13 +1017,13 @@
 .sk-canvas-wrap.tool-crop,
 .sk-canvas-wrap.tool-line,
 .sk-canvas-wrap.tool-magic,
-.sk-canvas-wrap.tool-pipette {
+.sk-canvas-wrap.tool-pipette{
   cursor: crosshair;
 }
-.sk-compare {
+.sk-compare{
   position: relative;
 }
-.sk-compare-top {
+.sk-compare-top{
   position: absolute;
   left: 0;
   top: 0;
@@ -1069,18 +1031,17 @@
   overflow: hidden;
   border-right: 2px solid var(--accent);
 }
-.sk-compare-top .sk-canvas {
+.sk-compare-top .sk-canvas{
   position: absolute;
   left: 0;
   top: 0;
 }
-.sk-compare-slider {
+.sk-compare-slider{
   width: min(420px, 80%);
   margin: 4px auto 0;
   display: block;
 }
-
-.sk-toast {
+.sk-toast{
   position: fixed;
   bottom: 16px;
   left: 50%;
@@ -1093,20 +1054,18 @@
   box-shadow: 0 8px 30px rgba(0, 0, 0, 0.25);
   font-size: 14px;
 }
-
-/* SK4 — Filtres & Cadres */
-.sk-chip-wrap {
+.sk-chip-wrap{
   flex-wrap: wrap;
 }
-.sk-chip-group {
+.sk-chip-group{
   display: inline-flex;
   align-items: center;
   gap: 2px;
 }
-.sk-chip-btn.danger {
+.sk-chip-btn.danger{
   color: #dc2626;
 }
-.sk-preset-grid {
+.sk-preset-grid{
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
   gap: 8px;
@@ -1114,7 +1073,7 @@
   overflow-y: auto;
   padding: 2px;
 }
-.sk-preset-btn {
+.sk-preset-btn{
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1130,14 +1089,14 @@
   min-height: 44px;
   transition: border-color 150ms ease, transform 150ms ease;
 }
-.sk-preset-btn:hover {
+.sk-preset-btn:hover{
   border-color: var(--accent);
 }
-.sk-preset-btn.active {
+.sk-preset-btn.active{
   border-color: var(--accent);
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 35%, transparent);
 }
-.sk-thumb-prev {
+.sk-thumb-prev{
   width: 100%;
   height: 44px;
   border-radius: 6px;
@@ -1147,31 +1106,29 @@
   font-size: 18px;
   background: linear-gradient(135deg, #34d399 0%, #0ea5e9 45%, #f59e0b 80%, #ef4444 100%);
 }
-.sk-frame-thumb {
+.sk-frame-thumb{
   width: 100%;
   height: 44px;
   border-radius: 6px;
   object-fit: contain;
   background: repeating-conic-gradient(#00000012 0% 25%, transparent 0% 50%) 0 0 / 12px 12px;
 }
-.sk-color {
+.sk-color{
   width: 44px;
   height: 32px;
   padding: 2px;
 }
-.sk-field input[type='range'] {
+.sk-field input[type='range']{
   width: 100%;
 }
-
-/* SK5 — Calques */
-.sk-layer-list {
+.sk-layer-list{
   display: flex;
   flex-direction: column;
   gap: 6px;
   max-height: 240px;
   overflow-y: auto;
 }
-.sk-layer-row {
+.sk-layer-row{
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -1181,33 +1138,33 @@
   border-radius: 8px;
   background: var(--card);
 }
-.sk-layer-row.active {
+.sk-layer-row.active{
   border-color: var(--accent);
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 30%, transparent);
 }
-.sk-layer-row .sk-chip-btn.off {
+.sk-layer-row .sk-chip-btn.off{
   opacity: 0.4;
 }
-.sk-layer-op {
+.sk-layer-op{
   display: inline-flex;
   align-items: center;
   gap: 6px;
   font-size: 12px;
   min-width: 120px;
 }
-.sk-layer-op input {
+.sk-layer-op input{
   flex: 1;
 }
-.sk-stage-overlay {
+.sk-stage-overlay{
   position: absolute;
   left: 0;
   top: 0;
   pointer-events: none;
 }
-.sk-canvas-wrap.tool-layer {
+.sk-canvas-wrap.tool-layer{
   cursor: move;
 }
-.sk-pal-swatch {
+.sk-pal-swatch{
   min-width: 44px;
   height: 32px;
   border-radius: 8px;
