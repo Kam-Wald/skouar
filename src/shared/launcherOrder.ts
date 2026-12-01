@@ -1,9 +1,13 @@
 const KEY = 'skouar:launcher:order'
 
+// kemm est devenu tassou : on reprend la position personnalisée de l'ancienne tuile
+const LEGACY_IDS: Record<string, string> = { kemm: 'tassou' }
+
 export function loadLauncherOrder(): string[] {
   try {
     const v: unknown = JSON.parse(localStorage.getItem(KEY) ?? '[]')
-    return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []
+    if (!Array.isArray(v)) return []
+    return v.filter((x): x is string => typeof x === 'string').map((id) => LEGACY_IDS[id] ?? id)
   } catch {
     return []
   }

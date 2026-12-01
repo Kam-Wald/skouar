@@ -200,5 +200,6 @@ export const APP_DB_MAP: Record<string, string> = {
   fichorama: 'skouar-fichorama',
   racine: 'skouar-racine',
   unvez: 'skouar-unvez',
-  suricate: 'skouar-suricate'
+  suricate: 'skouar-suricate',
+  tassou: 'skouar-tassou'
 }
