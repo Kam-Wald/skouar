@@ -32,7 +32,7 @@ import { APP_DB_MAP, createAppDb, deleteDatabaseSafe, kvOf } from '../src/shared
 import { apps } from '../src/apps/registry'
 import { snapshotBeforeImport, exportBackup, importBackup, restoreSnapshot, listSnapshots } from '../src/shared/backup'
 
-const APPS_WITH_DB = ['karneto', 'skrid', 'marge', 'skeud', 'kod', 'cockpit', 'taol', 'fichorama', 'racine', 'unvez', 'suricate', 'tassou']
+const APPS_WITH_DB = ['karneto', 'skrid', 'marge', 'skeud', 'kod', 'cockpit', 'taol', 'fichorama', 'racine', 'unvez', 'suricate', 'tassou', 'tres']
 
 describe('sécurité des données (non-régression)', () => {
   it('APP_DB_MAP : le nommage réel de la base de Karneto est « skouar-karneto » et chaque app à base est couverte', () => {
