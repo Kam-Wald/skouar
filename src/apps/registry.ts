@@ -25,7 +25,9 @@ export const apps: AppMeta[] = [
     description: 'Pages et bases de données type Notion : blocs riches, vues de BDD, graphe de liens, rappels, templates, import/export.',
     tag: 'notes & bdd',
     icon: '📓',
-    logo: `${import.meta.env.BASE_URL}app-icons/calepin.svg`
+    logo: `${import.meta.env.BASE_URL}app-icons/calepin.svg`,
+    component: lazy(() => import('./blocs/KarnetoApp')),
+    store: () => import('./blocs/store')
   },
   {
     id: 'skrid',

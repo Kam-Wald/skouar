@@ -1,0 +1,44 @@
+.kn-pages {
+  display: grid;
+  gap: .35rem;
+  overflow: auto;
+}
+.kn-pages button {
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.kn-pages [aria-current="page"] {
+  background: var(--accent-soft);
+}
+.kn-page, .kn-message {
+  max-width: 46rem;
+  margin: 0 auto 1.5rem;
+}
+.kn-title, .kn-block {
+  display: block;
+  width: 100%;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  padding: .5rem;
+  font: inherit;
+}
+.kn-title {
+  font-size: clamp(1.6rem, 4vw, 2.5rem);
+  font-weight: 700;
+  margin-bottom: 1rem;
+}
+.kn-block {
+  min-height: 2.5rem;
+  resize: vertical;
+  line-height: 1.5;
+}
+.kn-placeholder, .kn-status {
+  color: var(--muted);
+  font-size: .875rem;
+}
+.kn-message {
+  border: 1px solid var(--border);
+  border-radius: .75rem;
+  padding: 1rem;
+}
