@@ -140,6 +140,17 @@ export const apps: AppMeta[] = [
     store: () => import('./suricate/store'),
   },
   {
+    id: 'tassou',
+    color: '#0d9488',
+    name: 'Tassou',
+    description: 'Convertis et compresse tes images, fichiers audio, documents et archives en local. Télécharge une nouvelle copie et garde ton original intact.',
+    tag: 'conversion & compression',
+    icon: '🗜️',
+    logo: `${import.meta.env.BASE_URL}app-icons/tassou.svg`,
+    component: lazy(() => import('./tassou/TassouApp')),
+    store: () => import('./tassou/store'),
+  },
+  {
     id: 'tres',
     color: '#db2777',
     name: 'Tres',
@@ -147,16 +158,6 @@ export const apps: AppMeta[] = [
     tag: 'dessin & vectoriel',
     icon: '✏️',
     logo: `${import.meta.env.BASE_URL}app-icons/tres.svg`,
-    soon: true
-  },
-  {
-    id: 'kemm',
-    color: '#0d9488',
-    name: 'Kemm',
-    description: 'Convertisseur multiformat + compression de fichiers (images, audio, documents, ZIP…).',
-    tag: 'fichiers & zip',
-    icon: '🔀',
-    logo: `${import.meta.env.BASE_URL}app-icons/kemm.svg`,
     soon: true
   },
   {

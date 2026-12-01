@@ -15,7 +15,9 @@
   "dependencies": {
     "@babel/parser": "7.29.15",
     "dexie": "^4.0.11",
+    "heic2any": "^0.0.4",
     "katex": "^0.19.1",
+    "lamejs": "^1.2.1",
     "leaflet": "^1.9.4",
     "lucide-react": "^1.80.0",
     "mammoth": "^1.13.0",

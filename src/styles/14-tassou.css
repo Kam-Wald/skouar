@@ -1,0 +1,266 @@
+.tassou-hidden-input {
+  display: none;
+}
+.tassou-drop {
+  border: 2px dashed var(--border);
+  border-radius: 16px;
+  background: var(--panel);
+  padding: 28px 16px;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+.tassou-drop.over {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.tassou-drop-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+}
+.tassou-drop-title {
+  font-size: 18px;
+  font-weight: 700;
+  margin: 0;
+}
+.tassou-drop-sub {
+  color: var(--muted);
+  margin: 0;
+  font-size: 13px;
+}
+.tassou-btn {
+  border: 1px solid var(--border);
+  background: var(--panel-2);
+  color: var(--text);
+  border-radius: 10px;
+  padding: 7px 14px;
+  cursor: pointer;
+  font-size: 13px;
+}
+.tassou-btn.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+  font-weight: 600;
+}
+.tassou-btn.ghost {
+  background: transparent;
+}
+.tassou-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.tassou-cats {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+  margin-top: 12px;
+}
+.tassou-cat {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 6px 12px;
+  background: var(--panel-2);
+  font-size: 12px;
+  color: var(--muted);
+}
+.tassou-cat-name {
+  font-weight: 600;
+  color: var(--text);
+}
+.tassou-examples {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+  margin-top: 6px;
+}
+.tassou-example {
+  border: 1px solid var(--accent);
+  background: var(--accent-soft);
+  color: var(--text);
+  border-radius: 999px;
+  padding: 5px 12px;
+  cursor: pointer;
+  font-size: 12px;
+}
+.tassou-profiles {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 14px;
+}
+.tassou-profile-chip {
+  border: 1px solid var(--border);
+  background: var(--panel);
+  color: var(--text);
+  border-radius: 999px;
+  padding: 6px 14px;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+}
+.tassou-profile-chip:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.tassou-queue,
+.tassou-history {
+  margin-top: 18px;
+}
+.tassou-queue h2,
+.tassou-history h2 {
+  font-size: 14px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  margin: 0 0 8px;
+}
+.tassou-queue-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.tassou-empty {
+  color: var(--muted);
+  font-size: 13px;
+  border: 1px dashed var(--border);
+  border-radius: 10px;
+  padding: 12px;
+}
+.tassou-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.tassou-item {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--panel);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.tassou-item.st-error {
+  border-color: #ef4444;
+}
+.tassou-item-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.tassou-item-name {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tassou-item-meta {
+  color: var(--muted);
+  font-size: 12px;
+}
+.tassou-warn {
+  color: #d97706;
+  font-style: normal;
+}
+.tassou-item-error {
+  color: #ef4444;
+  font-size: 12px;
+  margin: 0;
+}
+.tassou-item-controls {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  align-items: end;
+}
+.tassou-field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 11px;
+  color: var(--muted);
+}
+.tassou-field.check {
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  color: var(--text);
+}
+.tassou-field select,
+.tassou-field input[type='number'] {
+  border: 1px solid var(--border);
+  background: var(--panel-2);
+  color: var(--text);
+  border-radius: 8px;
+  padding: 5px 8px;
+  font-size: 13px;
+}
+.tassou-field input[type='checkbox'] {
+  accent-color: var(--accent);
+}
+.tassou-announce {
+  margin: 0;
+  padding-left: 18px;
+  color: #d97706;
+  font-size: 12px;
+}
+.tassou-status {
+  margin: 0;
+  font-size: 11px;
+  color: var(--muted);
+  font-family: var(--font-mono);
+}
+.tassou-status[data-status='done'] {
+  color: #16a34a;
+}
+.tassou-status[data-status='error'] {
+  color: #ef4444;
+}
+.tassou-side-label {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  margin: 12px 0 4px;
+}
+.tassou-side-hint {
+  font-size: 12px;
+  color: var(--muted);
+  margin: 0 0 6px;
+}
+.tassou-side-btn {
+  display: block;
+  width: 100%;
+  text-align: left;
+  border: 1px solid var(--border);
+  background: var(--panel-2);
+  color: var(--text);
+  border-radius: 10px;
+  padding: 7px 10px;
+  cursor: pointer;
+  font-size: 13px;
+  margin-bottom: 6px;
+}
+.tassou-side-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+@media (max-width: 720px) {
+  .tassou-item-controls {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tassou-drop {
+    transition: none;
+  }
+}

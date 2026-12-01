@@ -23,7 +23,7 @@ Tes données restent sur ton appareil (IndexedDB + localStorage).
 | Fichorama 👢 | · fiches & notation | squelette en place (CDC : `docs/cdc-fichorama.md`) |
 | Salveto 🩺 | · santé & humeur (desktop-only) | en reconstruction |
 | Tres ✏️ | · dessin & vectoriel | bientôt |
-| Kemm 🔀 | · fichiers & zip | bientôt |
+| Tassou 🗜️ | · conversion & compression | en développement (fondations en place) |
 | Klevet 🎤 | · audio | bientôt |
 
 Chaque app est reconstruite une par une, précédée de son propre CDC (voir
