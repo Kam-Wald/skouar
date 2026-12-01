@@ -279,7 +279,7 @@ export default function CalcView({ settings, onSettings, seed, onSaveMemo }: Pro
           <button
             key={k}
             type="button"
-            className={`calc-key${k === '=' ? ' calc-eq' : ''}`}
+            className={`calc-key${k === '=' ? ' calc-eq' : ''}${'÷×−+'.includes(k) ? ' calc-op' : ''}`}
             onClick={() =>
               k === 'C' ? clear() : k === 'CE' ? clearEntry() : k === '⌫' ? back() : k === '=' ? equals() : k === '.' ? dot() : k === '÷' ? op('/') : k === '×' ? op('*') : k === '−' ? op('-') : k === '%' ? op('%') : k === '(' || k === ')' ? paren(k) : digit(k)
             }
