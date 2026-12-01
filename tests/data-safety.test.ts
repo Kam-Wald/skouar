@@ -30,7 +30,7 @@ if (typeof Blob !== 'undefined' && !(Blob.prototype as unknown as { stream?: unk
 }
 import { APP_DB_MAP, createAppDb, deleteDatabaseSafe, kvOf } from '../src/shared/db'
 import { apps } from '../src/apps/registry'
-import { snapshotBeforeImport, exportBackup, importBackup } from '../src/shared/backup'
+import { snapshotBeforeImport, exportBackup, importBackup, restoreSnapshot, listSnapshots } from '../src/shared/backup'
 
 const APPS_WITH_DB = ['karneto', 'skrid', 'marge', 'skeud', 'kod', 'cockpit', 'taol', 'fichorama', 'racine', 'unvez', 'suricate']
 
@@ -46,8 +46,8 @@ describe('sécurité des données (non-régression)', () => {
   it('deleteDatabaseSafe supprime réellement (connexions fermées, pas de résolution sur onblocked)', async () => {
     const db = createAppDb('skouar-test-safe', [{ version: 1, stores: { t: 'id' } }])
     await db.table('t').put({ id: 'x' })
-    const ok = await deleteDatabaseSafe('skouar-test-safe')
-    expect(ok).toBe(true)
+    const h = deleteDatabaseSafe('skouar-test-safe')
+    expect(await h.promise).toBe('deleted')
     const dbs = await indexedDB.databases()
     expect(dbs.map((d) => d.name)).not.toContain('skouar-test-safe')
   })
@@ -62,7 +62,7 @@ describe('sécurité des données (non-régression)', () => {
       expect(back, `keyPath ${spec}`).toEqual({ a: 1 })
       const all = await db.table('kv').toArray()
       expect(all.length, `keyPath ${spec}`).toBe(1)
-      await deleteDatabaseSafe(name)
+      expect(await deleteDatabaseSafe(name).promise).toBe('deleted')
     }
   })
 
@@ -72,8 +72,10 @@ describe('sécurité des données (non-régression)', () => {
     expect(how).toBe('localStorage')
     const keys = Object.keys(localStorage).filter((k) => k.startsWith('skouar:preImport:'))
     expect(keys.length).toBeGreaterThanOrEqual(1)
-    const snap = JSON.parse(localStorage.getItem(keys[0])!) as { localStorage: Record<string, string> }
-    expect(snap.localStorage['skouar:theme']).toBe('dark')
+    expect(listSnapshots()[0].kind).toBe('zip')
+    localStorage.removeItem('skouar:theme')
+    await restoreSnapshot(keys[0])
+    expect(localStorage.getItem('skouar:theme')).toBe('dark')
   })
 
   it('export → import conserve les enregistrements (roundtrip ZIP)', async () => {
@@ -81,7 +83,7 @@ describe('sécurité des données (non-régression)', () => {
     await db.table('items').put({ id: 'a1', name: 'lapin' })
     localStorage.setItem('skouar:test-rt', 'valeur œuf')
     const zip = await exportBackup()
-    await deleteDatabaseSafe('skouar-test-rt')
+    expect(await deleteDatabaseSafe('skouar-test-rt').promise).toBe('deleted')
     localStorage.removeItem('skouar:test-rt')
     const r = await importBackup(zip)
     expect(r.dbs).toBeGreaterThanOrEqual(1)
@@ -99,6 +101,6 @@ describe('sécurité des données (non-régression)', () => {
     })
     expect((val as { name: string }).name).toBe('lapin')
     db2.close()
-    await deleteDatabaseSafe('skouar-test-rt')
+    expect(await deleteDatabaseSafe('skouar-test-rt').promise).toBe('deleted')
   })
 })

@@ -17,6 +17,16 @@ export const crc32 = (data: Uint8Array): number => {
 const te = new TextEncoder()
 const td = new TextDecoder()
 
+export const blobToU8 = async (b: Blob): Promise<Uint8Array> => {
+  if (typeof b.arrayBuffer === 'function') return new Uint8Array(await b.arrayBuffer())
+  return new Promise((res, rej) => {
+    const fr = new FileReader()
+    fr.onload = () => res(new Uint8Array(fr.result as ArrayBuffer))
+    fr.onerror = () => rej(fr.error)
+    fr.readAsArrayBuffer(b)
+  })
+}
+
 const deflateRaw = async (data: Uint8Array): Promise<Uint8Array> => {
   const CS = (globalThis as unknown as { CompressionStream?: new (f: string) => { readable: ReadableStream; writable: WritableStream } }).CompressionStream
   if (!CS) return data
@@ -117,7 +127,7 @@ export async function zipFiles(entries: { name: string; data: string | Uint8Arra
 }
 
 export async function unzipFiles(b: Blob): Promise<ZipEntry[]> {
-  const buf = new Uint8Array(await b.arrayBuffer())
+  const buf = await blobToU8(b)
   const dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength)
   let eocd = -1
   for (let i = buf.length - 22; i >= 0 && i >= buf.length - 22 - 65536; i--) {

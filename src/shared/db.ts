@@ -51,27 +51,74 @@ export function closeAllDbs(): void {
   }
 }
 
-export function deleteDatabaseSafe(name: string, timeoutMs = 5000): Promise<boolean> {
-  return new Promise((resolve) => {
-    if (typeof indexedDB === 'undefined') return resolve(false)
-    closeAllDbs()
-    let done = false
-    const finish = (ok: boolean): void => {
-      if (!done) {
-        done = true
-        resolve(ok)
-      }
-    }
-    try {
-      const req = indexedDB.deleteDatabase(name)
-      req.onsuccess = () => finish(true)
-      req.onerror = () => finish(false)
-      req.onblocked = () => setTimeout(() => finish(false), timeoutMs)
-      setTimeout(() => finish(false), timeoutMs + 1000)
-    } catch {
-      finish(false)
-    }
+export type DeleteDbState = 'deleted' | 'pending' | 'failed'
+
+export interface DeleteDbHandle {
+  promise: Promise<DeleteDbState>
+  wasBlocked: () => boolean
+  onSettled: (cb: (s: 'deleted' | 'failed') => void) => void
+}
+
+interface PendingDelete {
+  promise: Promise<DeleteDbState>
+  blocked: boolean
+  settled: boolean
+  cbs: ((s: 'deleted' | 'failed') => void)[]
+  resolve: (s: DeleteDbState) => void
+}
+
+const pendingDeletes = new Map<string, PendingDelete>()
+
+export function isDeletePending(name: string): boolean {
+  return pendingDeletes.has(name)
+}
+
+export function deleteDatabaseSafe(name: string, timeoutMs = 8000): DeleteDbHandle {
+  const existing = pendingDeletes.get(name)
+  if (existing) {
+    return { promise: existing.promise, wasBlocked: () => existing.blocked, onSettled: (cb) => void existing.cbs.push(cb) }
+  }
+  closeAllDbs()
+  let resolvePromise!: (s: DeleteDbState) => void
+  const promise = new Promise<DeleteDbState>((res) => {
+    resolvePromise = res
   })
+  const entry: PendingDelete = { promise, blocked: false, settled: false, cbs: [], resolve: resolvePromise }
+  pendingDeletes.set(name, entry)
+  const settle = (s: 'deleted' | 'failed'): void => {
+    if (entry.settled) return
+    entry.settled = true
+    pendingDeletes.delete(name)
+    entry.resolve(s)
+    for (const cb of entry.cbs.splice(0)) cb(s)
+  }
+  try {
+    const req = indexedDB.deleteDatabase(name)
+    req.onsuccess = () => settle('deleted')
+    req.onerror = () => settle('failed')
+    req.onblocked = () => {
+      entry.blocked = true
+    }
+    setTimeout(() => {
+      if (!entry.settled) entry.resolve('pending')
+    }, timeoutMs)
+  } catch {
+    settle('failed')
+  }
+  return {
+    promise,
+    wasBlocked: () => entry.blocked,
+    onSettled: (cb) => {
+      if (entry.settled) return
+      entry.cbs.push(cb)
+    }
+  }
+}
+
+export async function isDatabasePresent(name: string): Promise<boolean> {
+  if (typeof indexedDB === 'undefined' || !('databases' in indexedDB)) return true
+  const dbs = await indexedDB.databases()
+  return dbs.some((d) => d.name === name)
 }
 
 export const APP_DB_MAP: Record<string, string> = {

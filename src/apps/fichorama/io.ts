@@ -121,8 +121,15 @@ export async function parseBackup(json: string): Promise<FichoramaBackup> {
 export async function importData(json: string, mode: ImportMode): Promise<{ categories: number; sheets: number }> {
   const b = await parseBackup(json)
   if (mode === 'remplacer') {
-    const ok = await deleteDatabaseSafe(db.name)
-    if (!ok) throw new Error(`suppression de « ${db.name} » bloquée — import interrompu, données actuelles intactes`)
+    const h = deleteDatabaseSafe(db.name)
+    const st = await h.promise
+    if (st !== 'deleted') {
+      throw new Error(
+        st === 'pending'
+          ? `suppression de « ${db.name} » toujours en attente${h.wasBlocked() ? ' (autre onglet ouvert)' : ''} — import interrompu, données actuelles intactes, reprise manuelle après fermeture de l'onglet`
+          : `suppression de « ${db.name} » échouée — import interrompu, données actuelles intactes`
+      )
+    }
     await db.open()
   }
   if (b.categories.length) await db.table<Category, string>('categories').bulkPut(b.categories)
