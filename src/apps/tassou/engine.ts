@@ -74,7 +74,7 @@ export interface ZipContentsResult {
 export async function convertZipContents(file: File, opts: EngineOptions, caps: Caps): Promise<ZipContentsResult> {
   const raw = await blobToU8(file)
   await assertNotEncrypted(raw)
-  const entries = await unzipFiles(new Blob([raw]))
+  const entries = await unzipFiles(new Blob([raw as unknown as BlobPart]))
   applyExpansionLimits(entries)
   const converted: { name: string; data: Uint8Array }[] = []
   const excluded: string[] = []
@@ -94,7 +94,7 @@ export async function convertZipContents(file: File, opts: EngineOptions, caps: 
       continue
     }
     try {
-      const sub = new File([e.data as BlobPart], base)
+      const sub = new File([e.data as unknown as BlobPart], base)
       const r = await runConversion(sub, entryDet, target, opts, caps)
       const ext = r.outFormat === 'jpeg' ? 'jpg' : r.outFormat
       const newBase = base.replace(/\.[a-z0-9]{1,10}$/i, '') + '.' + ext

@@ -46,7 +46,7 @@ describe('Tassou — matrice unique des cibles', () => {
     expect(matrixFor(detectBuffer('a.pdf', '', new TextEncoder().encode('%PDF-1.4 ...'))).targets.map((t) => t.id).sort()).toEqual(['jpeg', 'png'])
     expect(matrixFor(detectBuffer('a.csv', '', new TextEncoder().encode('a;b\n1;2\n'))).targets.map((t) => t.id)).toEqual(['json'])
     expect(matrixFor(detectBuffer('a.json', '', new TextEncoder().encode('{"a":1}'))).targets.map((t) => t.id)).toEqual(['csv'])
-    expect(matrixFor(detectBuffer('a.zip', '', u8(0x50, 0x4b, 0x03, 0x04, 0))).targets.map((t) => t.id)).toEqual(['zip'])
+    expect(matrixFor(detectBuffer('a.zip', '', u8(0x50, 0x4b, 0x03, 0x04, 0))).targets.map((t) => t.id)).toEqual(['zip', 'zip-contents'])
     expect(matrixFor(detectBuffer('a.rar', '', new TextEncoder().encode('Rar!...'))).source).toBeNull()
   })
 
