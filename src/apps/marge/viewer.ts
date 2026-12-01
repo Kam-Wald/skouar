@@ -32,7 +32,9 @@ export interface OutlineItem {
   page: number
 }
 
-export function useDocViewer(doc: MargeDoc | null) {
+export function useDocViewer(doc: MargeDoc | null, opts?: { noFind?: boolean }) {
+  const noFindRef = useRef(!!opts?.noFind)
+  noFindRef.current = !!opts?.noFind
   const [numPages, setNumPages] = useState(0)
   const [page, setPage] = useState(1)
   const [scale, setScale] = useState(1)
@@ -426,7 +428,8 @@ export function useDocViewer(doc: MargeDoc | null) {
       const t = e.target as HTMLElement | null
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') {
         e.preventDefault()
-        setSearchOpen(true)
+        // quand la barre commune (lot 4) fournit la recherche, elle pilote Ctrl+F
+        if (!noFindRef.current) setSearchOpen(true)
         return
       }
       if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return

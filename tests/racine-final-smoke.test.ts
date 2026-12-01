@@ -50,7 +50,7 @@ async function renderApp() {
     root.render(React.createElement(MemoryRouter, { initialEntries: ['/app/racine'] }, React.createElement(RacineApp)))
   })
   await flush(React, 60)
-  const sideBtn = (t: string) => Array.from(div.querySelectorAll('.blocs-sidebar button')).find((b) => b.textContent?.includes(t)) as HTMLButtonElement
+  const sideBtn = (t: string) => Array.from(div.querySelectorAll('.cmdbar button, .blocs-sidebar button')).find((b) => b.textContent?.includes(t) || b.getAttribute('aria-label') === t) as HTMLButtonElement
   const btnByLabel = (l: string) => div.querySelector(`[aria-label="${l}"]`) as HTMLElement
   const btnByText = (t: string) => Array.from(div.querySelectorAll('button')).find((b) => b.textContent?.trim() === t) as HTMLButtonElement
   const setInput = (el: HTMLInputElement, v: string) => {

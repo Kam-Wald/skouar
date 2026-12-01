@@ -4,6 +4,7 @@ import { snapshotBeforeImport } from '../../shared/backup'
 import { COLORS, iconOf, SIGN_SIZES, STAMPS, TEXT_SIZES, TOOLS } from './annot'
 import { flattenAnnotated } from './flatten'
 import { ab, downloadBlob, safeName } from './logic'
+import { onCmd } from '../../shared/cmdbar'
 import { pageToPngBlob } from './pdf'
 import { replaceAnnots, restoreAnnots, type MargeAnnot, type MargeDoc } from './store'
 import type { FormFieldInfo } from './forms'
@@ -50,6 +51,18 @@ export default function DocSidebar({ doc, v, onClose, onSaveForm, onOpenPages, o
     const bytes = await flattenAnnotated(new Uint8Array(buf), v.annots, fontBytes)
     downloadBlob(new Blob([ab(bytes)], { type: 'application/pdf' }), `${safeName(doc.title.replace(/\.pdf$/i, ''))}-annote.pdf`)
   }
+
+  // Barre commune (lot 4) : les exports du PDF ouvert passent par skouar:cmd:marge
+  useEffect(() => {
+    return onCmd<{ type: string; kind?: string }>('marge', (d) => {
+      if (!d || d.type !== 'export') return
+      if (d.kind === 'flat') void exportFlat()
+      else if (d.kind === 'png') void exportPng()
+      else if (d.kind === 'reading') void exportReading()
+      else if (d.kind === 'json') exportJson()
+      else if (d.kind === 'orig') downloadBlob(doc.data, `${safeName(doc.title)}.pdf`)
+    })
+  })
 
   const onJsonFile = async (e: ReactChangeEvent<HTMLInputElement>): Promise<void> => {
     const f = e.target.files?.[0]

@@ -46,7 +46,7 @@ async function renderApp() {
   await React.act(async () => {
     await new Promise((r) => setTimeout(r, 30))
   })
-  const sideBtn = (t: string) => Array.from(div.querySelectorAll('.blocs-sidebar button')).find((b) => b.textContent?.includes(t)) as HTMLButtonElement
+  const sideBtn = (t: string) => Array.from(div.querySelectorAll('.cmdbar button, .blocs-sidebar button')).find((b) => b.textContent?.includes(t) || b.getAttribute('aria-label') === t) as HTMLButtonElement
   const btnByText = (t: string) => Array.from(div.querySelectorAll('button')).find((b) => b.textContent?.trim() === t) as HTMLButtonElement
   const setInput = (el: HTMLInputElement, v: string) => {
     Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!.call(el, v)

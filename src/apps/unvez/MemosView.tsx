@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { onCmd } from '../../shared/cmdbar'
 import { notify } from '../../shared/notify'
 import type { Folder, Memo } from './store'
 import { searchMemos } from './memos'
@@ -27,6 +28,17 @@ export default function MemosView({
   onDeleteFolder
 }: Props): JSX.Element {
   const [query, setQuery] = useState('')
+  const searchRef = useRef<HTMLInputElement>(null)
+
+  // Barre commune (lot 4) : la recherche de la barre pilote le champ de cette vue
+  useEffect(() => {
+    return onCmd<{ type: string; view?: string; q?: string }>('unvez', (d) => {
+      if (d?.type === 'search' && d.view === 'memos') {
+        setQuery(d.q ?? '')
+        searchRef.current?.focus()
+      }
+    })
+  })
   const [armedMemo, setArmedMemo] = useState<string | null>(null)
   const [armedFolder, setArmedFolder] = useState(false)
   const folder = folders.find((f) => f.id === folderId) ?? null
@@ -47,6 +59,7 @@ export default function MemosView({
       <div className="memos-head">
         <h2>{folder ? folder.name : 'Sans dossier'}</h2>
         <input
+          ref={searchRef}
           aria-label="Rechercher dans les mémos"
           className="conv-search"
           placeholder="Rechercher (nom, note, valeur)…"
