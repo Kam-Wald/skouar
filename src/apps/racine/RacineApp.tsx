@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import '../../styles/06-racine.css'
 import AppShell from '../../shared/AppShell'
 import { notify } from '../../shared/notify'
 import { loadAppSettings, saveAppSettings, SETTINGS_EVENT } from '../../shared/Settings'

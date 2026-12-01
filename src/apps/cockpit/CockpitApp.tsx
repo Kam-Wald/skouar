@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import '../../styles/10-cockpit.css'
 import { useNavigate } from 'react-router-dom'
 import AppShell, { AppSkeleton } from '../../shared/AppShell'
 import { notify } from '../../shared/notify'

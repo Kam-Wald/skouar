@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import '../../styles/05-fichorama.css'
 import AppShell from '../../shared/AppShell'
 import { notify } from '../../shared/notify'
 import { uid } from '../../shared/db'

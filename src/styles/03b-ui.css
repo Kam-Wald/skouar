@@ -1,0 +1,149 @@
+/* UI partagée (boutons, modales, champs de réglages, sélecteurs) — extraite des feuilles par app (lot 5) */
+
+/* depuis 04-unvez.css */
+.unvez-btn{
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--text);
+  padding: 8px 12px;
+  font-size: 14px;
+  cursor: pointer;
+}
+.unvez-btn:hover:not(:disabled){
+  background: var(--panel-2);
+}
+.unvez-btn:disabled{
+  opacity: 0.45;
+  cursor: default;
+}
+.modal-overlay{
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: rgba(4, 7, 14, 0.6);
+  display: grid;
+  place-items: center;
+}
+.modal{
+  width: min(440px, calc(100vw - 32px));
+  max-height: calc(100vh - 48px);
+  overflow-y: auto;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px 16px;
+  box-shadow: var(--shadow);
+}
+.modal-head{
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+}
+.modal-actions{
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 12px;
+}
+.db-btn.primary{
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+.db-btn:disabled{
+  opacity: 0.45;
+  cursor: default;
+}
+.icon-picker{
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 4px;
+  max-width: 320px;
+}
+
+/* depuis 05-fichorama.css */
+
+
+/* depuis 06-racine.css */
+.settings-check{
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  font-size: 0.9rem;
+}
+.settings-sep{
+  border-top: 1px solid var(--border);
+  margin: 12px 0;
+}
+
+/* depuis 07-marge.css */
+
+
+/* depuis 08-kod.css */
+.kd-pop{
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  min-width: 200px;
+  max-height: 320px;
+  overflow-y: auto;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+.kd-pop button{
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  padding: 8px 10px;
+  min-height: 36px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 13px;
+}
+.kd-pop button:hover{
+  background: var(--accent-soft);
+}
+
+/* depuis 09-taol.css */
+
+
+/* depuis 10-cockpit.css */
+
+
+/* depuis 11-skrid.css */
+
+
+/* depuis 12-suricate.css */
+
+
+/* depuis 13-skeud.css */
+.cs-wrap{
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex-wrap: wrap;
+  max-width: 360px;
+}
+.cs-custom{
+  width: 30px;
+  height: 24px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: transparent;
+  padding: 1px;
+  cursor: pointer;
+}
+.settings-sep{
+  height: 1px;
+  background: var(--border);
+  margin: 10px 0;
+}

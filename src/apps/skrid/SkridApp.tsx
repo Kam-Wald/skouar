@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import '../../styles/11-skrid.css'
 import AppShell, { AppSkeleton } from '../../shared/AppShell'
 import { SidebarResizer, useSidebarWidth } from '../../shared/useSidebarWidth'
 import { notify } from '../../shared/notify'
