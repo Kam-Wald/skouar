@@ -8,7 +8,9 @@ const MIGRATED = 'migration:v1'
 const CURRENT = 'currentPageId'
 
 export const db = createAppDb('skouar-karneto', [
-  { version: 1, stores: { pages: 'id, parentId, updatedAt', kv: 'key' } }
+  { version: 1, stores: { pages: 'id, parentId, updatedAt', kv: 'key' } },
+  { version: 2, stores: { media: 'id' } },
+  { version: 3, stores: { versions: 'id, pageId, at' } }
 ])
 const pages = db.table<Page, string>('pages')
 const meta = db.table<{ key: string; value: unknown }, string>('kv')
@@ -27,7 +29,7 @@ export function newPage(): Page {
   return { id: uid(), title: 'Sans titre', blocks: [newBlock()], parentId: null, updatedAt: Date.now() }
 }
 
-function normalizeState(raw: unknown): BlocsState {
+export function normalizeState(raw: unknown): BlocsState {
   const state = raw as BlocsState
   if (!state || !Array.isArray(state.pages)) throw new Error('Espace Karneto illisible')
   const ids = new Set<string>()
@@ -87,12 +89,12 @@ export async function openWorkspace(): Promise<{
   currentId: string | null
   recovery: LegacyWorkspace | null
 }> {
+  const source = await readLegacy()
   const stored = await db.transaction('r', pages, meta, async () => ({
     pages: await pages.toArray(),
     currentId: (await meta.get(CURRENT))?.value as string | undefined,
     migrated: (await meta.get(MIGRATED))?.value
   }))
-  const source = await readLegacy()
   const recovery = source && stored.migrated !== await signatureOf(source) ? source : null
   return { pages: stored.pages, currentId: stored.currentId ?? null, recovery }
 }
@@ -124,6 +126,59 @@ export async function savePage(page: Page): Promise<void> {
   await pages.put(page)
 }
 
-export async function selectPage(id: string): Promise<void> {
-  await meta.put({ key: CURRENT, value: id })
+export async function selectPage(id: string, lastOpened?: number): Promise<void> {
+  await db.transaction('rw', meta, pages, async () => {
+    await meta.put({ key: CURRENT, value: id })
+    if (lastOpened !== undefined) {
+      const page = await pages.get(id)
+      if (page) await pages.put({ ...page, lastOpened })
+    }
+  })
+}
+
+export async function getHome(): Promise<string | undefined> {
+  const value = (await meta.get('home'))?.value
+  return typeof value === 'string' ? value : undefined
+}
+
+export async function setHome(home: string): Promise<void> {
+  await meta.put({ key: 'home', value: home })
+}
+
+export async function removePage(id: string): Promise<void> {
+  const versions = db.table('versions')
+  await db.transaction('rw', pages, versions, meta, async () => {
+    const page = await pages.get(id)
+    if (!page?.deletedAt) return
+    const children = await pages.where('parentId').equals(id).toArray()
+    await pages.bulkPut(children.map((child) => ({ ...child, parentId: page.parentId ?? null })))
+    await versions.where('pageId').equals(id).delete()
+    await pages.delete(id)
+    await meta.delete(`undo:${id}`)
+  })
+}
+
+export async function pruneTrash(now = Date.now()): Promise<void> {
+  const versions = db.table('versions')
+  const limit = now - 30 * 86400000
+  await db.transaction('rw', pages, versions, meta, async () => {
+    const all = await pages.toArray()
+    const expired = new Map(all.filter((page) => page.deletedAt && page.deletedAt < limit).map((page) => [page.id, page]))
+    if (!expired.size) return
+    const survivors = all.filter((page) => !expired.has(page.id))
+    for (const page of survivors) {
+      let parent = page.parentId ?? null
+      const seen = new Set([page.id])
+      while (parent && expired.has(parent)) {
+        if (seen.has(parent)) { parent = null; break }
+        seen.add(parent)
+        parent = expired.get(parent)?.parentId ?? null
+      }
+      if (parent !== (page.parentId ?? null)) await pages.put({ ...page, parentId: parent })
+    }
+    const ids = [...expired.keys()]
+    await versions.where('pageId').anyOf(ids).delete()
+    await pages.bulkDelete(ids)
+    await meta.bulkDelete(ids.map((id) => `undo:${id}`))
+  })
 }

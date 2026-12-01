@@ -85,6 +85,17 @@ export type ViewType =
 
 export type AggType = 'count' | 'countAll' | 'sum' | 'avg' | 'min' | 'max' | 'checked'
 
+export interface SavedDbView {
+  id: string
+  name: string
+  config: Pick<Database, 'view' | 'groupBy' | 'chartAgg' | 'aggs' | 'ganttStart' | 'ganttEnd'>
+  sortCol: string
+  sortDir: 'asc' | 'desc'
+  filterCol: string
+  filterOp: string
+  filterVal: string
+}
+
 export interface Database {
   id: string
   title: string
@@ -96,6 +107,8 @@ export interface Database {
   aggs?: Record<string, AggType>
   ganttStart?: string
   ganttEnd?: string
+  savedViews?: SavedDbView[]
+  savedViewId?: string
 }
 
 export interface Cover {
@@ -124,6 +137,7 @@ export interface Block {
   color?: string
   progress?: number
   pageId?: string
+  wikiPageIds?: string[]
   action?: BlockAction
   db?: Database
   children?: Block[]
@@ -144,6 +158,7 @@ export interface Page {
   deletedAt?: number | null
   lastOpened?: number
   pinned?: boolean
+  fullWidth?: boolean
 }
 
 export interface BlocsState {

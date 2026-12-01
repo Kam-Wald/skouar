@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { savePage } from './store'
+import { saveWithVersion } from './versions'
 import type { Page } from './types'
 
 export function usePageSave() {
   const pending = useRef(new Map<string, Page>())
+  const archived = useRef(new Set<string>())
   const active = useRef<Promise<boolean> | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout>>()
   const [status, setStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
@@ -16,7 +17,8 @@ export function usePageSave() {
     const task = async (): Promise<boolean> => {
       try {
         for (const [id, page] of pending.current) {
-          await savePage(page)
+          await saveWithVersion(page, !archived.current.has(id))
+          archived.current.add(id)
           if (pending.current.get(id) === page) pending.current.delete(id)
         }
         return true
