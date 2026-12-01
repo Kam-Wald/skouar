@@ -6,6 +6,7 @@ import { SettingsDialog } from './Settings'
 import { SidebarResizer, useSidebarWidth } from './useSidebarWidth'
 import { useDismiss } from './useDismiss'
 import type { AppCommands } from './cmdbar'
+import HelpList, { COMMON_HELP } from './HelpList'
 
 export function AppSkeleton(): JSX.Element {
   return (
@@ -315,35 +316,7 @@ export default function AppShell({
                   {(commands?.help ?? []).length === 0 && (
                     <p className="cmd-empty">L'aide de cette appli arrive avec le raccordement de la barre commune.</p>
                   )}
-                  {(commands?.help ?? []).map((sec) => (
-                    <section key={sec.title}>
-                      <h4 className="cmd-panel-sub">{sec.title}</h4>
-                      <ul className="cmd-help-list">
-                        {sec.items.map((it, i) => (
-                          <li key={i}>
-                            <b>{it.keys}</b> : {it.label}
-                          </li>
-                        ))}
-                      </ul>
-                    </section>
-                  ))}
-                  <section>
-                    <h4 className="cmd-panel-sub">Commun à toute la suite</h4>
-                    <ul className="cmd-help-list">
-                      <li>
-                        <b>Ctrl+F</b> : rechercher dans la vue courante
-                      </li>
-                      <li>
-                        <b>Échap</b> : fermer le panneau ouvert
-                      </li>
-                      <li>
-                        <b>🏠</b> : retour au lanceur Skouar
-                      </li>
-                      <li>
-                        <b>Jour/Nuit</b> : en haut à droite de chaque vue
-                      </li>
-                    </ul>
-                  </section>
+                  <HelpList sections={[...(commands?.help ?? []), COMMON_HELP]} />
                 </>
               )}
               <button type="button" className="cmd-item cmd-close" aria-label="Fermer le panneau" onClick={closeCmd}>

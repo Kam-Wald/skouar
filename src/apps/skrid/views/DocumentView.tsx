@@ -15,6 +15,9 @@ import { exportChapterPdf, pdfOptsFromState } from '../pdf'
 import { diffTokens, PRE_RESTORE_LABEL, type SkridVersion } from '../versions'
 import { importFile, type ImportResult } from '../import'
 import Ribbon from '../parts/Ribbon'
+import FindBar from '../parts/FindBar'
+import HelpList from '../../../shared/HelpList'
+import { SKRID_HELP } from '../help'
 import FicheForm from '../parts/FicheForm'
 import PdfOptions from '../parts/PdfOptions'
 import DocTabs from '../parts/DocTabs'
@@ -865,17 +868,7 @@ export default function DocumentView({ cmdSearch, state, current, updateDoc, bum
       {helpOpen && (
         <div className="skrid-pop skrid-help-pop" data-pop="skhelp" role="dialog" aria-label="Aide-mémoire des raccourcis">
           <h3 className="skrid-pop-title">Raccourcis</h3>
-          <ul className="skrid-help-list">
-            <li><b>Ctrl+B / I / U</b> : gras, italique, souligné</li>
-            <li><b>Ctrl+F</b> : rechercher / remplacer (page ou tout le livre)</li>
-            <li><b>Ctrl+Shift+V</b> : coller sans mise en forme</li>
-            <li><b>Ctrl+Entrée</b> : saut de page</li>
-            <li><b>Ctrl+Z / Y</b> : annuler / rétablir (persistés)</li>
-            <li><b>Double-clic</b> sur une case à cocher : la cocher</li>
-            <li><b>@</b> au curseur : mentionner une fiche / un mémo</li>
-            <li><b>Échap</b> : fermer les popovers, quitter le mode lecture</li>
-            <li>Modes : focus 🎯, lecture 📖 (A−/A+), machine à écrire ⌨️ (onglet Écriture)</li>
-          </ul>
+          <HelpList className="skrid-help-list" sections={[{ title: '', items: [...SKRID_HELP[0].items, ...SKRID_HELP[1].items] }]} />
         </div>
       )}
       {mode === 'read' && (
@@ -1063,50 +1056,26 @@ export default function DocumentView({ cmdSearch, state, current, updateDoc, bum
         </div>
       )}
       {findOpen && (
-        <div className="skrid-find" role="dialog" aria-label="Rechercher dans la page">
-          <select className="skrid-select" aria-label="Étendue de la recherche" value={scope} onChange={(e) => setScope(e.target.value as 'page' | 'book')}>
-            <option value="page">Cette page</option>
-            <option value="book">Tout le livre</option>
-          </select>
-          <input className="skrid-input" aria-label="Rechercher" autoFocus placeholder="Rechercher…" value={findQ} onChange={(e) => setFindQ(e.target.value)} />
-          <input className="skrid-input" aria-label="Remplacer par" placeholder="Remplacer par…" value={repl} onChange={(e) => setRepl(e.target.value)} />
-          <label className="skrid-check">
-            <input type="checkbox" aria-label="Respecter la casse" checked={optAa} onChange={(e) => setOptAa(e.target.checked)} />
-            Aa
-          </label>
-          <label className="skrid-check">
-            <input type="checkbox" aria-label="Mot entier" checked={optWord} onChange={(e) => setOptWord(e.target.checked)} />
-            Mot entier
-          </label>
-          <span className="skrid-find-count" aria-live="polite">
-            {scope === 'book' ? (bookTotal > 0 ? `${bookTotal} dans le livre` : '0') : findCount > 0 ? `${Math.min(findIdx + 1, findCount)}/${findCount}` : '0'}
-          </span>
-          <button type="button" className="skrid-mini" aria-label="Occurrence précédente" onClick={() => findGo(-1)}>
-            ↑
-          </button>
-          <button type="button" className="skrid-mini" aria-label="Occurrence suivante" onClick={() => findGo(1)}>
-            ↓
-          </button>
-          <button type="button" className="skrid-btn" onClick={() => doReplace(false)}>
-            Remplacer
-          </button>
-          <button type="button" className="skrid-btn" onClick={() => doReplace(true)}>
-            Tout remplacer
-          </button>
-          <button type="button" className="skrid-mini" aria-label="Fermer la recherche" onClick={closeFind}>
-            ✕
-          </button>
-        </div>
-      )}
-      {findOpen && scope === 'book' && findQ.trim() && (
-        <div className="skrid-find-book">
-          {bookHits.length === 0 && <p className="skrid-hint">Aucune occurrence dans le livre.</p>}
-          {bookHits.map((h) => (
-            <button key={h.id} type="button" className="skrid-find-hit" aria-label={`Ouvrir ${h.title} (${h.count} occurrence${h.count > 1 ? 's' : ''})`} onClick={() => goBookHit(h.id)}>
-              {h.title} · {h.count}
-            </button>
-          ))}
-        </div>
+        <FindBar
+          scope={scope}
+          setScope={setScope}
+          findQ={findQ}
+          setFindQ={setFindQ}
+          repl={repl}
+          setRepl={setRepl}
+          optAa={optAa}
+          setOptAa={setOptAa}
+          optWord={optWord}
+          setOptWord={setOptWord}
+          bookTotal={bookTotal}
+          findCount={findCount}
+          findIdx={findIdx}
+          bookHits={bookHits}
+          findGo={findGo}
+          doReplace={doReplace}
+          closeFind={closeFind}
+          goBookHit={goBookHit}
+        />
       )}
       {comNew && (
         <div className="skrid-pop skrid-com-pop" data-pop="skcom" role="dialog" aria-label="Nouveau commentaire">

@@ -17,7 +17,8 @@ import { snapshotBeforeImport } from '../../shared/backup'
 import { exportProjectZip, importZipPlan, filesToNodes, buildZipEntries } from './zipio'
 import { mergeSnippets, parseSnippets, serializeSnippets, type KodSnippet } from './snippets'
 import { expandTemplate, type KodTemplate } from './templates'
-import { comboOf, DEFAULT_KEYMAP, kmOf } from './keymap'
+import { DEFAULT_KEYMAP, kmOf } from './keymap'
+import { useOverlayKeys, type KodOverlay } from './useOverlayKeys'
 import SettingsPanel from './SettingsPanel'
 import { previewKindOf, renderMd, renderPreview } from './preview'
 import { projectStats } from './stats'
@@ -71,7 +72,7 @@ export default function KodApp() {
   const [toast, setToast] = useState('')
   const [bufs, setBufs] = useState<Record<string, { content: string; dirty: boolean; real?: FileHandleLike }>>({})
   const [goto, setGoto] = useState<{ nodeId: string; line: number; nonce: number } | null>(null)
-  const [overlay, setOverlay] = useState<null | { kind: 'find' | 'gfind' | 'files' | 'symbols' | 'commands' | 'goto' | 'probs' | 'hist' | 'git' | 'snips' | 'templates' | 'stats'; replace?: boolean }>(null)
+  const [overlay, setOverlay] = useState<null | KodOverlay>(null)
   const [synIssues, setSynIssues] = useState<KodIssue[]>([])
   const [versions, setVersions] = useState<KodVersion[]>([])
   const [commits, setCommits] = useState<KodCommit[]>([])
@@ -568,53 +569,7 @@ export default function KodApp() {
     setGoto({ nodeId, line, nonce: Date.now() })
   }
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent): void => {
-      const c = comboOf(e)
-      if (c === keys.reopenTab) {
-        e.preventDefault()
-        onReopenTab()
-        return
-      }
-      if (c === keys.gfind) {
-        e.preventDefault()
-        setOverlay({ kind: 'gfind' })
-        return
-      }
-      if (c === keys.quickopen) {
-        e.preventDefault()
-        setOverlay({ kind: 'files' })
-        return
-      }
-      if (c === keys.palette) {
-        e.preventDefault()
-        setOverlay({ kind: 'commands' })
-        return
-      }
-      if (c === keys.goto) {
-        e.preventDefault()
-        setOverlay({ kind: 'goto' })
-        return
-      }
-      if (c === keys.find) {
-        e.preventDefault()
-        setOverlay({ kind: 'find' })
-        return
-      }
-      if (c === keys.replace) {
-        e.preventDefault()
-        setOverlay({ kind: 'find', replace: true })
-        return
-      }
-      if (c === 'C-S-O') {
-        e.preventDefault()
-        setOverlay({ kind: 'symbols' })
-      }
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ui, keys])
+  useOverlayKeys(keys, setOverlay, onReopenTab)
 
   useEffect(() => {
     if (!dirHandle && Object.keys(loose).length === 0) return
