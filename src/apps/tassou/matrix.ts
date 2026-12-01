@@ -232,7 +232,10 @@ export const MATRIX: SourceFormatDef[] = [
     format: 'zip',
     kind: 'archive',
     label: 'ZIP',
-    targets: [{ id: 'zip', label: 'ZIP recompressé', ext: 'zip', mime: 'application/zip', announcements: ['Repack avec compression effective.'] }],
+    targets: [
+      { id: 'zip', label: 'ZIP recompressé', ext: 'zip', mime: 'application/zip', announcements: ['Repack avec compression effective.'] },
+      { id: 'zip-contents', label: 'Convertir les fichiers du ZIP', ext: 'zip', mime: 'application/zip', announcements: ['Les entrées compatibles sont converties, les sous-dossiers préservés ; les entrées exclues ou en échec restent dans l’archive source.'] }
+    ],
     recompress: { id: 'zip', label: 'Recompresser l’archive (ZIP)', ext: 'zip', mime: 'application/zip', announcements: ['Repack avec compression effective.'] }
   },
   {

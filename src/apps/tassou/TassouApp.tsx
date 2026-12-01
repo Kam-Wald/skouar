@@ -10,7 +10,7 @@ import { zipFiles } from '../../shared/zip'
 import { detectFile, formatLabel, type Detection } from './detect'
 import { findTarget, matrixFor, QUALITY_LABELS, type Caps, type QualityLevel, type TargetDef } from './matrix'
 import { detectCaps } from './caps'
-import { BUILTIN_PROFILES, profileAppliesTo, type BuiltinProfile } from './profiles'
+import { BUILTIN_PROFILES, USE_CASES, profileAppliesTo, type BuiltinProfile } from './profiles'
 import { backupFileName, exportData } from './io'
 import { runConversion } from './engine'
 import type { Background } from './images'
@@ -238,6 +238,10 @@ export default function TassouApp() {
   }
 
   const [comparator, setComparator] = useState<{ beforeUrl: string; item: QueueItem } | null>(null)
+  const [batchRunning, setBatchRunning] = useState(false)
+  const cancelRef = useRef(false)
+  const abortedRef = useRef<Set<string>>(new Set())
+  const [profileDraft, setProfileDraft] = useState('')
 
   const pushHistory = async (h: Omit<RecentJob, 'id' | 'createdAt'>): Promise<void> => {
     const entry: RecentJob = { ...h, id: uid(), createdAt: Date.now() }
@@ -272,11 +276,13 @@ export default function TassouApp() {
         return { name: r.files.length > 1 ? f.name : name, blob: f.blob, url: URL.createObjectURL(f.blob), size: f.blob.size }
       })
       const total = results.reduce((a, x) => a + x.size, 0)
+      if (abortedRef.current.has(it.id)) return
       const result: JobResult = { results, outFormat: r.outFormat, targetReached: r.targetReached, trials: r.trials, info: r.info }
       patchItem(it.id, { status: 'done', result })
       await pushHistory({ name: it.name, fromFormat: it.det.format ?? '', toFormat: r.outFormat, fromSize: it.size, toSize: total, status: 'done' })
       notify(`« ${it.name} » converti en ${r.outFormat.toUpperCase()}${r.files.length > 1 ? ` (${r.files.length} fichiers)` : ''}`)
     } catch (e) {
+      if (abortedRef.current.has(it.id)) return
       const msg = e instanceof Error ? e.message : 'Conversion impossible'
       patchItem(it.id, { status: 'error', error: msg })
       await pushHistory({ name: it.name, fromFormat: it.det.format ?? '', toFormat: target.id, fromSize: it.size, toSize: 0, status: 'error', note: msg })
@@ -309,6 +315,73 @@ export default function TassouApp() {
   const openComparator = (it: QueueItem): void => {
     if (!it.result?.results.length) return
     setComparator({ beforeUrl: URL.createObjectURL(it.file), item: it })
+  }
+
+  const runAll = async (): Promise<void> => {
+    if (batchRunning) return
+    setBatchRunning(true)
+    cancelRef.current = false
+    const pending = queue.filter((it) => it.status === 'pending')
+    let ok = 0
+    let ko = 0
+    for (const it of pending) {
+      if (cancelRef.current) break
+      await runItem(it)
+      const cur = queue.find((x) => x.id === it.id)
+      if (cur?.status === 'done') ok++
+      else if (cur?.status === 'error') ko++
+    }
+    setBatchRunning(false)
+    notify(`Lot terminé : ${ok} réussi(s)${ko ? `, ${ko} échec(s)` : ''}${cancelRef.current ? ' — annulé' : ''}`)
+  }
+
+  const cancelItem = (id: string): void => {
+    abortedRef.current.add(id)
+    cancelRef.current = true
+    patchItem(id, { status: 'cancelled' })
+  }
+
+  const moveItem = (id: string, dir: -1 | 1): void => {
+    setQueue((prev) => {
+      const i = prev.findIndex((x) => x.id === id)
+      const j = i + dir
+      if (i < 0 || j < 0 || j >= prev.length) return prev
+      const next = [...prev]
+      const [x] = next.splice(i, 1)
+      next.splice(j, 0, x)
+      return next
+    })
+  }
+
+  const saveCustomProfile = async (): Promise<void> => {
+    const it = queue.find((x) => x.status === 'pending') ?? queue[0]
+    if (!it || !profileDraft.trim()) return
+    const p: Profile = {
+      id: uid(),
+      name: profileDraft.trim(),
+      sourceKind: it.det.kind === 'unknown' || it.det.kind === 'refused' ? 'any' : it.det.kind,
+      targetId: it.targetId,
+      options: { quality: it.quality, sizeTargetKo: it.sizeTargetKo ? Number(it.sizeTargetKo) : undefined, stripMeta: it.stripMeta, bitrate: it.bitrate },
+      createdAt: Date.now()
+    }
+    try {
+      await db.table<Profile, string>('profiles').put(p)
+      setProfiles((prev) => [p, ...prev])
+      setProfileDraft('')
+      notify(`Profil « ${p.name} » enregistré`)
+    } catch {
+      notify('Profil non persisté (IDB indisponible)')
+    }
+  }
+
+  const deleteProfile = async (id: string): Promise<void> => {
+    try {
+      await db.table<Profile, string>('profiles').delete(id)
+      setProfiles((prev) => prev.filter((x) => x.id !== id))
+      notify('Profil supprimé')
+    } catch {
+      notify('Suppression impossible')
+    }
   }
 
   const applyProfile = (p: BuiltinProfile): void => {
@@ -461,22 +534,75 @@ export default function TassouApp() {
         </div>
       </section>
 
-      {BUILTIN_PROFILES.length > 0 && (
-        <section className="tassou-profiles" aria-label="Profils intégrés">
-          {BUILTIN_PROFILES.map((p) => (
-            <button key={p.id} type="button" className="tassou-profile-chip" title={p.label} onClick={() => applyProfile(p)}>
+      <section className="tassou-profiles" aria-label="Profils">
+        {profiles.map((p) => (
+          <span key={p.id} className="tassou-profile-chip custom">
+            <button type="button" title={`Appliquer « ${p.name} »`} onClick={() => applyProfile({ id: p.id, name: p.name, label: p.name, sourceKind: p.sourceKind, targetId: p.targetId, options: p.options })}>
               {p.name}
             </button>
-          ))}
+            <button type="button" className="tassou-profile-del" aria-label={`Supprimer le profil ${p.name}`} onClick={() => void deleteProfile(p.id)}>
+              ×
+            </button>
+          </span>
+        ))}
+        {BUILTIN_PROFILES.map((p) => (
+          <button key={p.id} type="button" className="tassou-profile-chip" title={p.label} onClick={() => applyProfile(p)}>
+            {p.name}
+          </button>
+        ))}
+        <span className="tassou-profile-save">
+          <input
+            type="text"
+            value={profileDraft}
+            placeholder="Nom du profil perso…"
+            aria-label="Nom du profil personnalisé"
+            onChange={(e) => setProfileDraft(e.target.value)}
+          />
+          <button type="button" className="tassou-btn ghost" disabled={!profileDraft.trim() || !queue.length} onClick={() => void saveCustomProfile()}>
+            Enregistrer comme profil
+          </button>
+        </span>
+      </section>
+      {queue.some((x) => x.status === 'pending') && (
+        <section className="tassou-usecases" aria-label="Pour quoi faire ?">
+          <p className="tassou-side-label">Pour quoi faire ?</p>
+          <div className="tassou-usecase-row">
+            {USE_CASES.map((u) => {
+              const p = BUILTIN_PROFILES.find((b) => b.id === u.profileId)
+              return (
+                <button
+                  key={u.id}
+                  type="button"
+                  className="tassou-usecase"
+                  title={u.explanation}
+                  disabled={!p}
+                  onClick={() => p && applyProfile(p)}
+                >
+                  <strong>{u.name}</strong>
+                  <span>{u.label}</span>
+                </button>
+              )
+            })}
+          </div>
         </section>
       )}
 
       <section className="tassou-queue" aria-label="File de conversion">
         <div className="tassou-queue-head">
           <h2>File</h2>
-          <button type="button" className="tassou-btn ghost" disabled={!queue.length} onClick={clearQueue}>
-            Vider la file
-          </button>
+          <span className="tassou-queue-actions">
+            <button type="button" className="tassou-btn primary" disabled={!queue.some((x) => x.status === 'pending') || batchRunning} onClick={() => void runAll()}>
+              {batchRunning ? 'Conversion en cours…' : 'Convertir tout'}
+            </button>
+            {batchRunning && (
+              <button type="button" className="tassou-btn" onClick={() => cancelItem(queue.find((x) => x.status === 'processing')?.id ?? '')}>
+                Annuler
+              </button>
+            )}
+            <button type="button" className="tassou-btn ghost" disabled={!queue.length} onClick={clearQueue}>
+              Vider la file
+            </button>
+          </span>
         </div>
         {!queueFiltered.length && <p className="tassou-empty">{queue.length ? 'Aucun fichier ne correspond à la recherche.' : 'Aucun fichier déposé pour l’instant.'}</p>}
         <ul className="tassou-list">
@@ -604,14 +730,30 @@ export default function TassouApp() {
                         </select>
                       </label>
                     )}
-                    <button
-                      type="button"
-                      className="tassou-btn primary"
-                      disabled={it.status === 'processing' || !it.targetId}
-                      onClick={() => void runItem(it)}
-                    >
-                      {it.status === 'processing' ? 'Conversion…' : 'Convertir (Entrée)'}
-                    </button>
+                    {it.status === 'processing' ? (
+                      <button type="button" className="tassou-btn" onClick={() => cancelItem(it.id)}>
+                        Annuler
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        className="tassou-btn primary"
+                        disabled={!it.targetId}
+                        onClick={() => void runItem(it)}
+                      >
+                        Convertir (Entrée)
+                      </button>
+                    )}
+                    {it.status === 'pending' && (
+                      <>
+                        <button type="button" className="tassou-btn ghost" aria-label="Monter dans la file" onClick={() => moveItem(it.id, -1)}>
+                          ↑
+                        </button>
+                        <button type="button" className="tassou-btn ghost" aria-label="Descendre dans la file" onClick={() => moveItem(it.id, 1)}>
+                          ↓
+                        </button>
+                      </>
+                    )}
                     <button type="button" className="tassou-btn ghost" onClick={() => removeItem(it.id)}>
                       Retirer
                     </button>
@@ -625,7 +767,7 @@ export default function TassouApp() {
                   </ul>
                 )}
                 <p className="tassou-status" data-status={it.status}>
-                  {it.status === 'pending' ? 'En attente' : it.status}
+                  {it.status === 'pending' ? 'En attente' : it.status === 'processing' ? 'En traitement' : it.status === 'done' ? 'Terminé' : it.status === 'error' ? 'Échec' : 'Annulé'}
                 </p>
               </li>
             )
