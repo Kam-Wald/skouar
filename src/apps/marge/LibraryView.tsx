@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import DocThumb from './Thumb'
+import { ThumbSlot } from './Thumb'
 import { progressOf, relTime, type SortMode } from './logic'
 import type { MargeDoc } from './store'
 
@@ -101,9 +101,7 @@ export default function LibraryView({
                 onChange={() => onToggleMerge(d.id)}
                 title="Cocher pour fusionner"
               />
-              <div className="marge-card-thumb">
-                <DocThumb doc={d} />
-              </div>
+              <ThumbSlot doc={d} />
               <div className="marge-card-body">
                 {editId === d.id ? (
                   <input

@@ -545,6 +545,17 @@ function strOf(v: CellValue): string {
 
 // ---------- Recalcul du classeur ----------
 
+// AST mis en cache par objet cellule, invalidé si la source change (insertions/suppressions)
+const astCache = new WeakMap<Cell, { src: string; ast: Node }>()
+const parseCached = (cell: Cell): Node => {
+  const src = cell.f ?? ''
+  const hit = astCache.get(cell)
+  if (hit && hit.src === src) return hit.ast
+  const ast = parseFormula(src)
+  astCache.set(cell, { src, ast })
+  return ast
+}
+
 export function recalcWorkbook(wb: Workbook): void {
   const byId = new Map(wb.sheets.map((s) => [s.id, s]))
   const byName = new Map(wb.sheets.map((s) => [s.name.toLowerCase(), s]))
@@ -563,7 +574,7 @@ export function recalcWorkbook(wb: Workbook): void {
       stack.push(full)
       let v: CellValue
       try {
-        v = evalNode(parseFormula(cell.f), { currentSheet: sh.id, getCell: (s, c, r) => getCell(s, c, r, sh.id), stack })
+        v = evalNode(parseCached(cell), { currentSheet: sh.id, getCell: (s, c, r) => getCell(s, c, r, sh.id), stack })
       } catch (e) {
         v = e instanceof CalcError ? err(e.code) : err('#VALEUR!')
       }
