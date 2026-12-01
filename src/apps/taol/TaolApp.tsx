@@ -104,6 +104,21 @@ export default function TaolApp(): JSX.Element {
   const [statusMode, setStatusMode] = useState<StatusMode>('somme')
   const [colMenu, setColMenu] = useState<number | null>(null)
   const [rowMenu, setRowMenu] = useState<number | null>(null)
+  const colMenuRef = useRef<HTMLDivElement>(null)
+  const rowMenuRef = useRef<HTMLDivElement>(null)
+  const menuViaKey = useRef(false)
+  useEffect(() => {
+    if (menuViaKey.current && colMenu !== null) {
+      colMenuRef.current?.focus()
+      menuViaKey.current = false
+    }
+  }, [colMenu])
+  useEffect(() => {
+    if (menuViaKey.current && rowMenu !== null) {
+      rowMenuRef.current?.focus()
+      menuViaKey.current = false
+    }
+  }, [rowMenu])
   const [sheetMenu, setSheetMenu] = useState<string | null>(null)
   const [renaming, setRenaming] = useState<string | null>(null)
   const [renameVal, setRenameVal] = useState('')
@@ -914,6 +929,14 @@ export default function TaolApp(): JSX.Element {
       }
       return
     }
+    if (e.key === 'ContextMenu' || (e.key === 'F10' && (e.shiftKey || mod))) {
+      if (!activeBox) return
+      e.preventDefault()
+      menuViaKey.current = true
+      if (e.key === 'ContextMenu' || e.shiftKey) setColMenu(activeBox.c1)
+      else setRowMenu(activeBox.r1)
+      return
+    }
     if (!mod && !e.altKey && e.key.length === 1) {
       e.preventDefault()
       setEdit({ key: activeCell, text: e.key })
@@ -1666,7 +1689,7 @@ export default function TaolApp(): JSX.Element {
         </div>
       )}
       {colMenu !== null && sheet && (
-        <div className="kd-pop tl-pop tl-menu" data-pop="taolcolmenu" role="menu" aria-label={`Menu colonne ${indexToCol(colMenu)}`}>
+        <div className="kd-pop tl-pop tl-menu" data-pop="taolcolmenu" role="menu" tabIndex={-1} ref={colMenuRef} aria-label={`Menu colonne ${indexToCol(colMenu)}`}>
           <button type="button" role="menuitem" aria-label={`Trier ${L} croissant`} onClick={() => { patchSheet((sh) => { sh.view = cycleSort(viewOf(sh), colMenu) }); setColMenu(null) }}>
             Trier croissant (A→Z)
           </button>
@@ -1748,7 +1771,7 @@ export default function TaolApp(): JSX.Element {
         </div>
       )}
       {rowMenu !== null && sheet && (
-        <div className="kd-pop tl-pop tl-menu" data-pop="taolrowmenu" role="menu" aria-label={`Menu ligne ${rowMenu + 1}`}>
+        <div className="kd-pop tl-pop tl-menu" data-pop="taolrowmenu" role="menu" tabIndex={-1} ref={rowMenuRef} aria-label={`Menu ligne ${rowMenu + 1}`}>
           <button type="button" role="menuitem" aria-label={`Insérer une ligne avant ${rowMenu + 1}`} onClick={() => { mutateWb((w) => insertRowsWb(w, sheet.id, rowMenu, 1)); setRowMenu(null) }}>
             Insérer une ligne avant
           </button>
