@@ -84,6 +84,23 @@ const fileInput = (div: HTMLElement) => div.querySelector('input[type=file]') as
 
 const flush = () => new Promise((r) => setTimeout(r, 60))
 
+async function until(React: typeof import('react'), fn: () => boolean, ms = 8000): Promise<void> {
+  const t0 = Date.now()
+  while (Date.now() - t0 < ms) {
+    let ok = false
+    await React.act(async () => {
+      ok = fn()
+    })
+    if (ok) return
+    await new Promise((r) => setTimeout(r, 40))
+  }
+  let ok = false
+  await React.act(async () => {
+    ok = fn()
+  })
+  if (!ok) throw new Error('until: état attendu introuvable')
+}
+
 describe('Marge — bibliothèque (smoke jsdom)', () => {
   it('état vide cliquable + import via champ fichier : filtre MIME/extension, carte, nb de pages, toast', async () => {
     const { React, root, div } = await renderApp()
@@ -128,9 +145,8 @@ describe('Marge — bibliothèque (smoke jsdom)', () => {
     const { React, root, div } = await renderApp()
     await React.act(async () => {
       setFiles(fileInput(div), [await makePdfFile('a.pdf'), await makePdfFile('b.pdf')])
-      await flush()
     })
-    expect(div.querySelectorAll('.marge-card').length).toBe(2)
+    await until(React, () => div.querySelectorAll('.marge-card').length === 2)
     const checks = div.querySelectorAll('.marge-card-check') as NodeListOf<HTMLInputElement>
     await React.act(async () => {
       checks[0].click()
@@ -142,11 +158,11 @@ describe('Marge — bibliothèque (smoke jsdom)', () => {
     expect(mergeBtn.disabled).toBe(false)
     await React.act(async () => {
       mergeBtn.click()
-      await flush()
     })
+    await until(React, () => (div.textContent ?? '').includes('Fusion de 2 PDF'))
+    await until(React, () => div.querySelectorAll('.marge-card').length === 3 && (div.textContent ?? '').includes('fusion-2-pdf'))
     expect(div.querySelectorAll('.marge-card').length).toBe(3)
     expect(div.textContent).toContain('fusion-2-pdf')
-    expect(div.textContent).toContain('Fusion de 2 PDF')
     root.unmount()
     div.remove()
   })
@@ -155,22 +171,18 @@ describe('Marge — bibliothèque (smoke jsdom)', () => {
     const { React, root, div } = await renderApp()
     await React.act(async () => {
       setFiles(fileInput(div), [await makePdfFile('doc.pdf')])
-      await flush()
     })
-    expect(div.querySelectorAll('.marge-card').length).toBe(1)
+    await until(React, () => div.querySelectorAll('.marge-card').length === 1)
     await React.act(async () => {
       ;(div.querySelector('.marge-card-del') as HTMLButtonElement).click()
-      await flush()
     })
-    expect(div.querySelectorAll('.marge-card').length).toBe(0)
-    expect(div.textContent).toContain('Document supprimé')
+    await until(React, () => div.querySelectorAll('.marge-card').length === 0 && (div.textContent ?? '').includes('Document supprimé'))
     const undo = div.querySelector('.toast button') as HTMLButtonElement
     expect(undo?.textContent).toBe('Annuler')
     await React.act(async () => {
       undo.click()
-      await flush()
     })
-    expect(div.querySelectorAll('.marge-card').length).toBe(1)
+    await until(React, () => div.querySelectorAll('.marge-card').length === 1)
     expect(div.textContent).toContain('doc')
     root.unmount()
     div.remove()
