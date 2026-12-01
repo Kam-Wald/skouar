@@ -54,7 +54,7 @@ async function renderApp(seedDaily = false) {
     await React.act(async () => {
       btn(label)!.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
     })
-    await flush(React, 200)
+    await flush(React, 350)
   }
   return { React, root, div, store, btn, go }
 }

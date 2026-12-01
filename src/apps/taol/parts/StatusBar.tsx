@@ -1,10 +1,13 @@
 export type StatusMode = 'somme' | 'moyenne' | 'nb'
+export type SaveStatus = 'saving' | 'saved' | 'error'
 
 interface Props {
   cellKey: string
   status: { nb: number; somme: number; moyenne: number | null }
   mode: StatusMode
   savedAt: number | null
+  saveStatus?: SaveStatus
+  onRetrySave?: () => void
   zoom: number
   onCycleMode: () => void
   onZoom: (d: number) => void
@@ -24,7 +27,15 @@ export default function StatusBar(props: Props): JSX.Element {
           {mode === 'somme' ? `Somme : ${val}` : mode === 'moyenne' ? `Moyenne : ${val === null ? '—' : val}` : `Nb : ${val}`}
         </button>
       )}
-      {props.savedAt && <span>sauvegardé à {fmtTime(props.savedAt)}</span>}
+      {props.saveStatus === 'error' ? (
+        <button type="button" className="tl-save tl-save-err" aria-label="Réessayer l'enregistrement" onClick={props.onRetrySave}>
+          Échec de l'enregistrement — Réessayer
+        </button>
+      ) : props.saveStatus === 'saving' ? (
+        <span className="tl-save">Enregistrement…</span>
+      ) : (
+        props.savedAt && <span className="tl-save">sauvegardé à {fmtTime(props.savedAt)}</span>
+      )}
       <span className="tl-zoom">
         <button type="button" className="tl-statbtn" aria-label="Zoom arrière" onClick={() => props.onZoom(-0.1)}>
           −

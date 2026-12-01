@@ -72,7 +72,7 @@ import {
 } from './grid'
 import { CLEAR_PATCH, GRID_FONTS, QUICK_STYLES, loadGridFont, saveGridFont } from './format'
 import { insertRef } from './fnmeta'
-import { createWorkbook, deleteWorkbook, duplicateWorkbook, importWorkbook, listVersions, loadPreRestore, loadState, pushVersion, renameWorkbook, savePreRestore, saveWorkbookDebounced, setActiveWb, uid, type StoredVersion } from './store'
+import { createWorkbook, deleteWorkbook, duplicateWorkbook, flushAllSaves, importWorkbook, listVersions, loadPreRestore, loadState, onSaveStatus, pushVersion, renameWorkbook, retrySave, savePreRestore, saveWorkbookDebounced, setActiveWb, uid, type SaveStatus, type StoredVersion } from './store'
 import { csvFileName, csvToSheet, diffWorkbooks, parseWorkbookFile, safeFileName, serializeWorkbook, wbSizeBytes } from './wbfile'
 import { snapshotBeforeImport } from '../../shared/backup'
 import Grid, { gridOffsets } from './parts/Grid'
@@ -86,7 +86,8 @@ const app = apps.find((a) => a.id === 'taol')!
 export default function TaolApp(): JSX.Element {
   const [wbs, setWbs] = useState<Workbook[]>([])
   const [activeId, setActiveId] = useState<string | null>(null)
-  const [savedAt, setSavedAt] = useState<number | null>(null)
+  const [savedAtById, setSavedAtById] = useState<Record<string, number>>({})
+  const [saveStatusById, setSaveStatusById] = useState<Record<string, SaveStatus>>({})
   const [toast, setToast] = useState('')
   const [sel, setSel] = useState<Sel | null>(null)
   const [multi, setMulti] = useState<Sel[]>([])
@@ -171,6 +172,21 @@ export default function TaolApp(): JSX.Element {
     window.addEventListener('skouar:toast', on)
     return () => window.removeEventListener('skouar:toast', on)
   }, [])
+
+  useEffect(() => {
+    const off = onSaveStatus((id, st) => {
+      setSaveStatusById((m) => ({ ...m, [id]: st }))
+      if (st === 'saved') setSavedAtById((m) => ({ ...m, [id]: Date.now() }))
+    })
+    return off
+  }, [])
+
+  useEffect(
+    () => () => {
+      void flushAllSaves()
+    },
+    []
+  )
 
   useEffect(() => {
     if (!toast) return
@@ -562,7 +578,6 @@ export default function TaolApp(): JSX.Element {
     recalcWorkbook(restored)
     setWbs((prev) => prev.map((w) => (w.id === wb.id ? restored : w)))
     saveWorkbookDebounced(restored)
-    setSavedAt(Date.now())
     setSel(boxOfKey(restored.activeCell ?? 'A1'))
     setVerConfirm(null)
     setVerOpen(false)
@@ -690,7 +705,12 @@ export default function TaolApp(): JSX.Element {
   const commitWb = (next: Workbook): void => {
     setWbs((prev) => prev.map((w) => (w.id === next.id ? next : w)))
     saveWorkbookDebounced(next)
-    setSavedAt(Date.now())
+  }
+
+  const onRetrySave = async (): Promise<void> => {
+    if (!activeId) return
+    const ok = await retrySave(activeId)
+    notify(ok ? 'Enregistrement réussi — classeur à jour dans IndexedDB' : 'Échec persistant — modifications conservées en mémoire')
   }
 
   const mutateSheet = (fn: (sh: Sheet) => void): Workbook | null => {
@@ -1829,7 +1849,9 @@ export default function TaolApp(): JSX.Element {
         cellKey={activeCell}
         status={status}
         mode={statusMode}
-        savedAt={savedAt}
+        savedAt={activeId ? savedAtById[activeId] ?? null : null}
+        saveStatus={activeId ? saveStatusById[activeId] : undefined}
+        onRetrySave={() => void onRetrySave()}
         zoom={zoom}
         onCycleMode={() => setStatusMode((m) => (m === 'somme' ? 'moyenne' : m === 'moyenne' ? 'nb' : 'somme'))}
         onZoom={onZoom}

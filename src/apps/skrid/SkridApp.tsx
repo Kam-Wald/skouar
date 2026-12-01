@@ -11,13 +11,14 @@ import {
   duplicateBook,
   loadBooks,
   loadSkrid,
+  loadSkridSafe,
   loadSkridHistory,
   loadVersions,
   orderedDocs,
   pushVersion,
   renameBook,
   restoreBook,
-  saveSkrid,
+  saveSkridBook,
   saveSkridHistory,
   switchBook,
   type BookMeta,
@@ -52,6 +53,9 @@ export default function SkridApp(): JSX.Element {
   const delBookTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [view, setView] = useState<View>('doc')
   const [savedAt, setSavedAt] = useState<number | null>(null)
+  const [readError, setReadError] = useState(false)
+  const [saveError, setSaveError] = useState(false)
+  const [saving, setSaving] = useState(false)
   const { sideW, setSideW } = useSidebarWidth(240)
   const pastRef = useRef<SkridState[]>([])
   const futureRef = useRef<SkridState[]>([])
@@ -59,21 +63,95 @@ export default function SkridApp(): JSX.Element {
   const lastPush = useRef(0)
   const stRef = useRef<SkridState | null>(null)
   stRef.current = st
+  const bookIdRef = useRef<string | null>(null)
+  bookIdRef.current = bookId
+  const loadFailedRef = useRef(false)
+  const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const pendingRef = useRef<{ bookId: string; state: SkridState } | null>(null)
+  const failedRef = useRef<{ bookId: string; state: SkridState } | null>(null)
+  const chainRef = useRef<Map<string, Promise<void>>>(new Map())
 
-  useEffect(() => {
-    void loadBooks().then(({ books, currentBookId }) => {
-      setBooks(books)
-      setBookId(currentBookId)
-    })
-    void loadSkrid().then((s) => {
+  const loadAll = useCallback((): void => {
+    void (async () => {
+      const b = await loadBooks()
+      setBooks(b.books)
+      setBookId(b.currentBookId)
+      const { state: s, ok } = await loadSkridSafe()
+      loadFailedRef.current = !ok
+      setReadError(!ok)
       setSt(s.currentId ? { ...s, tabs: openTab(tabsOf(s.tabs), s.currentId) } : s)
       setTitleDraft(s.bookTitle)
-    })
+    })()
     void loadSkridHistory().then((h) => {
       pastRef.current = h.past
       futureRef.current = h.future
     })
   }, [])
+
+  useEffect(() => {
+    loadAll()
+  }, [loadAll])
+
+  const writeBook = useCallback((bid: string, state: SkridState): Promise<void> => {
+    const isCurrent = !bid || bid === (bookIdRef.current ?? '')
+    const prev = chainRef.current.get(bid) ?? Promise.resolve()
+    const p = prev.catch(() => {}).then(() => saveSkridBook(bid || null, state, isCurrent))
+    chainRef.current.set(bid, p)
+    return p
+  }, [])
+
+  const markSaved = useCallback((): void => {
+    failedRef.current = null
+    setSaveError(false)
+    setSavedAt(Date.now())
+    setDirty({})
+    setSaving(false)
+  }, [])
+
+  const markFailed = useCallback((p: { bookId: string; state: SkridState }): void => {
+    failedRef.current = p
+    setSaveError(true)
+    setSaving(false)
+  }, [])
+
+  const scheduleSave = useCallback(
+    (state: SkridState, bid: string): void => {
+      pendingRef.current = { bookId: bid, state }
+      setSaving(true)
+      if (saveTimerRef.current) clearTimeout(saveTimerRef.current)
+      saveTimerRef.current = setTimeout(() => {
+        saveTimerRef.current = null
+        const p = pendingRef.current
+        pendingRef.current = null
+        if (!p) return
+        void writeBook(p.bookId, p.state).then(markSaved).catch(() => markFailed(p))
+      }, 200)
+    },
+    [writeBook, markSaved, markFailed]
+  )
+
+  const flushSave = useCallback(async (): Promise<void> => {
+    if (saveTimerRef.current) {
+      clearTimeout(saveTimerRef.current)
+      saveTimerRef.current = null
+    }
+    const p = pendingRef.current
+    pendingRef.current = null
+    if (p) {
+      await writeBook(p.bookId, p.state).then(markSaved).catch(() => markFailed(p))
+      return
+    }
+    const cur = stRef.current
+    const bid = bookIdRef.current
+    if (cur && bid && !loadFailedRef.current) await writeBook(bid, cur).then(markSaved).catch(() => markFailed({ bookId: bid, state: cur }))
+  }, [writeBook, markSaved, markFailed])
+
+  const onRetrySave = useCallback((): void => {
+    const p = failedRef.current ?? pendingRef.current ?? (stRef.current && bookIdRef.current ? { bookId: bookIdRef.current, state: stRef.current } : null)
+    if (!p) return
+    setSaving(true)
+    void writeBook(p.bookId, p.state).then(markSaved).catch(() => markFailed(p))
+  }, [writeBook, markSaved, markFailed])
 
   const snapDoc = useCallback((id: string, title: string, content: string): void => {
     void loadVersions(id).then((list) => {
@@ -102,14 +180,25 @@ export default function SkridApp(): JSX.Element {
 
   useEffect(() => {
     if (!st) return
-    const t = setTimeout(() => {
-      void saveSkrid(st).then(() => {
-        setSavedAt(Date.now())
-        setDirty({})
-      })
-    }, 200)
-    return () => clearTimeout(t)
-  }, [st])
+    if (loadFailedRef.current) return
+    scheduleSave(st, bookIdRef.current ?? '')
+  }, [st, bookId, scheduleSave])
+
+  useEffect(
+    () => () => {
+      if (saveTimerRef.current) {
+        clearTimeout(saveTimerRef.current)
+        saveTimerRef.current = null
+      }
+      const p = pendingRef.current
+      const cur = stRef.current
+      const bid = bookIdRef.current
+      if (p) void writeBook(p.bookId, p.state)
+      else if (cur && bid && !loadFailedRef.current) void writeBook(bid, cur)
+      void saveSkridHistory(pastRef.current, futureRef.current)
+    },
+    [writeBook]
+  )
 
   useEffect(() => {
     if (!st) return
@@ -233,7 +322,9 @@ export default function SkridApp(): JSX.Element {
   const onSwitchBook = useCallback(
     (id: string): void => {
       if (!id || id === bookId) return
-      void switchBook(id).then((s2) => {
+      void (async () => {
+        await flushSave()
+        const s2 = await switchBook(id)
         if (s2) {
           const cur = stRef.current?.docs.find((d) => d.id === stRef.current?.currentId)
           if (cur) snapDoc(cur.id, cur.title, cur.content)
@@ -245,45 +336,50 @@ export default function SkridApp(): JSX.Element {
           reloadBooks()
           notify(`Livre « ${s2.bookTitle} » ouvert`)
         }
-      })
+      })()
     },
-    [bookId, reloadBooks, snapDoc]
+    [bookId, reloadBooks, snapDoc, flushSave]
   )
 
   const onNewBook = useCallback((): void => {
     const cur = stRef.current?.docs.find((d) => d.id === stRef.current?.currentId)
     if (cur) snapDoc(cur.id, cur.title, cur.content)
-    void createBook('').then(() => {
-      void loadSkrid().then((s2) => {
-        setSt(s2)
-        setTitleDraft(s2.bookTitle)
-        pastRef.current = []
-        futureRef.current = []
-        void saveSkridHistory([], [])
-      })
+    void (async () => {
+      await flushSave()
+      await createBook('')
+      const s2 = await loadSkrid()
+      setSt(s2)
+      setTitleDraft(s2.bookTitle)
+      pastRef.current = []
+      futureRef.current = []
+      void saveSkridHistory([], [])
       reloadBooks()
       notify('Nouveau livre créé 📖 — page blanche')
-    })
-  }, [reloadBooks, snapDoc])
+    })()
+  }, [reloadBooks, snapDoc, flushSave])
 
   const onDupBook = useCallback((): void => {
     if (!bookId) return
-    void duplicateBook(bookId).then(() => {
-      void loadSkrid().then((s2) => {
-        setSt(s2)
-        setTitleDraft(s2.bookTitle)
-        pastRef.current = []
-        futureRef.current = []
-        void saveSkridHistory([], [])
-      })
+    void (async () => {
+      await flushSave()
+      await duplicateBook(bookId)
+      const s2 = await loadSkrid()
+      setSt(s2)
+      setTitleDraft(s2.bookTitle)
+      pastRef.current = []
+      futureRef.current = []
+      void saveSkridHistory([], [])
       reloadBooks()
       notify('Livre dupliqué ⧉')
-    })
-  }, [bookId, reloadBooks])
+    })()
+  }, [bookId, reloadBooks, flushSave])
 
   const onDelBook = useCallback((): void => {
     if (!bookId) return
-    void deleteBook(bookId).then((removed) => {
+    void (async () => {
+      await flushSave()
+      const removed = await deleteBook(bookId)
+      {
       if (removed) {
         setDelBookUndo({ id: bookId, title: removed.bookTitle, state: removed })
         if (delBookTimer.current) clearTimeout(delBookTimer.current)
@@ -299,12 +395,16 @@ export default function SkridApp(): JSX.Element {
       })
       reloadBooks()
       notify('Livre supprimé 🗑')
-    })
-  }, [bookId, reloadBooks])
+      }
+    })()
+  }, [bookId, reloadBooks, flushSave])
 
   const onUndoDelBook = useCallback((): void => {
     if (!delBookUndo) return
-    void restoreBook(delBookUndo.id, delBookUndo.state).then(() => switchBook(delBookUndo.id)).then((s2) => {
+    void (async () => {
+      await flushSave()
+      await restoreBook(delBookUndo.id, delBookUndo.state)
+      const s2 = await switchBook(delBookUndo.id)
       if (s2) {
         setSt(s2)
         setTitleDraft(s2.bookTitle)
@@ -313,8 +413,8 @@ export default function SkridApp(): JSX.Element {
       if (delBookTimer.current) clearTimeout(delBookTimer.current)
       reloadBooks()
       notify('Livre restauré')
-    })
-  }, [delBookUndo, reloadBooks])
+    })()
+  }, [delBookUndo, reloadBooks, flushSave])
 
   const onImport = useCallback((r: ImportResult): void => {
     setSt((s) => {
@@ -476,6 +576,22 @@ export default function SkridApp(): JSX.Element {
           </button>
         </div>
       )}
+      {readError && (
+        <div className="skrid-book-banner" role="alert">
+          Lecture impossible — aucune donnée écrasée
+          <button type="button" className="skrid-mini" aria-label="Réessayer la lecture" onClick={loadAll}>
+            Réessayer
+          </button>
+        </div>
+      )}
+      {saveError && (
+        <div className="skrid-book-banner" role="alert">
+          Échec de l'enregistrement — brouillon conservé
+          <button type="button" className="skrid-mini" aria-label="Réessayer l'enregistrement" onClick={onRetrySave}>
+            Réessayer
+          </button>
+        </div>
+      )}
       <SidebarResizer sideW={sideW} onChange={setSideW} />
     </div>
   )
@@ -498,6 +614,7 @@ export default function SkridApp(): JSX.Element {
           undo={undo}
           redo={redo}
           savedAt={savedAt}
+          saveStatus={saveError ? 'error' : saving ? 'saving' : 'saved'}
           openDoc={openDoc}
           setState={setState}
           onImport={onImport}

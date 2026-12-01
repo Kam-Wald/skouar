@@ -118,6 +118,22 @@ export async function saveSkrid(state: SkridState): Promise<void> {
   await db.kv.put({ key: 'state', value: state })
 }
 
+export async function saveSkridBook(bookId: string | null, state: SkridState, isCurrent = true): Promise<void> {
+  if (isCurrent) await db.kv.put({ key: 'state', value: state })
+  if (bookId) await db.kv.put({ key: `book:${bookId}`, value: state })
+}
+
+export async function loadSkridSafe(): Promise<{ state: SkridState; ok: boolean }> {
+  try {
+    const row = await db.kv.get('state')
+    if (row && isState(row.value)) return { state: row.value as SkridState, ok: true }
+    if (row) return { state: seedSkrid(), ok: false }
+    return { state: seedSkrid(), ok: true }
+  } catch {
+    return { state: seedSkrid(), ok: false }
+  }
+}
+
 export async function loadSkridHistory(): Promise<{ past: SkridState[]; future: SkridState[] }> {
   const [p, f] = await Promise.all([db.kv.get('hist:past'), db.kv.get('hist:future')])
   return {
