@@ -1,6 +1,6 @@
-import type { Drawing, TresObject, Vec } from './model'
+import type { Board, BoardItem, Drawing, TresObject, Vec } from './model'
 import { objectBounds, strokeWidthAt } from './engine'
-import { visibleObjects } from './model'
+import { visibleObjects, type FrameItem } from './model'
 
 export interface ViewTransform {
   zoom: number
@@ -54,7 +54,7 @@ export function drawDrawing(ctx: CanvasRenderingContext2D, d: Drawing, v: ViewTr
   ctx.restore()
 }
 
-function drawObject(ctx: CanvasRenderingContext2D, o: TresObject, selected: boolean, isDraft = false): void {
+export function drawObject(ctx: CanvasRenderingContext2D, o: TresObject, selected: boolean, isDraft = false): void {
   ctx.save()
   ctx.globalAlpha = (o.kind === 'stroke' ? o.opacity : 1) * (isDraft ? 0.85 : 1)
   if (o.kind === 'stroke') drawStroke(ctx, o)
@@ -167,4 +167,165 @@ export async function renderPng(d: Drawing, scale = 1, includeBg = true): Promis
   }
   ctx.restore()
   return new Promise((res, rej) => canvas.toBlob((b) => (b ? res(b) : rej(new Error('PNG'))), 'image/png'))
+}
+
+// ---------- planche (TR2) ----------
+
+export function drawBoard(
+  ctx: CanvasRenderingContext2D,
+  b: Board,
+  v: ViewTransform,
+  opts: {
+    selection?: Set<string>
+    drawings?: Map<string, Drawing>
+    images?: Map<string, HTMLImageElement>
+    grid?: boolean
+    draftItem?: BoardItem | null
+  } = {}
+): void {
+  ctx.setTransform(1, 0, 0, 1, 0, 0)
+  ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height)
+  ctx.fillStyle = b.bg
+  ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height)
+  applyView(ctx, v)
+  ctx.save()
+  ctx.beginPath()
+  ctx.rect(0, 0, b.w, b.h)
+  ctx.clip()
+  if (opts.grid) {
+    ctx.strokeStyle = 'rgba(100,116,139,0.25)'
+    ctx.lineWidth = 1 / v.zoom
+    for (let x = 0; x <= b.w; x += 50) {
+      ctx.beginPath()
+      ctx.moveTo(x, 0)
+      ctx.lineTo(x, b.h)
+      ctx.stroke()
+    }
+    for (let y = 0; y <= b.h; y += 50) {
+      ctx.beginPath()
+      ctx.moveTo(0, y)
+      ctx.lineTo(b.w, y)
+      ctx.stroke()
+    }
+  }
+  for (const it of b.items) drawItem(ctx, it, opts)
+  if (opts.draftItem) drawItem(ctx, opts.draftItem, { ...opts, selection: new Set() })
+  ctx.restore()
+}
+
+function drawItem(ctx: CanvasRenderingContext2D, it: BoardItem, opts: { selection?: Set<string>; drawings?: Map<string, Drawing>; images?: Map<string, HTMLImageElement> }): void {
+  ctx.save()
+  const cx = it.x + it.w / 2
+  const cy = it.y + it.h / 2
+  ctx.translate(cx, cy)
+  ctx.rotate(it.rotation)
+  ctx.translate(-cx, -cy)
+  const sel = opts.selection?.has(it.id)
+  if (it.kind === 'image') {
+    const img = opts.images?.get(it.mediaId)
+    ctx.fillStyle = '#e2e8f0'
+    ctx.fillRect(it.x, it.y, it.w, it.h)
+    if (img) ctx.drawImage(img, it.x, it.y, it.w, it.h)
+    else {
+      ctx.fillStyle = '#64748b'
+      ctx.font = '14px sans-serif'
+      ctx.fillText('image…', it.x + 8, it.y + 20)
+    }
+  } else if (it.kind === 'note') {
+    if (it.bg !== 'transparent') {
+      ctx.fillStyle = it.bg
+      ctx.fillRect(it.x, it.y, it.w, it.h)
+    }
+    ctx.fillStyle = it.color
+    ctx.font = `${it.fontSize}px sans-serif`
+    wrapText(ctx, it.text, it.x + 10, it.y + it.fontSize + 6, it.w - 20, it.fontSize * 1.3)
+  } else if (it.kind === 'ref') {
+    ctx.fillStyle = '#ffffff'
+    ctx.strokeStyle = '#cbd5e1'
+    ctx.lineWidth = 1.5
+    roundRect(ctx, it.x, it.y, it.w, it.h, 10)
+    ctx.fill()
+    ctx.stroke()
+    ctx.fillStyle = '#0f172a'
+    ctx.font = 'bold 15px sans-serif'
+    ctx.fillText(it.title || 'Référence', it.x + 12, it.y + 24, it.w - 24)
+    if (it.url) {
+      ctx.fillStyle = '#2563eb'
+      ctx.font = '12px sans-serif'
+      ctx.fillText(it.url, it.x + 12, it.y + 44, it.w - 24)
+    }
+    if (it.tags.length) {
+      ctx.fillStyle = '#7c3aed'
+      ctx.font = '11px sans-serif'
+      ctx.fillText(it.tags.map((t) => `#${t}`).join(' '), it.x + 12, it.y + it.h - 12, it.w - 24)
+    }
+  } else if (it.kind === 'swatch') {
+    const n = Math.max(1, it.colors.length)
+    const sw = it.w / n
+    it.colors.forEach((c, i) => {
+      ctx.fillStyle = c
+      ctx.fillRect(it.x + i * sw, it.y, sw, it.h)
+    })
+    ctx.strokeStyle = '#cbd5e1'
+    ctx.strokeRect(it.x, it.y, it.w, it.h)
+  } else if (it.kind === 'frame') {
+    const fr = it as FrameItem
+    ctx.fillStyle = '#ffffff'
+    ctx.fillRect(fr.x, fr.y, fr.w, fr.h)
+    const d = opts.drawings?.get(fr.drawingId)
+    if (d) {
+      ctx.save()
+      ctx.beginPath()
+      ctx.rect(fr.x, fr.y, fr.w, fr.h)
+      ctx.clip()
+      ctx.translate(fr.x, fr.y)
+      ctx.scale(fr.w / d.w, fr.h / d.h)
+      for (const layer of d.layers) {
+        if (!layer.visible) continue
+        ctx.globalAlpha = layer.opacity
+        for (const o of visibleObjects(d)) if (o.layerId === layer.id) drawObject(ctx, o, false)
+      }
+      ctx.restore()
+    }
+    ctx.strokeStyle = sel ? '#db2777' : '#94a3b8'
+    ctx.lineWidth = sel ? 2.5 : 1.5
+    ctx.setLineDash([6, 4])
+    ctx.strokeRect(fr.x, fr.y, fr.w, fr.h)
+    ctx.setLineDash([])
+    ctx.fillStyle = '#64748b'
+    ctx.font = '12px sans-serif'
+    ctx.fillText(fr.name, fr.x + 8, fr.y + 16)
+  }
+  if (sel) {
+    ctx.strokeStyle = '#db2777'
+    ctx.lineWidth = 1.5 / 1
+    ctx.setLineDash([4, 3])
+    ctx.strokeRect(it.x - 3, it.y - 3, it.w + 6, it.h + 6)
+    ctx.setLineDash([])
+  }
+  ctx.restore()
+}
+
+function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void {
+  ctx.beginPath()
+  ctx.moveTo(x + r, y)
+  ctx.arcTo(x + w, y, x + w, y + h, r)
+  ctx.arcTo(x + w, y + h, x, y + h, r)
+  ctx.arcTo(x, y + h, x, y, r)
+  ctx.arcTo(x, y, x + w, y, r)
+  ctx.closePath()
+}
+
+function wrapText(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, maxW: number, lh: number): void {
+  let line = ''
+  let yy = y
+  for (const word of text.split(/\s+/)) {
+    const trial = line ? `${line} ${word}` : word
+    if (ctx.measureText(trial).width > maxW && line) {
+      ctx.fillText(line, x, yy)
+      yy += lh
+      line = word
+    } else line = trial
+  }
+  if (line) ctx.fillText(line, x, yy)
 }

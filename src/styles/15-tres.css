@@ -80,3 +80,14 @@
   .tres-cta{ transition:none; }
   .tres-cta:hover{ transform:none; }
 }
+.tres-hidden{ display:none; }
+.tres-frame-edit{ display:flex; flex-direction:column; height:100%; min-height:0; }
+.tres-frame-edit-head{ display:flex; align-items:center; gap:10px; padding:6px 10px; border-bottom:1px solid var(--border); background:var(--panel); font-size:13px; }
+.tres-tpl{ display:flex; gap:10px; flex-wrap:wrap; margin-top:12px; padding:12px; border:1px solid var(--border); border-radius:14px; background:var(--panel); }
+.tres-cta.tpl{ min-width:160px; padding:12px 14px; font-size:14px; }
+.tres-obj-row{ flex:1; min-width:0; text-align:left; border:1px solid var(--border); background:var(--panel-2); color:var(--text); border-radius:8px; padding:6px 8px; font-size:12px; cursor:pointer; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.tres-obj-row.active{ border-color:var(--accent); background:var(--accent-soft); }
+.tres-layers li{ display:flex; align-items:center; gap:4px; }
+.tres-sel-info input[type='number']{ width:70px; background:var(--panel-2); border:1px solid var(--border); color:var(--text); border-radius:6px; padding:3px 6px; font-size:12px; }
+.tres-sel-info textarea{ width:100%; min-height:60px; background:var(--panel-2); border:1px solid var(--border); color:var(--text); border-radius:8px; padding:6px; font-size:12px; }
+.tres-sel-info input[type='text'], .tres-sel-info input:not([type]){ width:100%; background:var(--panel-2); border:1px solid var(--border); color:var(--text); border-radius:8px; padding:5px 8px; font-size:12px; }

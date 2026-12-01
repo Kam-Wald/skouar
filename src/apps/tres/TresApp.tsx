@@ -6,20 +6,24 @@ import { uid } from '../../shared/db'
 import { apps } from '../registry'
 import { dispatchCmd, onCmd, type AppCommands } from '../../shared/cmdbar'
 import { loadAppSettings, saveAppSettings, SETTINGS_EVENT } from '../../shared/Settings'
-import { newDrawing } from './model'
-import { DEFAULT_SETTINGS, deleteProject, kv, listProjects, saveDrawing, saveProject, type ProjectRow, type TresSettings } from './store'
+import { BOARD_TEMPLATES, newBoard, newDrawing, type Board } from './model'
+import { DEFAULT_SETTINGS, deleteProject, kv, listProjects, loadDrawing, saveBoard, saveDrawing, saveProject, type ProjectRow, type TresSettings } from './store'
 import SketchView from './SketchView'
+import BoardView from './BoardView'
 
 const app = apps.find((a) => a.id === 'tres')!
 
 interface OpenState {
   projectId: string
-  drawingId: string
+  kind: 'sketch' | 'board'
+  drawingId?: string
+  boardId?: string
   name: string
 }
 
 export default function TresApp() {
-  const [view, setView] = useState<'home' | 'sketch'>('home')
+  const [view, setView] = useState<'home' | 'sketch' | 'board'>('home')
+  const [tplOpen, setTplOpen] = useState(false)
   const [open, setOpen] = useState<OpenState | null>(null)
   const [projects, setProjects] = useState<ProjectRow[]>([])
   const [settings, setSettings] = useState<TresSettings | null>(null)
@@ -78,7 +82,7 @@ export default function TresApp() {
       await saveProject(p)
       await saveDrawing(pid, d)
       await kv.saveKV('settings', { ...(settings ?? DEFAULT_SETTINGS), lastProjectId: pid })
-      setOpen({ projectId: pid, drawingId: did, name: 'Croquis' })
+      setOpen({ projectId: pid, kind: 'sketch', drawingId: did, name: 'Croquis' })
       setView('sketch')
       void reload()
     } catch {
@@ -87,12 +91,61 @@ export default function TresApp() {
   }
 
   const openProject = async (p: ProjectRow): Promise<void> => {
-    if (p.kind !== 'sketch' || !p.drawingIds[0]) {
-      notify('Les planches arrivent avec le lot TR2')
+    if (p.kind === 'board') {
+      setOpen({ projectId: p.id, kind: 'board', boardId: p.drawingIds[0], name: p.name })
+      setView('board')
       return
     }
-    setOpen({ projectId: p.id, drawingId: p.drawingIds[0], name: p.name })
+    if (!p.drawingIds[0]) return
+    setOpen({ projectId: p.id, kind: 'sketch', drawingId: p.drawingIds[0], name: p.name })
     setView('sketch')
+  }
+
+  const newBoardProject = async (tplId: string): Promise<void> => {
+    const now = Date.now()
+    const pid = uid()
+    const bid = uid()
+    const tpl = BOARD_TEMPLATES.find((t) => t.id === tplId) ?? BOARD_TEMPLATES[0]
+    let board: Board = tpl.make(bid)
+    const p: ProjectRow = { id: pid, kind: 'board', name: board.name, drawingIds: [bid], createdAt: now, updatedAt: now }
+    try {
+      for (const it of board.items) {
+        if (it.kind === 'frame' && !it.drawingId) {
+          const did = uid()
+          await saveDrawing(pid, newDrawing(did, it.name, uid()))
+          board = { ...board, items: board.items.map((x) => (x.id === it.id ? { ...x, drawingId: did } : x)) }
+        }
+      }
+      await saveProject(p)
+      await saveBoard(pid, board)
+      setTplOpen(false)
+      setOpen({ projectId: pid, kind: 'board', boardId: bid, name: board.name })
+      setView('board')
+      void reload()
+    } catch {
+      notify('Création impossible (stockage indisponible)')
+    }
+  }
+
+  const addBoardAroundSketch = async (): Promise<void> => {
+    const o = open
+    if (!o?.drawingId) return
+    const d = await loadDrawing(o.drawingId)
+    if (!d) return
+    const bid = uid()
+    const frame = { id: uid(), kind: 'frame' as const, x: 120, y: 100, w: Math.min(900, d.w), h: Math.min(640, d.h), rotation: 0, locked: false, groupId: null, drawingId: d.id, name: o.name }
+    const board: Board = { ...newBoard(bid, `${o.name} — planche`), items: [frame] }
+    const p = projects.find((x) => x.id === o.projectId)
+    try {
+      if (p) await saveProject({ ...p, kind: 'board', name: board.name, drawingIds: [bid], updatedAt: Date.now() })
+      await saveBoard(o.projectId, board)
+      setOpen({ projectId: o.projectId, kind: 'board', boardId: bid, name: board.name })
+      setView('board')
+      notify('Planche créée autour du croquis — le cadre garde ses traits et calques')
+      void reload()
+    } catch {
+      notify('Conversion impossible (stockage indisponible)')
+    }
   }
 
   const removeProject = async (p: ProjectRow): Promise<void> => {
@@ -160,11 +213,20 @@ export default function TresApp() {
               ✏️ Nouveau croquis
               <span>une feuille s’ouvre, crayon actif — premier trait en un clic</span>
             </button>
-            <button type="button" className="tres-cta" onClick={() => notify('Les planches d’inspiration arrivent avec le lot TR2')}>
+            <button type="button" className="tres-cta" onClick={() => setTplOpen(!tplOpen)}>
             🗂️ Nouvelle planche
-              <span>moodboard — lot TR2</span>
+              <span>moodboard : déposer des références, composer</span>
             </button>
           </div>
+          {tplOpen && (
+            <div className="tres-tpl" role="dialog" aria-label="Modèle de planche">
+              {BOARD_TEMPLATES.map((t) => (
+                <button key={t.id} type="button" className="tres-cta tpl" onClick={() => void newBoardProject(t.id)}>
+                  {t.name}
+                </button>
+              ))}
+            </div>
+          )}
           <h3 className="tres-home-sub">Projets récents</h3>
           {!visible.length && <p className="tres-empty">{projects.length ? 'Aucun projet ne correspond à la recherche.' : 'Aucun projet pour l’instant — clique sur « Nouveau croquis ».'}</p>}
           <ul className="tres-list">
@@ -182,12 +244,13 @@ export default function TresApp() {
           </ul>
         </section>
       )}
-      {view === 'sketch' && open && (
+      {view === 'sketch' && open?.drawingId && (
         <SketchView
           projectId={open.projectId}
           drawingId={open.drawingId}
           settings={settings ?? DEFAULT_SETTINGS}
           onSettings={onSettings}
+          onAddBoardAround={() => void addBoardAroundSketch()}
           onRenamed={async (name) => {
             setOpen((o) => (o ? { ...o, name } : o))
             const p = projects.find((x) => x.id === open.projectId)
@@ -195,6 +258,9 @@ export default function TresApp() {
             void reload()
           }}
         />
+      )}
+      {view === 'board' && open?.boardId && (
+        <BoardView projectId={open.projectId} boardId={open.boardId} settings={settings ?? DEFAULT_SETTINGS} onSettings={onSettings} />
       )}
     </AppShell>
   )
