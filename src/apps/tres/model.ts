@@ -58,6 +58,10 @@ export interface Layer {
   visible: boolean
   locked: boolean
   opacity: number
+  /** calque d’étude : image de référence sous le dessin, exclu des exports par défaut */
+  study?: boolean
+  studyMediaId?: string
+  studyOpacity?: number
 }
 
 export interface Drawing {
@@ -179,6 +183,8 @@ export interface Piste {
   name: string
   drawingId: string
   refItemIds: string[]
+  /** médias des références image — conservés tant que la piste existe */
+  mediaIds: string[]
   note: string
   createdAt: number
 }

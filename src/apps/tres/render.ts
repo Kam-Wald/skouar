@@ -18,7 +18,7 @@ export function toWorld(v: ViewTransform, sx: number, sy: number): Vec {
   return { x: (sx - v.ox) / v.zoom, y: (sy - v.oy) / v.zoom }
 }
 
-export function drawDrawing(ctx: CanvasRenderingContext2D, d: Drawing, v: ViewTransform, opts: { selection?: Set<string>; draft?: TresObject | null; lasso?: Vec[] | null } = {}): void {
+export function drawDrawing(ctx: CanvasRenderingContext2D, d: Drawing, v: ViewTransform, opts: { selection?: Set<string>; draft?: TresObject | null; lasso?: Vec[] | null; excludeStudy?: boolean; images?: Map<string, HTMLImageElement> } = {}): void {
   ctx.setTransform(1, 0, 0, 1, 0, 0)
   ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height)
   ctx.fillStyle = d.bg
@@ -36,6 +36,15 @@ export function drawDrawing(ctx: CanvasRenderingContext2D, d: Drawing, v: ViewTr
   }
   for (const layer of d.layers) {
     if (!layer.visible) continue
+    if (layer.study && opts.excludeStudy) continue
+    ctx.globalAlpha = layer.opacity
+    if (layer.study && layer.studyMediaId) {
+      const img = opts.images?.get(layer.studyMediaId)
+      if (img) {
+        ctx.globalAlpha = layer.studyOpacity ?? 0.5
+        ctx.drawImage(img, 0, 0, d.w, d.h)
+      }
+    }
     ctx.globalAlpha = layer.opacity
     for (const o of byLayer.get(layer.id) ?? []) drawObject(ctx, o, opts.selection?.has(o.id) ?? false)
   }
@@ -146,7 +155,7 @@ function drawText(ctx: CanvasRenderingContext2D, o: import('./model').TextObject
   ctx.restore()
 }
 
-export async function renderPng(d: Drawing, scale = 1, includeBg = true): Promise<Blob> {
+export async function renderPng(d: Drawing, scale = 1, includeBg = true, excludeStudy = true, images?: Map<string, HTMLImageElement>): Promise<Blob> {
   const canvas = document.createElement('canvas')
   canvas.width = Math.max(1, Math.round(d.w * scale))
   canvas.height = Math.max(1, Math.round(d.h * scale))
@@ -162,7 +171,16 @@ export async function renderPng(d: Drawing, scale = 1, includeBg = true): Promis
   ctx.clip()
   for (const layer of d.layers) {
     if (!layer.visible) continue
+    if (layer.study && excludeStudy) continue
     ctx.globalAlpha = layer.opacity
+    if (layer.study && layer.studyMediaId && images) {
+      const img = images.get(layer.studyMediaId)
+      if (img) {
+        ctx.globalAlpha = layer.studyOpacity ?? 0.5
+        ctx.drawImage(img, 0, 0, d.w, d.h)
+      }
+      ctx.globalAlpha = layer.opacity
+    }
     for (const o of visibleObjects(d)) if (o.layerId === layer.id) drawObject(ctx, o, false)
   }
   ctx.restore()

@@ -142,3 +142,36 @@ describe('Tres — moteur de planche (pur)', () => {
     expect(b.items.map((i) => i.id).sort()).toEqual(['a', 'b'])
   })
 })
+
+describe('Tres — TR3 pistes et calques d’étude (pur)', () => {
+  it('média partagé : une piste conserve le média même si l’élément est retiré de la planche', async () => {
+    const { newBoard } = await import('../src/apps/tres/model')
+    const { mediaInUse, createPisteData, pisteRefs, newPisteDrawing } = await import('../src/apps/tres/pistes')
+    const b = newBoard('b1', 'P')
+    const img = { id: 'i1', kind: 'image' as const, x: 0, y: 0, w: 10, h: 10, rotation: 0, locked: false, groupId: null, mediaId: 'm1' }
+    const b2 = { ...b, items: [img] }
+    const p = createPisteData('Piste 1', 'd1', b2, ['i1'], 'note')
+    expect(mediaInUse(b2, [p], 'm1')).toBe(true)
+    const bSansItem = { ...b, items: [] as typeof b.items }
+    expect(mediaInUse(bSansItem, [p], 'm1')).toBe(true) // piste la référence encore
+    expect(mediaInUse(bSansItem, [], 'm1')).toBe(false)
+    const d = newPisteDrawing('Piste 1')
+    expect(d.layers).toHaveLength(1)
+    const refs = pisteRefs(b2, p)
+    expect(refs).toEqual([{ id: 'i1', label: 'Image', mediaId: 'm1' }])
+  })
+
+  it('calque d’étude : setStudyLayer pose le média et l’opacité', async () => {
+    const { setStudyLayer, addLayer } = await import('../src/apps/tres/engine')
+    const { newDrawing } = await import('../src/apps/tres/model')
+    let d = newDrawing('d', 'F', 'l1')
+    d = addLayer(d, 'l2', 'Étude')
+    d = setStudyLayer(d, 'l2', 'm9', 0.4)
+    const l2 = d.layers.find((l) => l.id === 'l2')!
+    expect(l2.study).toBe(true)
+    expect(l2.studyMediaId).toBe('m9')
+    expect(l2.studyOpacity).toBe(0.4)
+    d = setStudyLayer(d, 'l2', null)
+    expect(d.layers.find((l) => l.id === 'l2')!.study).toBe(false)
+  })
+})

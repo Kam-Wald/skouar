@@ -22,8 +22,10 @@ import {
   type AlignKind
 } from './board'
 import { drawBoard, identityView, toWorld, type ViewTransform } from './render'
-import { getMedia, listMediaOf, loadBoard, loadDrawing, saveBoard, saveDrawing, saveMedia, listDrawingsOf, type TresSettings } from './store'
+import { getMedia, listMediaOf, loadBoard, saveBoard, saveDrawing, saveMedia, listDrawingsOf, listPistesOf, savePiste, type TresSettings } from './store'
 import SketchView from './SketchView'
+import { createPisteData, newPisteDrawing, pisteRefs, mediaInUse } from './pistes'
+import type { Piste } from './model'
 
 interface Props {
   projectId: string
@@ -55,6 +57,8 @@ export default function BoardView({ projectId, boardId, settings, onSettings }: 
   const [saveState, setSaveState] = useState<'saved' | 'saving' | 'error'>('saved')
   const [zoomLabel, setZoomLabel] = useState(100)
   const [editingFrame, setEditingFrame] = useState<FrameItem | null>(null)
+  const [editingPiste, setEditingPiste] = useState<Piste | null>(null)
+  const [pistes, setPistes] = useState<Piste[]>([])
   const [panel, setPanel] = useState<'objects' | 'props'>('objects')
   const dragRef = useRef<DragState | null>(null)
   const boardRef = useRef<Board | null>(null)
@@ -82,10 +86,11 @@ export default function BoardView({ projectId, boardId, settings, onSettings }: 
 
   useEffect(() => {
     let alive = true
-    Promise.all([loadBoard(boardId), listDrawingsOf(projectId), listMediaOf(projectId)])
-      .then(async ([b, ds, ms]) => {
+    Promise.all([loadBoard(boardId), listDrawingsOf(projectId), listMediaOf(projectId), listPistesOf(projectId)])
+      .then(async ([b, ds, ms, ps]) => {
         if (!alive) return
         setBoard(b ?? newBoard(boardId, 'Planche'))
+        setPistes(ps)
         setDrawings(new Map(ds.map((d) => [d.id, d])))
         const imgs = new Map<string, HTMLImageElement>()
         for (const m of ms) {
@@ -159,6 +164,23 @@ export default function BoardView({ projectId, boardId, settings, onSettings }: 
     const canvas = canvasRef.current!
     const r = canvas.getBoundingClientRect()
     return toWorld(viewRef.current, e.clientX - r.left, e.clientY - r.top)
+  }
+
+  const createPiste = async (): Promise<void> => {
+    const b = boardRef.current
+    if (!b || !selected.size) return
+    const ids = [...selected]
+    const d = newPisteDrawing(`Piste ${pistes.length + 1}`)
+    await saveDrawing(projectId, d)
+    setDrawings((m) => new Map(m).set(d.id, d))
+    const p = createPisteData(d.name, d.id, b, ids, '')
+    await savePiste(projectId, p)
+    setPistes((ps) => [...ps, p])
+    const frame: FrameItem = { id: uid(), kind: 'frame', x: 200, y: 140, w: 640, h: 440, rotation: 0, locked: false, groupId: null, drawingId: d.id, name: d.name }
+    apply(addItem(b, frame))
+    setEditingPiste(p)
+    setEditingFrame(frame)
+    notify(`Piste « ${d.name} » créée — ${ids.length} référence(s)`)
   }
 
   const addFiles = async (files: FileList | File[]): Promise<void> => {
@@ -383,6 +405,21 @@ export default function BoardView({ projectId, boardId, settings, onSettings }: 
           drawingId={editingFrame.drawingId}
           settings={settings}
           onSettings={onSettings}
+          refs={editingPiste && board ? pisteRefs(board, editingPiste) : undefined}
+          refNote={editingPiste?.note}
+          onRefNote={(note) => {
+            if (editingPiste) {
+              const np = { ...editingPiste, note }
+              void savePiste(projectId, np)
+              setEditingPiste(np)
+              setPistes((ps) => ps.map((x) => (x.id === np.id ? np : x)))
+            }
+          }}
+          images={images}
+          onClose={() => {
+            setEditingFrame(null)
+            setEditingPiste(null)
+          }}
           onRenamed={(name) => {
             if (boardRef.current) apply(updateItem(boardRef.current, editingFrame.id, { name } as Partial<BoardItem>))
           }}
@@ -420,6 +457,16 @@ export default function BoardView({ projectId, boardId, settings, onSettings }: 
         <button type="button" className="tres-mini" disabled={!selected.size} title="Dégrouper" onClick={() => boardRef.current && apply(ungroupItems(boardRef.current, [...selected]))}>⧉̸</button>
         <button type="button" className="tres-mini" disabled={!selected.size} title="Premier plan" onClick={() => boardRef.current && apply(moveZ(boardRef.current, [...selected], 'top'))}>⤒</button>
         <button type="button" className="tres-mini" disabled={!selected.size} title="Dernier plan" onClick={() => boardRef.current && apply(moveZ(boardRef.current, [...selected], 'bottom'))}>⤓</button>
+        <span className="tres-sep" />
+        <button
+          type="button"
+          className="tres-mini"
+          disabled={!selected.size}
+          title="Créer une piste : cadre de dessin associé à la sélection, avec volet de références"
+          onClick={() => void createPiste()}
+        >
+          ✨ Créer une piste
+        </button>
         <span className="tres-sep" />
         <button type="button" className={`tres-mini${settings.grid ? ' active' : ''}`} aria-pressed={settings.grid} title="Grille" onClick={() => onSettings({ grid: !settings.grid })}>▦</button>
         <button type="button" className={`tres-mini${settings.snap ? ' active' : ''}`} aria-pressed={settings.snap} title="Accrochage" onClick={() => onSettings({ snap: !settings.snap })}>🧲</button>
@@ -484,6 +531,32 @@ export default function BoardView({ projectId, boardId, settings, onSettings }: 
               ))}
               {board.items.length === 0 && <li className="tres-side-hint">Planche vide — dépose des images ou ajoute une note, une référence, un nuancier ou un cadre.</li>}
             </ul>
+          )}
+          {pistes.length > 0 && (
+            <div className="tres-pistes">
+              <p className="tres-side-label">Pistes ({pistes.length})</p>
+              <ul className="tres-layer-list">
+                {pistes.map((p) => {
+                  const fr = board.items.find((it) => it.kind === 'frame' && (it as FrameItem).drawingId === p.drawingId) as FrameItem | undefined
+                  return (
+                    <li key={p.id}>
+                      <button
+                        type="button"
+                        className="tres-obj-row"
+                        onClick={() => {
+                          if (fr) {
+                            setEditingPiste(p)
+                            setEditingFrame(fr)
+                          }
+                        }}
+                      >
+                        ✨ {p.name} ({p.refItemIds.length} réf.)
+                      </button>
+                    </li>
+                  )
+                })}
+              </ul>
+            </div>
           )}
           {panel === 'props' && selOne && (
             <div className="tres-sel-info">

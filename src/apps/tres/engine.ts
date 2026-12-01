@@ -299,3 +299,10 @@ export function newShape(id: string, layerId: string, shape: ShapeObject['shape'
 export function newText(id: string, layerId: string, x: number, y: number, text: string, fontSize: number, color: string): TextObject {
   return { id, kind: 'text', layerId, name: 'Texte', locked: false, visible: true, rotation: 0, x, y, text, fontSize, color }
 }
+
+export function setStudyLayer(d: Drawing, layerId: string, mediaId: string | null, opacity = 0.5): Drawing {
+  return {
+    ...d,
+    layers: d.layers.map((l) => (l.id === layerId ? { ...l, study: !!mediaId, studyMediaId: mediaId ?? undefined, studyOpacity: opacity } : { ...l, study: l.id === layerId ? !!mediaId : l.study, studyMediaId: l.id === layerId ? mediaId ?? undefined : l.studyMediaId }))
+  }
+}
