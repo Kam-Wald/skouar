@@ -26,6 +26,7 @@ import {
   resizeShape,
   setLayerFlag,
   setRotation,
+  setStudyLayer,
   undo,
   type History
 } from './engine'
@@ -41,6 +42,11 @@ interface Props {
   onSettings: (patch: Partial<TresSettings>) => void
   onRenamed: (name: string) => void
   onAddBoardAround?: () => void
+  refs?: { id: string; label: string; mediaId?: string }[]
+  refNote?: string
+  onRefNote?: (note: string) => void
+  images?: Map<string, HTMLImageElement>
+  onClose?: () => void
 }
 
 const TOOLS: { id: Tool; label: string; icon: string }[] = [
@@ -56,7 +62,7 @@ const TOOLS: { id: Tool; label: string; icon: string }[] = [
   { id: 'eyedropper', label: 'Pipette', icon: '💧' }
 ]
 
-export default function SketchView({ projectId, drawingId, settings, onRenamed, onAddBoardAround }: Props) {
+export default function SketchView({ projectId, drawingId, settings, onRenamed, onAddBoardAround, refs, refNote, onRefNote, images, onClose }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const wrapRef = useRef<HTMLDivElement>(null)
   const [hist, setHist] = useState<History | null>(null)
@@ -72,6 +78,8 @@ export default function SketchView({ projectId, drawingId, settings, onRenamed, 
   const [saveState, setSaveState] = useState<'saved' | 'saving' | 'error'>('saved')
   const [zoomLabel, setZoomLabel] = useState(100)
   const [textAt, setTextAt] = useState<Vec | null>(null)
+  const [refsOpen, setRefsOpen] = useState(true)
+  const [includeStudy, setIncludeStudy] = useState(false)
   const dragRef = useRef<null | {
     mode: 'draw' | 'erase' | 'move' | 'lasso' | 'pan' | 'shape' | 'rotate' | 'resize'
     start: Vec
@@ -95,7 +103,7 @@ export default function SketchView({ projectId, drawingId, settings, onRenamed, 
     if (!canvas || !histRef.current) return
     const ctx = canvas.getContext('2d')
     if (!ctx) return
-    drawDrawing(ctx, histRef.current.present, viewRef.current, { selection: selected, draft, lasso })
+    drawDrawing(ctx, histRef.current.present, viewRef.current, { selection: selected, draft, lasso, excludeStudy: !includeStudy, images })
   }, [selected, draft, lasso])
 
   useEffect(() => {
@@ -198,7 +206,7 @@ export default function SketchView({ projectId, drawingId, settings, onRenamed, 
     return onCmd<{ type: 'export-png' }>('tres', () => {
       const h = histRef.current
       if (!h) return
-      void renderPng(h.present, 2).then((blob) => {
+      void renderPng(h.present, 2, true, !includeStudy, images).then((blob) => {
         const a = document.createElement('a')
         a.href = URL.createObjectURL(blob)
         a.download = `${h.present.name.replace(/\s+/g, '-').toLowerCase() || 'croquis'}.png`
@@ -394,6 +402,20 @@ export default function SketchView({ projectId, drawingId, settings, onRenamed, 
     setView({ zoom: z, ox: (wrap.clientWidth - h.present.w * z) / 2, oy: (wrap.clientHeight - h.present.h * z) / 2 })
   }
 
+  const useAsStudy = (mediaId: string): void => {
+    setHist((h) => {
+      if (!h) return h
+      let d = h.present
+      const studyId = uid()
+      d = commit(h, addLayer(d, studyId, 'Étude')).present
+      d = setStudyLayer(d, studyId, mediaId, 0.5)
+      const drawId = uid()
+      d = addLayer(d, drawId, 'Dessin')
+      return commit({ past: h.past, present: d, future: [] }, d)
+    })
+    notify('Calque d’étude ajouté — le dessin se fait sur le calque au-dessus')
+  }
+
   const commitText = (value: string): void => {
     if (textAt && value.trim() && histRef.current) {
       const h = histRef.current.present
@@ -450,6 +472,11 @@ export default function SketchView({ projectId, drawingId, settings, onRenamed, 
           ↷
         </button>
         <span className="tres-sep" />
+        {onClose && (
+          <button type="button" className="tres-mini" title="Retour à la planche" onClick={onClose}>
+            ← Planche
+          </button>
+        )}
         {onAddBoardAround && (
           <button type="button" className="tres-mini" title="Ajouter une planche autour de ce croquis" onClick={onAddBoardAround}>
             🗂️ Planche autour
@@ -489,6 +516,33 @@ export default function SketchView({ projectId, drawingId, settings, onRenamed, 
           )}
         </div>
         <aside className="tres-layers" aria-label="Calques">
+          {refs && refs.length > 0 && (
+            <div className="tres-refs">
+              <div className="tres-layers-head">
+                <strong>Références ({refs.length})</strong>
+                <button type="button" className="tres-mini" aria-expanded={refsOpen} aria-label={refsOpen ? 'Replier les références' : 'Déplier les références'} onClick={() => setRefsOpen(!refsOpen)}>
+                  {refsOpen ? '−' : '+'}
+                </button>
+              </div>
+              {refsOpen && (
+                <>
+                  <ul className="tres-layer-list">
+                    {refs.map((r) => (
+                      <li key={r.id}>
+                        <span className="tres-obj-row">{r.label}</span>
+                        {r.mediaId && (
+                          <button type="button" className="tres-mini" title="Utiliser comme calque d’étude (exclu de l’export par défaut)" onClick={() => useAsStudy(r.mediaId!)}>
+                            👁 Étude
+                          </button>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                  <textarea aria-label="Note de la piste" placeholder="Note propre à la piste…" value={refNote ?? ''} onChange={(e) => onRefNote?.(e.target.value)} />
+                </>
+              )}
+            </div>
+          )}
           <div className="tres-layers-head">
             <strong>Calques</strong>
             <button
@@ -528,6 +582,10 @@ export default function SketchView({ projectId, drawingId, settings, onRenamed, 
               </li>
             ))}
           </ul>
+          <label className="tres-field check">
+            <input type="checkbox" checked={includeStudy} onChange={(e) => setIncludeStudy(e.target.checked)} aria-label="Inclure les calques d’étude dans l’export" />
+            <span>Inclure les calques d’étude dans l’export</span>
+          </label>
           <div className="tres-sel-info">
             {selected.size > 0 ? (
               <>
