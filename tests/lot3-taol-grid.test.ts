@@ -119,7 +119,7 @@ describe('lot 3 — Taol : grille = un seul arrêt Tab, flèches, annonces SR, �
     div.remove()
   })
 
-  it('plage au clavier : Maj+flèches étend la sélection ; menus de ligne/colonne toujours accessibles', async () => {
+  it('plage au clavier : Maj+flèches étend la sélection ; en-têtes hors tabulation (menus via Maj+F10 / Ctrl+F10, cf. fix-taol-tab)', async () => {
     const { React, root, div, btn } = await renderApp()
     const wrap = div.querySelector('.tl-grid-wrap') as HTMLElement
     await React.act(async () => {
@@ -138,7 +138,8 @@ describe('lot 3 — Taol : grille = un seul arrêt Tab, flèches, annonces SR, �
     const rowMenu = btn('Menu ligne 3')
     expect(colMenu).toBeTruthy()
     expect(rowMenu).toBeTruthy()
-    expect(colMenu!.tabIndex).not.toBe(-1)
+    expect(colMenu!.tabIndex).toBe(-1)
+    expect(rowMenu!.tabIndex).toBe(-1)
     await React.act(async () => {
       root.unmount()
     })
