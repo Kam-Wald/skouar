@@ -1,0 +1,502 @@
+
+
+.kn-main .db {
+  width: 100%;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--panel);
+  padding: 0.75rem;
+}
+
+.kn-main .db-title {
+  width: 100%;
+  background: none;
+  border: none;
+  outline: none;
+  color: var(--text);
+  font-size: 1.15rem;
+  font-weight: 600;
+  padding: 0.25rem 0.25rem 0.5rem;
+}
+
+.kn-main .db-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  padding: 0.5rem 0;
+  border-top: 1px solid var(--border);
+}
+
+.kn-main .db-btn,
+.kn-main .db-select,
+.kn-main .db-input {
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text);
+  padding: 0.3rem 0.55rem;
+  font-size: 0.85rem;
+}
+
+.kn-main .db-btn:hover {
+  border-color: var(--accent);
+}
+
+.kn-main .db-scroll {
+  overflow-x: auto;
+}
+
+.kn-main .db-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.kn-main .db-table th {
+  text-align: left;
+  padding: 0.4rem 0.5rem;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+.kn-main .db-col-name {
+  background: none;
+  border: none;
+  outline: none;
+  color: var(--text);
+  font-weight: 600;
+  width: 8rem;
+}
+
+.kn-main .db-type {
+  color: var(--muted);
+  font-size: 0.72rem;
+  margin-left: 0.4rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.kn-main .db-col-del,
+.kn-main .db-row-del {
+  color: var(--muted);
+  border-radius: 6px;
+  padding: 0 4px;
+}
+
+.kn-main .db-col-del:hover,
+.kn-main .db-row-del:hover {
+  color: #f87171;
+}
+
+.kn-main .db-table td {
+  padding: 0.3rem 0.5rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.kn-main .db-cell-input {
+  width: 100%;
+  min-width: 7rem;
+  background: none;
+  border: none;
+  outline: none;
+  color: var(--text);
+  font: inherit;
+}
+
+.kn-main .db-empty {
+  color: var(--muted);
+  text-align: center;
+  padding: 1rem;
+}
+
+.kn-main .db-board {
+  display: flex;
+  gap: 0.75rem;
+  overflow-x: auto;
+  padding: 0.5rem 0;
+  align-items: flex-start;
+}
+
+.kn-main .db-board-col {
+  min-width: 220px;
+  flex: 1;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 0.5rem;
+}
+
+.kn-main .db-board-col-head {
+  font-weight: 600;
+  font-size: 0.85rem;
+  padding: 0.25rem 0.35rem 0.5rem;
+  display: flex;
+  justify-content: space-between;
+}
+
+.kn-main .db-count {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.kn-main .db-card {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.5rem 0.6rem;
+  margin-bottom: 0.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.kn-main .db-card-title {
+  font-weight: 500;
+  word-break: break-word;
+}
+
+.kn-main .db-gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 0.75rem;
+  padding: 0.5rem 0;
+}
+
+.kn-main .db-gallery-card {
+  margin-bottom: 0;
+}
+
+.kn-main .db-gallery-line {
+  font-size: 0.8rem;
+  color: var(--muted);
+  word-break: break-word;
+}
+
+.kn-main .db-gallery-k {
+  font-weight: 600;
+  color: var(--text);
+}
+
+.kn-main .db-cal-head {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 0;
+  text-transform: capitalize;
+}
+
+.kn-main .db-cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+}
+
+.kn-main .db-cal-dow {
+  color: var(--muted);
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  text-align: center;
+  padding: 0.25rem 0;
+}
+
+.kn-main .db-cal-day {
+  min-height: 84px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.25rem 0.35rem;
+  font-size: 0.78rem;
+  background: var(--panel);
+}
+
+.kn-main .db-cal-day.today {
+  border-color: var(--accent);
+}
+
+.kn-main .db-cal-num {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.kn-main .db-cal-ev {
+  margin-top: 2px;
+  background: var(--accent-soft);
+  border-radius: 6px;
+  padding: 1px 6px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.kn-main .db-cal-more {
+  color: var(--muted);
+  margin-top: 2px;
+}
+
+.kn-main .db-col-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  padding: 0.5rem;
+  margin-bottom: 0.5rem;
+  background: var(--panel-2);
+  border: 1px solid var(--accent);
+  border-radius: 10px;
+}
+
+.kn-main .db-list-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: baseline;
+  padding: 0.45rem 0.6rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.kn-main .db-list-props {
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.kn-main .db-timeline {
+  position: relative;
+  padding-left: 18px;
+}
+
+.kn-main .db-timeline::before {
+  content: '';
+  position: absolute;
+  left: 5px;
+  top: 6px;
+  bottom: 6px;
+  width: 2px;
+  background: var(--border);
+}
+
+.kn-main .db-tl-item {
+  position: relative;
+  padding: 0.4rem 0 0.4rem 0.75rem;
+}
+
+.kn-main .db-tl-dot {
+  position: absolute;
+  left: -17px;
+  top: 0.75rem;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.kn-main .db-tl-body {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: baseline;
+}
+
+.kn-main .db-tl-date {
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.kn-main .db-feed-row {
+  display: flex;
+  gap: 0.75rem;
+  padding: 0.55rem 0.25rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.kn-main .db-feed-date {
+  color: var(--muted);
+  font-size: 0.78rem;
+  white-space: nowrap;
+  min-width: 110px;
+}
+
+.kn-main .db-chart {
+  padding: 0.5rem 0;
+}
+
+.kn-main .db-chart-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-bottom: 0.4rem;
+}
+
+.kn-main .db-chart-label {
+  width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.85rem;
+}
+
+.kn-main .db-chart-bar-wrap {
+  flex: 1;
+  background: var(--panel-2);
+  border-radius: 6px;
+  height: 18px;
+  overflow: hidden;
+}
+
+.kn-main .db-chart-bar {
+  height: 100%;
+  background: var(--accent);
+  border-radius: 6px;
+  min-width: 2px;
+}
+
+.kn-main .db-chart-val {
+  width: 36px;
+  text-align: right;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.kn-main .db-board-col .db-card {
+  cursor: grab;
+}
+
+.kn-main .db-agg-cell {
+  border-top: 2px solid var(--border);
+  white-space: nowrap;
+}
+
+.kn-main .db-agg-cell .db-select {
+  font-size: 0.72rem;
+  padding: 2px 4px;
+}
+
+.kn-main .db-agg-val {
+  margin-left: 6px;
+  font-weight: 700;
+  font-size: 0.85rem;
+}
+
+.kn-main .db-readonly {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.kn-main .db-cell-select {
+  width: 100%;
+}
+
+.kn-main .db-multi-wrap {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+  position: relative;
+}
+
+.kn-main .db-multi-pop {
+  position: absolute;
+  z-index: 30;
+  top: 28px;
+  left: 0;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 180px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+}
+
+.kn-main .db-multi-opt {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 0.85rem;
+}
+
+.kn-main .db-map-wrap {
+  width: 100%;
+}
+
+.kn-main .db-map {
+  width: 100%;
+  height: 380px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+}
+
+.kn-main .db-gantt-grid {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.kn-main .db-gantt-head {
+  display: flex;
+  border-bottom: 1px solid var(--border);
+  background: var(--panel);
+}
+
+.kn-main .db-gantt-label-head {
+  width: 180px;
+  flex-shrink: 0;
+  border-right: 1px solid var(--border);
+}
+
+.kn-main .db-gantt-days {
+  flex: 1;
+  display: flex;
+}
+
+.kn-main .db-gantt-day {
+  flex: 1;
+  text-align: center;
+  font-size: 0.65rem;
+  color: var(--muted);
+  padding: 4px 0;
+  border-right: 1px solid var(--border);
+}
+
+.kn-main .db-gantt-day.today {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.kn-main .db-gantt-row {
+  display: flex;
+  border-bottom: 1px solid var(--border);
+  min-height: 34px;
+}
+
+.kn-main .db-gantt-label {
+  width: 180px;
+  flex-shrink: 0;
+  padding: 6px 8px;
+  font-size: 0.85rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  border-right: 1px solid var(--border);
+}
+
+.kn-main .db-gantt-track {
+  flex: 1;
+  position: relative;
+}
+
+.kn-main .db-gantt-bar {
+  position: absolute;
+  top: 7px;
+  height: 20px;
+  background: var(--accent);
+  border-radius: 6px;
+  opacity: 0.85;
+}
+
+.kn-main .db-type,
+.kn-main .db-agg-cell {
+  font-family: var(--font-mono);
+}

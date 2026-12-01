@@ -35,8 +35,8 @@ import { snapshotBeforeImport, exportBackup, importBackup, restoreSnapshot, list
 const APPS_WITH_DB = ['karneto', 'skrid', 'marge', 'skeud', 'kod', 'cockpit', 'taol', 'fichorama', 'racine', 'unvez', 'suricate']
 
 describe('sécurité des données (non-régression)', () => {
-  it('APP_DB_MAP : le nommage réel de la base de Karneto est « skouar » et chaque app à base est couverte', () => {
-    expect(APP_DB_MAP.karneto).toBe('skouar')
+  it('APP_DB_MAP : le nommage réel de la base de Karneto est « skouar-karneto » et chaque app à base est couverte', () => {
+    expect(APP_DB_MAP.karneto).toBe('skouar-karneto')
     for (const a of apps) {
       if (APPS_WITH_DB.includes(a.id)) expect(APP_DB_MAP[a.id], `app ${a.id}`).toBeTruthy()
     }

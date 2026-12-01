@@ -1,5 +1,5 @@
 import { type CSSProperties, type HTMLAttributes, type ReactNode, type Ref, type RefObject, useCallback, useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { apps } from '../apps/registry'
 import ThemeButton from './ThemeButton'
 import { SettingsDialog } from './Settings'
@@ -34,6 +34,7 @@ interface AppShellProps extends Omit<HTMLAttributes<HTMLDivElement>, 'children'>
   appId: string
   appName: string
   logo: string
+  onLeave?: () => Promise<boolean>
   sidebar?: ReactNode
   footExtra?: ReactNode
   beforeSidebar?: ReactNode
@@ -53,6 +54,7 @@ export default function AppShell({
   appId,
   appName,
   logo,
+  onLeave,
   sidebar,
   footExtra,
   beforeSidebar,
@@ -68,6 +70,16 @@ export default function AppShell({
   children,
   ...rest
 }: AppShellProps) {
+  const navigate = useNavigate()
+  const leave: React.MouseEventHandler<HTMLAnchorElement> | undefined = onLeave
+    ? (event) => {
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return
+        event.preventDefault()
+        void onLeave().then((ready) => {
+          if (ready) navigate('/')
+        })
+      }
+    : undefined
   const { sideW, setSideW } = useSidebarWidth()
   const [panel, setPanel] = useState<CmdPanel | null>(null)
   const [searchScopeId, setSearchScopeId] = useState('')
@@ -170,6 +182,7 @@ export default function AppShell({
           <nav className="cmdbar" aria-label="Commandes communes Skouar" data-pop="cmd">
             <Link
               to="/"
+              onClick={leave}
               className="cmd-btn"
               aria-label="Accueil Skouar"
               title="Accueil Skouar — retour au lanceur (les sauvegardes en attente sont enregistrées)"
@@ -346,11 +359,11 @@ export default function AppShell({
           {beforeSidebar}
           <aside className={`blocs-sidebar${sidebarClass ? ` ${sidebarClass}` : ''}`}>
             <div className="blocs-app-head">
-              <Link to="/" className="blocs-app-brand" title="Retour au launcher Skouar">
+              <Link to="/" onClick={leave} className="blocs-app-brand" title="Retour au launcher Skouar">
                 <img className="blocs-app-logo" src={logo} alt={appName} />
                 <span className="blocs-app-name">{appName}</span>
               </Link>
-              <Link to="/" className="blocs-back" title="Retour au launcher">
+              <Link to="/" onClick={leave} className="blocs-back" title="Retour au launcher">
                 ←
               </Link>
             </div>

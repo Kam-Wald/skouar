@@ -38,8 +38,8 @@ describe('Launcher (smoke jsdom)', () => {
     const soon = div.querySelectorAll('.app-tile.soon').length
     expect(soon).toBe(3)
     const wip = div.querySelectorAll('.app-tile.wip').length
-    expect(wip).toBe(1)
-    expect(div.textContent).toContain('En chantier')
+    expect(wip).toBe(0)
+    expect(div.querySelector('a[data-app-id="karneto"]')?.getAttribute('href')).toBe('/app/karneto')
     const unvezTile = div.querySelector('.app-tile[data-app-id="unvez"]') as HTMLElement
     expect(unvezTile.classList.contains('wip')).toBe(false)
     expect(unvezTile.classList.contains('soon')).toBe(false)

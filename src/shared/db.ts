@@ -190,7 +190,7 @@ export async function isDatabasePresent(name: string): Promise<boolean> {
 }
 
 export const APP_DB_MAP: Record<string, string> = {
-  karneto: 'skouar',
+  karneto: 'skouar-karneto',
   skrid: 'skouar-skrid',
   marge: 'skouar-marge',
   skeud: 'skouar-skeud',
