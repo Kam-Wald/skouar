@@ -4,6 +4,8 @@ import { comboOf } from './keymap'
 export interface KodOverlay {
   kind: 'find' | 'gfind' | 'files' | 'symbols' | 'commands' | 'goto' | 'probs' | 'hist' | 'git' | 'snips' | 'templates' | 'stats'
   replace?: boolean
+  /** requête initiale (barre commune 🔍) propagée à la barre de recherche */
+  q?: string
 }
 
 // Raccourcis globaux d'ouverture des overlays (recherche, quick-open, palette, onglet fermé…)

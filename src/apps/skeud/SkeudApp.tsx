@@ -5,6 +5,7 @@ import { notify } from '../../shared/notify'
 import { useDismiss } from '../../shared/useDismiss'
 import { snapshotBeforeImport } from '../../shared/backup'
 import { apps } from '../registry'
+import type { AppCommands, CmdHelpSection } from '../../shared/cmdbar'
 import { DEFAULT_EDIT, EXPORT_FORMATS, FILTER_PRESETS, MONTAGE_LAYOUTS, batchName, batchZipName, fmtBytes, montageFileName, normalizeEdit, type EditState } from './logic'
 import {
   MAX_IMPORT_BYTES,
@@ -571,19 +572,48 @@ export default function SkeudApp(): JSX.Element {
     </div>
   )
 
+  const helpSections: CmdHelpSection[] = [
+    {
+      title: 'Bibliothèque & éditeur',
+      items: [
+        { keys: 'Ctrl+V', label: 'coller une image du presse-papiers' },
+        { keys: 'Glisser-déposer', label: 'importe où dans la fenêtre' },
+        { keys: 'Ctrl+Z / Ctrl+Y', label: 'annuler / rétablir dans l’éditeur' },
+        { keys: 'Ctrl+S', label: 'enregistrer l’image éditée (original conservé)' },
+        { keys: '+ / −', label: 'zoom dans l’éditeur' },
+        { keys: 'Échap', label: 'ferme les popovers' }
+      ]
+    }
+  ]
+
+  // Commandes réelles de la barre commune (lot 6) : recherche bibliothèque, export lot, sauvegarde ZIP
+  const commands: AppCommands = {
+    search: [
+      { id: 'lib', label: 'Dans la bibliothèque (par nom)', placeholder: 'Nom d’image…', run: (q) => setQuery(q) }
+    ],
+    exports:
+      sel.size >= 2
+        ? [{ id: 'lot', label: `Exporter le lot sélectionné (${sel.size} images, ZIP)`, hint: batchZipName(sel.size), run: () => void doBatch() }]
+        : [],
+    backups: [{ id: 'zip', label: 'Exporter la bibliothèque (ZIP restaurable)', hint: 'skeud-bibliothèque-*.zip', run: () => void doExportZip() }],
+    help: helpSections
+  }
+
   if (!ready) return <AppSkeleton />
 
   return (
-    <AppShell appId="skeud" appName={meta.name} logo={meta.logo ?? ''} sidebar={sidebar} sidebarClass="sk-sidebar" mainClass="sk-main">
+    <AppShell appId="skeud" appName={meta.name} logo={meta.logo ?? ''} sidebar={sidebar} sidebarClass="sk-sidebar" mainClass="sk-main" commands={commands}>
       {toast && <div className="sk-toast" role="status">{toast}</div>}
       {dragOver && <div className="sk-drop-hint">Dépose tes images ici 🖼</div>}
       {helpOpen && (
         <div className="sk-pop" data-pop="skhelp" role="dialog" aria-label="Aide-mémoire des raccourcis">
           <h3 className="sk-pop-title">Raccourcis</h3>
           <ul className="sk-help">
-            <li><b>Ctrl+V</b> : coller une image du presse-papiers</li>
-            <li><b>Glisser-déposer</b> : n’importe où dans la fenêtre</li>
-            <li><b>Échap</b> : ferme les popovers</li>
+            {helpSections.flatMap((sec) => sec.items).map((it) => (
+              <li key={it.keys}>
+                <b>{it.keys}</b> : {it.label}
+              </li>
+            ))}
           </ul>
         </div>
       )}

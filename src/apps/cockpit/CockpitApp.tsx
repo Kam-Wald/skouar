@@ -5,6 +5,7 @@ import AppShell, { AppSkeleton } from '../../shared/AppShell'
 import { notify } from '../../shared/notify'
 import { useDismiss } from '../../shared/useDismiss'
 import { snapshotBeforeImport } from '../../shared/backup'
+import type { AppCommands } from '../../shared/cmdbar'
 import { dayKey, focusByDay, fuzzyRank, lastDays, moveTask as logicMoveTask, spawnRecurring, weekStartOf, WIP_LIMIT, wipExceeded } from './logic'
 import { notifyOS } from './fx'
 import {
@@ -688,6 +689,31 @@ export default function CockpitApp(): JSX.Element {
     </div>
   )
 
+  // Commandes réelles de la barre commune (lot 6) : la palette sert de recherche, sauvegarde JSON
+  const commands: AppCommands = {
+    search: [
+      {
+        id: 'pal',
+        label: 'Rechercher une commande ou une vue (palette)',
+        placeholder: 'Commande, vue…',
+        run: (q) => {
+          setPalOpen(true)
+          setPalQ(q)
+          setPalIdx(0)
+        }
+      }
+    ],
+    backups: [
+      {
+        id: 'json',
+        label: 'Exporter les données Cockpit (JSON restaurable)',
+        hint: `cockpit-sauvegarde-*.json`,
+        run: () => void exportData()
+      }
+    ],
+    help: [{ title: 'Cockpit', items: SHORTCUTS }]
+  }
+
   if (loading) return <AppSkeleton />
 
   return (
@@ -697,6 +723,7 @@ export default function CockpitApp(): JSX.Element {
       logo={`${import.meta.env.BASE_URL}app-icons/cockpit.svg`}
       sidebar={sidebar}
       mainClass="blocs-main ck-main"
+      commands={commands}
     >
       <div className="ck-view">
         <header className="ck-view-head">

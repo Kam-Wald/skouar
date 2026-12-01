@@ -19,6 +19,7 @@ import { mergeSnippets, parseSnippets, serializeSnippets, type KodSnippet } from
 import { expandTemplate, type KodTemplate } from './templates'
 import { DEFAULT_KEYMAP, kmOf } from './keymap'
 import { useOverlayKeys, type KodOverlay } from './useOverlayKeys'
+import type { AppCommands } from '../../shared/cmdbar'
 import SettingsPanel from './SettingsPanel'
 import { previewKindOf, renderMd, renderPreview } from './preview'
 import { projectStats } from './stats'
@@ -1123,12 +1124,47 @@ export default function KodApp() {
     <p className="kd-side-label">Projets</p>
   )
 
+  // Commandes réelles de la barre commune (lot 6) : recherche fichier/projet, sauvegarde ZIP du projet
+  const pname = projects.find((p) => p.id === projectId)?.name ?? 'projet'
+  const commands: AppCommands = {
+    search: projectId
+      ? [
+          ...(activeNode
+            ? [{ id: 'file', label: `Dans le fichier « ${activeNode.name} »`, placeholder: 'Rechercher dans le fichier…', run: (q: string) => setOverlay((o) => (o?.kind === 'find' ? { ...o, q } : { kind: 'find', q })) }]
+            : []),
+          { id: 'project', label: `Dans tout le projet « ${pname} »`, placeholder: 'Rechercher dans tous les fichiers…', run: (q: string) => setOverlay((o) => (o?.kind === 'gfind' ? { ...o, q } : { kind: 'gfind', q })) }
+        ]
+      : [],
+    backups: projectId
+      ? [{ id: 'zip', label: `Exporter le projet « ${pname} » (ZIP restaurable)`, hint: `${safeFileName(pname)}.zip`, run: () => void onExportZip() }]
+      : [],
+    help: [
+      {
+        title: 'Kod',
+        items: [
+          { keys: 'Ctrl+S', label: 'enregistrer le fichier' },
+          { keys: 'Ctrl+F / Ctrl+H', label: 'rechercher / remplacer dans le fichier' },
+          { keys: 'Ctrl+Maj+F', label: 'rechercher dans tout le projet' },
+          { keys: 'Ctrl+P / Ctrl+K / Ctrl+G', label: 'aller au fichier / palette / ligne' },
+          { keys: 'Ctrl+Maj+T', label: 'rouvrir l’onglet fermé' },
+          { keys: 'Ctrl+D / Ctrl+Maj+L', label: 'dupliquer l’occurrence / toutes les occurrences' },
+          { keys: 'Ctrl+/ / Ctrl+Maj+D', label: 'commenter / dupliquer la ligne' },
+          { keys: 'Alt+↑ / ↓', label: 'déplacer la ligne' },
+          { keys: 'Ctrl+F12', label: 'aller à la définition' },
+          { keys: 'Échap', label: 'ferme les popovers' }
+        ]
+      }
+    ]
+  }
+
   return (
     <AppShell
       appId="kod"
       appName="Kod"
       logo={app.logo!}
       hideChrome={!!ui?.focus}
+      commands={commands}
+      nativeFind
       sidebar={ui?.focus ? undefined : sidebar}
       mainClass="blocs-main kd-main"
       settingsPanel={
@@ -1179,6 +1215,7 @@ export default function KodApp() {
         <FindBar
           content={activeContent()}
           initialReplace={!!overlay.replace}
+          initialQ={overlay.q}
           onClose={() => setOverlay(null)}
           onSelect={onFindSelect}
           onReplaceOne={onReplaceOne}
@@ -1189,6 +1226,7 @@ export default function KodApp() {
         <ProjectFind
           nodes={nodes.filter((n) => !n.deleted)}
           tree={tree}
+          initialQ={overlay.q}
           getContent={(id) => bufs[id]?.content ?? nodes.find((n) => n.id === id)?.content ?? ''}
           onClose={() => setOverlay(null)}
           onOpenAt={(id, line) => {

@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { KOD_TEMPLATES, templateGroups, type KodTemplate } from './templates'
 import type { KodSnippet } from './snippets'
 import type { ProjectStats } from './stats'
@@ -10,6 +10,7 @@ import type { KodNode } from './store'
 export interface FindBarProps {
   content: string
   initialReplace: boolean
+  initialQ?: string
   onClose: () => void
   onSelect: (m: Match) => void
   onReplaceOne: (m: Match, repl: string, q: string, opts: FindOpts) => void
@@ -17,7 +18,10 @@ export interface FindBarProps {
 }
 
 export function FindBar(props: FindBarProps): JSX.Element {
-  const [q, setQ] = useState('')
+  const [q, setQ] = useState(props.initialQ ?? '')
+  useEffect(() => {
+    if (props.initialQ !== undefined) setQ(props.initialQ)
+  }, [props.initialQ])
   const [repl, setRepl] = useState('')
   const [regex, setRegex] = useState(false)
   const [cs, setCs] = useState(false)
@@ -109,13 +113,17 @@ export interface ProjectFindProps {
   nodes: KodNode[]
   tree: TreeNode[]
   getContent: (id: string) => string
+  initialQ?: string
   onClose: () => void
   onOpenAt: (nodeId: string, line: number) => void
   onReplaceAll: (query: string, repl: string, opts: FindOpts) => { count: number; files: number }
 }
 
 export function ProjectFind(props: ProjectFindProps): JSX.Element {
-  const [q, setQ] = useState('')
+  const [q, setQ] = useState(props.initialQ ?? '')
+  useEffect(() => {
+    if (props.initialQ !== undefined) setQ(props.initialQ)
+  }, [props.initialQ])
   const [repl, setRepl] = useState('')
   const [regex, setRegex] = useState(false)
   const [cs, setCs] = useState(false)

@@ -1,5 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { notify } from '../../shared/notify'
+import { onCmd } from '../../shared/cmdbar'
 import { fmtDay, fmtTime, summarize } from './events'
 import { deleteEvent, saveEvent, TRACKER_LABELS, type EventType, type HealthEvent } from './store'
 import CalendarMonth from './CalendarMonth'
@@ -18,6 +19,13 @@ const toDateInput = (ts: number): string => {
 export default function JournalView({ events, onChanged }: Props): JSX.Element {
   const [types, setTypes] = useState<EventType[]>([])
   const [q, setQ] = useState('')
+  useEffect(
+    () =>
+      onCmd<{ type: string; q?: string }>('racine', (d) => {
+        if (d.type === 'search' && typeof d.q === 'string') setQ(d.q)
+      }),
+    []
+  )
   const [mode, setMode] = useState<'list' | 'cal'>('list')
   const [editing, setEditing] = useState<HealthEvent | null>(null)
   const [editDate, setEditDate] = useState('')

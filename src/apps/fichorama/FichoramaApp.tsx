@@ -11,6 +11,8 @@ import SheetView, { SheetCard } from './SheetView'
 import { countSheetsOf, deleteCategory, saveCategory } from './categories'
 import { addNote, avgNote, deleteSheet, fmtAvg, makeSheet, querySheets, saveSheet, searchSheets, type SheetFilter, type SortKey } from './sheets'
 import { categoryStats, listCategories, listSheets, seedDefaultCategories, type Category, type Sheet, type SheetValues } from './store'
+import { backupFileName, exportData } from './io'
+import type { AppCommands } from '../../shared/cmdbar'
 
 const app = apps.find((a) => a.id === 'fichorama')!
 
@@ -210,12 +212,58 @@ export default function FichoramaApp() {
   const allStats = { count: sheets.length, avg: avgNote(sheets) }
   const homeResults = homeQ.trim() ? searchSheets(sheets, homeQ) : null
 
+  // Commandes réelles de la barre commune (lot 6) : recherche de fiches + sauvegarde JSON
+  const doBackup = async (): Promise<void> => {
+    try {
+      const json = await exportData(categories, sheets)
+      const blob = new Blob([json], { type: 'application/json' })
+      if (typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
+        const a = document.createElement('a')
+        a.href = URL.createObjectURL(blob)
+        a.download = backupFileName()
+        a.click()
+        setTimeout(() => URL.revokeObjectURL(a.href), 4000)
+      }
+      notify('Sauvegarde JSON exportée 💾')
+    } catch {
+      notify('Export impossible')
+    }
+  }
+  const commands: AppCommands = {
+    search:
+      view.kind === 'home'
+        ? [{ id: 'home', label: 'Recherche globale (toutes les fiches)', placeholder: 'Titre, commentaire…', run: (q) => setHomeQ(q) }]
+        : [
+            {
+              id: 'list',
+              label: view.kind === 'sheet' ? 'Dans la vue « Toutes les fiches »' : 'Dans les fiches affichées',
+              placeholder: 'Titre, commentaire…',
+              run: (q) => {
+                if (view.kind === 'sheet') setView({ kind: 'all' })
+                setQ(q)
+              }
+            }
+          ],
+    backups: [{ id: 'json', label: 'Exporter mes données Fichorama (JSON restaurable)', hint: backupFileName(), run: () => void doBackup() }],
+    help: [
+      {
+        title: 'Fichorama',
+        items: [
+          { keys: 'Ctrl+F', label: 'rechercher une fiche (titre, commentaire)' },
+          { keys: 'Échap', label: 'ferme les popovers' },
+          { keys: '★', label: 'favori sur une fiche' }
+        ]
+      }
+    ]
+  }
+
   return (
     <AppShell
       appId="fichorama"
       appName="Fichorama"
       logo={app.logo!}
       sidebar={sidebar}
+      commands={commands}
       settingsPanel={<SettingsPanel categories={categories} sheets={sheets} onReload={reload} />}
     >
       {view.kind === 'sheet' && sheet && sheetCat ? (
