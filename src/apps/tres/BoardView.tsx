@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { notify } from '../../shared/notify'
 import { uid } from '../../shared/db'
-import type { Board, BoardItem, Drawing, FrameItem, NoteItem, RefCardItem, SwatchItem, Vec } from './model'
+import type { Board, BoardItem, Drawing, FrameItem, ImageItem, NoteItem, RefCardItem, SwatchItem, Vec } from './model'
+import { sampleImageColor, shadeVariant } from './colors'
 import { newBoard, newDrawing, BOARD_TEMPLATES } from './model'
 import {
   addItem,
@@ -64,6 +65,7 @@ export default function BoardView({ projectId, boardId, settings, onSettings, re
   const [editingPiste, setEditingPiste] = useState<Piste | null>(null)
   const [pistes, setPistes] = useState<Piste[]>([])
   const [panel, setPanel] = useState<'objects' | 'props'>('objects')
+  const [pickFor, setPickFor] = useState<string | null>(null)
   const dragRef = useRef<DragState | null>(null)
   const boardRef = useRef<Board | null>(null)
   boardRef.current = board
@@ -261,6 +263,30 @@ export default function BoardView({ projectId, boardId, settings, onSettings, re
     }
     if (readOnly) return
     const hit = topItemAt(b, p)
+    if (pickFor) {
+      if (hit && hit.kind === 'image') {
+        const img = images.get((hit as ImageItem).mediaId)
+        if (!img) {
+          notify('Image pas encore chargée — réessaie dans un instant')
+          return
+        }
+        const nx = Math.max(0, Math.min(1, (p.x - hit.x) / hit.w))
+        const ny = Math.max(0, Math.min(1, (p.y - hit.y) / hit.h))
+        const { hex, alpha } = sampleImageColor(img, nx, ny)
+        const sw = b.items.find((i) => i.id === pickFor) as SwatchItem | undefined
+        if (sw) {
+          const sources = [...(sw.colorSources ?? sw.colors.map(() => null))]
+          sources.push({ mediaId: (hit as ImageItem).mediaId, x: nx, y: ny })
+          apply(updateItem(b, sw.id, { colors: [...sw.colors, hex], colorSources: sources } as Partial<BoardItem>))
+          notify(alpha < 255 ? `Couleur prélevée ${hex} (pixel semi-transparent, aplatie sur blanc)` : `Couleur prélevée ${hex}`)
+        }
+        setPickFor(null)
+      } else if (hit && hit.kind === 'swatch' && hit.id === pickFor) {
+        // clic sur le nuancier lui-même : annule le prélèvement
+        setPickFor(null)
+      }
+      return
+    }
     if (hit && !hit.locked) {
       let sel = selRef.current
       if (!sel.has(hit.id)) {
@@ -488,6 +514,15 @@ export default function BoardView({ projectId, boardId, settings, onSettings, re
   const selItems = board.items.filter((it) => selected.has(it.id))
   const selOne = selItems.length === 1 ? selItems[0] : null
 
+  const addVariant = (sw: SwatchItem, hex: string, dir: 'lighter' | 'darker'): void => {
+    const v = shadeVariant(hex, dir)
+    const b = boardRef.current
+    if (!b) return
+    const sources = [...(sw.colorSources ?? sw.colors.map(() => null))]
+    sources.push(null)
+    apply(updateItem(b, sw.id, { colors: [...sw.colors, v], colorSources: sources } as Partial<BoardItem>))
+  }
+
   return (
     <section className="tres-view">
       {readOnly && <p className="tres-readonly" role="status">Lecture seule — ce projet est en cours d'édition dans un autre onglet.</p>}
@@ -636,6 +671,61 @@ export default function BoardView({ projectId, boardId, settings, onSettings, re
                   <input aria-label="URL de la référence" placeholder="https://… (ouverte uniquement sur demande explicite)" value={selOne.url} onChange={(e) => apply(updateItem(board, selOne.id, { url: e.target.value } as Partial<BoardItem>))} />
                   <input aria-label="Tags (séparés par des virgules)" value={selOne.tags.join(', ')} onChange={(e) => apply(updateItem(board, selOne.id, { tags: e.target.value.split(',').map((t) => t.trim()).filter(Boolean) } as Partial<BoardItem>))} />
                 </>
+              )}
+              {selOne.kind === 'swatch' && (
+                <div className="tres-swatch">
+                  <div className="tres-swatch-actions">
+                    <button
+                      type="button"
+                      className={`tres-mini${pickFor === selOne.id ? ' active' : ''}`}
+                      disabled={readOnly || (pickFor !== null && pickFor !== selOne.id) || !board.items.some((i) => i.kind === 'image')}
+                      onClick={() => setPickFor(pickFor === selOne.id ? null : selOne.id)}
+                    >
+                      {pickFor === selOne.id ? '… clique une image pour prélever' : '💉 Ajouter la couleur prélevée'}
+                    </button>
+                    {pickFor === selOne.id && (
+                      <button type="button" className="tres-mini" onClick={() => setPickFor(null)}>
+                        Annuler
+                      </button>
+                    )}
+                  </div>
+                  <ul className="tres-swatch-list" aria-label="Couleurs du nuancier">
+                    {selOne.colors.map((c, i) => {
+                      const src = selOne.colorSources?.[i] ?? null
+                      return (
+                        <li key={`${c}-${i}`}>
+                          <span className="tres-chip" style={{ background: c }} aria-hidden="true" />
+                          <code>{c}</code>
+                          {src && (
+                            <button
+                              type="button"
+                              className="tres-mini"
+                              aria-label={`Voir la source de ${c}`}
+                              onClick={() => {
+                                const it = board.items.find((x) => x.kind === 'image' && (x as ImageItem).mediaId === src.mediaId)
+                                if (it) {
+                                  setSelected(new Set([it.id]))
+                                  setPanel('objects')
+                                  notify('Source : image sélectionnée sur la planche')
+                                } else {
+                                  notify('Image source retirée de la planche — la pastille reste utilisable')
+                                }
+                              }}
+                            >
+                              Voir la source
+                            </button>
+                          )}
+                          <button type="button" className="tres-mini" disabled={readOnly} aria-label={`Variante plus claire de ${c}`} onClick={() => addVariant(selOne, c, 'lighter')}>
+                            Plus claire
+                          </button>
+                          <button type="button" className="tres-mini" disabled={readOnly} aria-label={`Variante plus sombre de ${c}`} onClick={() => addVariant(selOne, c, 'darker')}>
+                            Plus sombre
+                          </button>
+                        </li>
+                      )
+                    })}
+                  </ul>
+                </div>
               )}
             </div>
           )}

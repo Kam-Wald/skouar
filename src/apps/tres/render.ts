@@ -1,5 +1,6 @@
 import type { Board, BoardItem, Drawing, TresObject, Vec } from './model'
 import { objectBounds, strokeWidthAt } from './engine'
+import { strokeOutline } from './freehand'
 import { visibleObjects, type FrameItem } from './model'
 
 export interface ViewTransform {
@@ -84,9 +85,6 @@ export function drawObject(ctx: CanvasRenderingContext2D, o: TresObject, selecte
 function drawStroke(ctx: CanvasRenderingContext2D, o: import('./model').StrokeObject): void {
   const pts = o.points
   if (!pts.length) return
-  ctx.strokeStyle = o.color
-  ctx.lineCap = 'round'
-  ctx.lineJoin = 'round'
   if (pts.length === 1) {
     ctx.fillStyle = o.color
     ctx.beginPath()
@@ -94,15 +92,14 @@ function drawStroke(ctx: CanvasRenderingContext2D, o: import('./model').StrokeOb
     ctx.fill()
     return
   }
-  for (let i = 1; i < pts.length; i++) {
-    const a = pts[i - 1]
-    const b = pts[i]
-    ctx.lineWidth = (strokeWidthAt(o, i - 1) + strokeWidthAt(o, i)) / 2
-    ctx.beginPath()
-    ctx.moveTo(a.x, a.y)
-    ctx.lineTo(b.x, b.y)
-    ctx.stroke()
-  }
+  const outline = strokeOutline(pts, o.width)
+  if (!outline.length) return
+  ctx.fillStyle = o.color
+  ctx.beginPath()
+  ctx.moveTo(outline[0].x, outline[0].y)
+  for (let i = 1; i < outline.length; i++) ctx.lineTo(outline[i].x, outline[i].y)
+  ctx.closePath()
+  ctx.fill()
 }
 
 function drawShape(ctx: CanvasRenderingContext2D, o: import('./model').ShapeObject): void {
