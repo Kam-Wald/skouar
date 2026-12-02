@@ -323,6 +323,7 @@ export default function LauncherHome() {
                     aria-checked={bgId === item.id}
                     className={`bg-dot${bgId === item.id ? ' on' : ''}${item.kind === 'lively' ? ' lively' : ''}`}
                     style={{ background: presetSwatch(item.id, mode) }}
+                    title={item.name}
                     onClick={() => chooseBackground(item.id)}
                   >
                     <span className="bg-dot-name">{item.name}</span>
