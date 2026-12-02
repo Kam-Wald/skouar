@@ -156,9 +156,18 @@ export interface RefCardItem extends BoardItemBase {
   url: string
 }
 
+export interface ColorSource {
+  mediaId: string
+  /** position prélevée dans l'image, normalisée 0..1 */
+  x: number
+  y: number
+}
+
 export interface SwatchItem extends BoardItemBase {
   kind: 'swatch'
   colors: string[]
+  /** source de chaque couleur (parallèle à colors) — la pastille reste utilisable si la source est supprimée */
+  colorSources?: (ColorSource | null)[]
 }
 
 export interface FrameItem extends BoardItemBase {

@@ -100,3 +100,10 @@
 .tres-sel-info textarea{ width:100%; min-height:60px; background:var(--panel-2); border:1px solid var(--border); color:var(--text); border-radius:8px; padding:6px; font-size:12px; }
 .tres-sel-info input[type='text'], .tres-sel-info input:not([type]){ width:100%; background:var(--panel-2); border:1px solid var(--border); color:var(--text); border-radius:8px; padding:5px 8px; font-size:12px; }
 >>>>>>> vibe/tres-tr2-27cd24
+
+.tres-swatch{ display:flex; flex-direction:column; gap:8px; margin-top:8px; }
+.tres-swatch-actions{ display:flex; flex-wrap:wrap; gap:6px; }
+.tres-swatch-list{ list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:6px; max-height:220px; overflow-y:auto; }
+.tres-swatch-list li{ display:flex; align-items:center; gap:6px; flex-wrap:wrap; font-size:11px; }
+.tres-chip{ width:18px; height:18px; border-radius:6px; border:1px solid var(--border); flex:none; }
+.tres-swatch-list code{ font-family:var(--font-mono); font-size:11px; }

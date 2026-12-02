@@ -177,7 +177,7 @@ describe('Tres — TR3 pistes et calques d’étude (pur)', () => {
 })
 
 describe('Tres — TR4 exports et paquet projet (pur)', () => {
-  it('SVG : géométries vectorielles, trait à pression en segments, texte avec accents', async () => {
+  it('SVG : géométries vectorielles, trait à pression en contour (path), texte avec accents', async () => {
     const { drawingToSvg } = await import('../src/apps/tres/export')
     const { newDrawing } = await import('../src/apps/tres/model')
     const { addObject, newStroke, newShape, newText } = await import('../src/apps/tres/engine')
@@ -187,7 +187,8 @@ describe('Tres — TR4 exports et paquet projet (pur)', () => {
     d = addObject(d, newText('t', 'l1', 5, 60, 'Héllo & <monde>', 18, '#123456'))
     const svg = drawingToSvg(d)
     expect(svg).toContain('<svg')
-    expect(svg).toContain('stroke="#ff0000"')
+    expect(svg).toContain('fill="#ff0000"')
+    expect(svg).toContain('<path')
     expect(svg).toContain('<rect')
     expect(svg).toContain('Héllo &amp; &lt;monde&gt;')
     expect(svg).toContain('<text')

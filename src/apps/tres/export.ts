@@ -1,6 +1,7 @@
 import type { Board, Drawing, Piste } from './model'
 import { visibleObjects } from './model'
 import { strokeWidthAt } from './engine'
+import { strokeOutline } from './freehand'
 import { blobToU8, zipFiles, unzipFiles, entryText } from '../../shared/zip'
 import { uid } from '../../shared/db'
 
@@ -23,11 +24,10 @@ export function drawingToSvg(d: Drawing, excludeStudy = true): string {
         if (pts.length === 1) {
           parts.push(`<circle cx="${pts[0].x}" cy="${pts[0].y}" r="${strokeWidthAt(o, 0) / 2}" fill="${o.color}" fill-opacity="${o.opacity}"/>`)
         } else {
-          for (let i = 1; i < pts.length; i++) {
-            const a = pts[i - 1]
-            const b = pts[i]
-            const w = (strokeWidthAt(o, i - 1) + strokeWidthAt(o, i)) / 2
-            parts.push(`<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="${o.color}" stroke-width="${w}" stroke-linecap="round" stroke-opacity="${o.opacity}"/>`)
+          const outline = strokeOutline(pts, o.width)
+          if (outline.length) {
+            const d = outline.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(2)},${p.y.toFixed(2)}`).join(' ') + ' Z'
+            parts.push(`<path d="${d}" fill="${o.color}" fill-opacity="${o.opacity}"/>`)
           }
         }
       } else if (o.kind === 'shape') {
