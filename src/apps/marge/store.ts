@@ -69,8 +69,25 @@ export const db = createAppDb('skouar-marge', [
       folders: 'id, name',
       signatures: 'id, name'
     }
+  },
+  {
+    version: 2,
+    stores: {
+      ocr: 'id, docId, page'
+    }
   }
 ])
+
+export interface MargeOcrRow {
+  id: string
+  docId: string
+  page: number
+  text: string
+  /** signature du document au moment de la reconnaissance — invalide si le doc change */
+  docSig: string
+  at: number
+  inGlobalSearch: boolean
+}
 
 type MargeDocRow = Omit<MargeDoc, 'data'> & { data: ArrayBuffer }
 
@@ -83,6 +100,25 @@ export const annotsT = db.table<MargeAnnot, string>('annots')
 export const pageNotesT = db.table<MargePageNote, string>('pageNotes')
 export const foldersT = db.table<MargeFolder, string>('folders')
 export const signaturesT = db.table<MargeSignature, string>('signatures')
+export const ocrT = db.table<MargeOcrRow, string>('ocr')
+
+export async function listOcrOf(docId: string): Promise<MargeOcrRow[]> {
+  return ocrT.where('docId').equals(docId).toArray()
+}
+
+export async function saveOcrRows(rows: MargeOcrRow[]): Promise<void> {
+  if (rows.length) await ocrT.bulkPut(rows)
+}
+
+export async function deleteOcrOf(docId: string): Promise<void> {
+  const rows = await listOcrOf(docId)
+  if (rows.length) await ocrT.bulkDelete(rows.map((r) => r.id))
+}
+
+export async function setOcrGlobalSearch(docId: string, inGlobalSearch: boolean): Promise<void> {
+  const rows = await listOcrOf(docId)
+  await ocrT.bulkPut(rows.map((r) => ({ ...r, inGlobalSearch })))
+}
 
 export async function listDocs(): Promise<MargeDoc[]> {
   return (await docsT.orderBy('updatedAt').reverse().toArray()).map(toDoc)

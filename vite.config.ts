@@ -34,6 +34,15 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,mjs,css,html,svg,png,bcmap,pfb,ttf,woff,woff2}'],
+        // ressources OCR : servies à la demande (préparation hors ligne explicite), jamais dans le précache de base
+        globIgnores: ['**/ocr/**'],
+        runtimeCaching: [
+          {
+            urlPattern: /\/ocr\//,
+            handler: 'CacheFirst',
+            options: { cacheName: 'skouar-ocr', expiration: { maxEntries: 16, maxAgeSeconds: 60 * 60 * 24 * 30 } }
+          }
+        ],
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024
       }
     })
