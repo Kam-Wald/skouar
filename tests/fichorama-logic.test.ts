@@ -37,8 +37,8 @@ describe('fichorama — règles de données (CDC 2.A / 9)', () => {
       { categoryId: 'c1', note: 6 },
       { categoryId: 'c2', note: 10 }
     ] as Sheet[]
-    expect(categoryStats(sheets, 'c1')).toEqual({ count: 2, avg: 7 })
-    expect(categoryStats(sheets, 'c2')).toEqual({ count: 1, avg: 10 })
-    expect(categoryStats(sheets, 'c3')).toEqual({ count: 0, avg: null })
+    expect(categoryStats(sheets, 'c1')).toEqual({ count: 2, avg: 7, todo: 0 })
+    expect(categoryStats(sheets, 'c2')).toEqual({ count: 1, avg: 10, todo: 0 })
+    expect(categoryStats(sheets, 'c3')).toEqual({ count: 0, avg: null, todo: 0 })
   })
 })

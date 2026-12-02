@@ -3,7 +3,7 @@ import { defaultCatStyle } from './catStyle'
 
 export function withCatDefaults(c: Category): Category {
   const d = defaultCatStyle(c.id || c.name)
-  return { ...c, icon: c.icon || d.icon, color: c.color || d.color }
+  return { ...c, icon: c.icon || d.icon, color: c.color || d.color, todoLabel: c.todoLabel || 'À faire', doneLabel: c.doneLabel || 'Fait' }
 }
 import { db, type Category, type FieldDef, type FieldType, type Sheet } from './store'
 

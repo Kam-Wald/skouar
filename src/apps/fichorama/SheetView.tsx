@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { fmtDate, fmtNote, imageUrl } from './sheets'
+import { fmtDate, fmtNote, imageUrl, statusLabels, statusOf, toggleSheetStatus } from './sheets'
 import type { Category, Sheet } from './store'
 
 export function fieldDisplay(cat: Category, s: Sheet, fid: string): string {
@@ -13,17 +13,30 @@ export function fieldDisplay(cat: Category, s: Sheet, fid: string): string {
   return String(v)
 }
 
-export function SheetCard({ s, onOpen }: { s: Sheet; onOpen: () => void }): JSX.Element {
+export function SheetCard({ s, cat, onOpen, onToggleStatus }: { s: Sheet; cat: Category; onOpen: () => void; onToggleStatus: (s: Sheet) => void }): JSX.Element {
   const img = imageUrl(s.image)
+  const todo = statusOf(s) === 'todo'
+  const labels = statusLabels(cat)
   return (
-    <button type="button" className="fi-sheet-card" onClick={onOpen}>
-      {img && <img className="fi-sheet-img" src={img} alt="" />}
-      <strong className="fi-sheet-title">{s.title}</strong>
-      <span className="fi-sheet-meta">
-        <span className="fi-sheet-note">{fmtNote(s.note)}</span>
-        {s.fav && <span className="fi-sheet-fav">★</span>}
-      </span>
-    </button>
+    <div className={`fi-sheet-card${todo ? ' todo' : ''}`}>
+      <button type="button" className="fi-sheet-main" onClick={onOpen} aria-label={`Ouvrir la fiche ${s.title}`}>
+        {img && <img className="fi-sheet-img" src={img} alt="" />}
+        <strong className="fi-sheet-title">{s.title}</strong>
+        <span className="fi-sheet-meta">
+          {todo ? <span className="fi-status-badge todo">◷ {labels.todo}</span> : <span className="fi-sheet-note">{fmtNote(s.note)}</span>}
+          {s.fav && <span className="fi-sheet-fav">★</span>}
+        </span>
+      </button>
+      <button
+        type="button"
+        className={`fi-status-toggle${todo ? ' todo' : ''}`}
+        aria-label={todo ? `Marquer « ${s.title} » comme ${labels.done.toLowerCase()}` : `Remettre « ${s.title} » en ${labels.todo.toLowerCase()}`}
+        title={todo ? `Marquer comme ${labels.done.toLowerCase()}` : `Remettre en ${labels.todo.toLowerCase()}`}
+        onClick={() => onToggleStatus(toggleSheetStatus(s))}
+      >
+        {todo ? '✓' : '↺'}
+      </button>
+    </div>
   )
 }
 
@@ -35,12 +48,15 @@ interface Props {
   onDelete: () => void
   onRenote: (value: number) => void
   onToggleFav: () => void
+  onToggleStatus: (s: Sheet) => void
 }
 
-export default function SheetView({ sheet, category, onBack, onEdit, onDelete, onRenote, onToggleFav }: Props): JSX.Element {
+export default function SheetView({ sheet, category, onBack, onEdit, onDelete, onRenote, onToggleFav, onToggleStatus }: Props): JSX.Element {
   const [renote, setRenote] = useState('')
   const [armed, setArmed] = useState(false)
   const img = imageUrl(sheet.image)
+  const todo = statusOf(sheet) === 'todo'
+  const labels = statusLabels(category)
 
   return (
     <section className="fi-view fi-sheet">
@@ -74,7 +90,12 @@ export default function SheetView({ sheet, category, onBack, onEdit, onDelete, o
           ★
         </button>
       </h2>
-      <p className="fi-sheet-note-big">{fmtNote(sheet.note)}</p>
+      <p className="fi-sheet-note-big">{todo ? <span className="fi-status-badge todo">◷ {labels.todo}</span> : fmtNote(sheet.note)}</p>
+      <div className="fi-status-row">
+        <button type="button" className={`unvez-btn fi-status-btn${todo ? ' todo' : ''}`} onClick={() => onToggleStatus(toggleSheetStatus(sheet))}>
+          {todo ? `✓ Marquer comme ${labels.done.toLowerCase()}` : `↺ Remettre en ${labels.todo.toLowerCase()}`}
+        </button>
+      </div>
       <div className="fi-renote">
         <input
           aria-label="Nouvelle note"
