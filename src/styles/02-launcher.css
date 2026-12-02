@@ -393,3 +393,5 @@
 }
 .app-tile-reorder button:disabled { opacity: .4; cursor: default; }
 .editing .app-tile.row .app-tile-name { padding-inline-end: 27px; }
+.bg-dot.lively { position: relative; }
+.bg-dot-play { position: absolute; top: 2px; right: 4px; color: var(--text); background: var(--panel); border-radius: 3px; padding-inline: 3px; }

@@ -321,11 +321,12 @@ export default function LauncherHome() {
                     type="button"
                     role="radio"
                     aria-checked={bgId === item.id}
-                    className={`bg-dot${bgId === item.id ? ' on' : ''}`}
+                    className={`bg-dot${bgId === item.id ? ' on' : ''}${item.kind === 'lively' ? ' lively' : ''}`}
                     style={{ background: presetSwatch(item.id, mode) }}
                     onClick={() => chooseBackground(item.id)}
                   >
                     <span className="bg-dot-name">{item.name}</span>
+                    {item.kind === 'lively' && <span className="bg-dot-play" aria-hidden="true">▶</span>}
                   </button>
                 ))}
               </div>
