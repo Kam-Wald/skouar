@@ -1,3 +1,4 @@
+import { Settings as SettingsIcon } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState, lazy, Suspense, type ReactNode, type RefObject } from 'react'
 import { exportBackup, listSnapshots, planRestore, planRestoreSnapshot, executeRestore, snapshotBeforeImport, SNAPSHOT_PREFIX, type RestorePlan, type SnapshotInfo } from './backup'
 import { APP_DB_MAP, deleteDatabaseSafe } from './db'
@@ -39,6 +40,7 @@ export function broadcastSettings(): void {
 }
 
 interface Props {
+  iconOnly?: boolean
   appId?: string
   appName?: string
   panel?: ReactNode
@@ -504,7 +506,7 @@ export function SettingsDialog({ appId, appName, panel, onClose, triggerRef: ext
   )
 }
 
-export default function SettingsButton({ appId, appName, panel }: Props) {
+export default function SettingsButton({ appId, appName, panel, iconOnly = false }: Props) {
   const [open, setOpen] = useState(false)
   const triggerRef = useRef<HTMLButtonElement>(null)
   return (
@@ -517,7 +519,7 @@ export default function SettingsButton({ appId, appName, panel }: Props) {
         title="Réglages (généraux + de l'appli)"
         onClick={() => setOpen((o) => !o)}
       >
-        ⚙️ Réglages
+        <SettingsIcon size={18} aria-hidden />{!iconOnly && <span>Réglages</span>}
       </button>
       {open && <SettingsDialog appId={appId} appName={appName} panel={panel} onClose={() => setOpen(false)} triggerRef={triggerRef} />}
     </>

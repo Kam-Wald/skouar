@@ -28,17 +28,17 @@
 }
 
 :root {
-  --bg: #0b0f19;
-  --panel: #121826;
-  --panel-2: #1a2334;
-  --text: #e6eaf2;
-  --muted: #8b94a7;
+  --bg: #171819;
+  --panel: #202123;
+  --panel-2: #2a2b2d;
+  --text: #f4f2ee;
+  --muted: #b8b8b3;
   --accent: #155b60;
   --accent-soft: rgba(21, 91, 96, 0.22);
-  --border: rgba(148, 163, 184, 0.16);
-  --glass: rgba(13, 17, 27, 0.72);
+  --border: rgba(244, 242, 238, 0.18);
+  --glass: rgba(32, 33, 35, 0.86);
   --shadow: 0 16px 48px rgba(0, 0, 0, 0.5);
-  --launcher-scrim: rgba(7, 10, 18, 0.62);
+  --launcher-scrim: rgba(23, 24, 25, 0.65);
   --radius: 14px;
   --font-mono: ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
 }

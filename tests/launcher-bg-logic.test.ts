@@ -44,8 +44,8 @@ describe('launcher — presets de fond (logique)', () => {
     const dark = launcherBgCss('encre', 'dark')
     const light = launcherBgCss('encre', 'light')
     expect(dark).toContain('var(--launcher-scrim)')
-    expect(dark).toContain('#0b0f19')
-    expect(light).toContain('#e4eaf3')
+    expect(dark).toContain('#171819')
+    expect(light).toContain('#f6f3ed')
     expect(launcherBgCss('lively-01', 'dark')).toContain('#111827')
     expect(getPreset('xxx').id).toBe(BG_PRESETS[0].id)
   })
@@ -61,7 +61,7 @@ describe('launcher — presets de fond (logique)', () => {
   })
 
   it('presetSwatch : aperçu par mode, lively = dégradé violet', () => {
-    expect(presetSwatch('encre', 'dark')).toContain('#0b0f19')
+    expect(presetSwatch('encre', 'dark')).toContain('#171819')
     expect(presetSwatch('lively-02', 'dark')).toContain('linear-gradient')
   })
 
@@ -77,14 +77,13 @@ describe('launcher — presets de fond (logique)', () => {
     }
   })
 
-  it('les vidéos restent hors du précache PWA (globPatterns sans webm) et .launcher-theme garde son position absolute', () => {
+  it('les vidéos restent hors du précache PWA (globPatterns sans webm) et restent derrière le contenu', () => {
     const root = process.cwd()
     const viteConf = readFileSync(root + '/vite.config.ts', 'utf8')
     expect(viteConf).toContain("globPatterns")
     expect(viteConf).not.toMatch(/globPatterns[^\]]*webm/)
     const css = readFileSync(root + '/src/styles/02-launcher.css', 'utf8')
-    expect(css).toContain('.launcher > *:not(.launcher-video):not(.launcher-theme)')
-    const shell = readFileSync(root + '/src/styles/03-shell.css', 'utf8')
-    expect(shell).toMatch(/\.launcher-theme\s*\{[^}]*position:\s*absolute[^}]*right:/)
+    expect(css).toMatch(/\.launcher\s*\{[^}]*isolation:\s*isolate/)
+    expect(css).toMatch(/\.launcher-video\s*\{[^}]*z-index:\s*-2/)
   })
 })

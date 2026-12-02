@@ -1,3 +1,4 @@
+import { SunMoon } from 'lucide-react'
 import { useState } from 'react'
 import { useDismiss } from './useDismiss'
 
@@ -23,11 +24,10 @@ export function applyTheme(choice: ThemeChoice): void {
   window.dispatchEvent(new CustomEvent('skouar:settings'))
 }
 
-export default function ThemeButton() {
+export default function ThemeButton({ iconOnly = false }: { iconOnly?: boolean }) {
   const [theme, setTheme] = useState<ThemeChoice>(getTheme())
   const [open, setOpen] = useState(false)
   useDismiss('theme', open, () => setOpen(false))
-  const resolved = resolveTheme(theme)
 
   const choose = (t: ThemeChoice) => {
     applyTheme(t)
@@ -36,8 +36,8 @@ export default function ThemeButton() {
 
   return (
     <div className="theme-wrap" data-pop="theme">
-      <button className="blocs-io" title="Thème clair / sombre / système" onClick={() => setOpen((o) => !o)}>
-        {resolved === 'dark' ? '🌙' : '☀️'} Thème
+      <button type="button" className="blocs-io" aria-label="Thème" aria-expanded={open} title="Thème clair / sombre / système" onClick={() => setOpen((o) => !o)}>
+        <SunMoon size={18} aria-hidden />{!iconOnly && <span>Thème</span>}
       </button>
       {open && (
         <div className="theme-pop">
