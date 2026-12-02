@@ -168,7 +168,8 @@ export default function AppShell({
     return () => window.removeEventListener('keydown', onKey)
   }, [commands, nativeFind])
 
-  const appColor = apps.find((a) => a.id === appId)?.color
+  const appMeta = apps.find((app) => app.id === appId)
+  const appColor = appMeta?.color
   const accentStyle = appColor
     ? ({ '--side-w': `${sideW}px`, '--accent': appColor, '--accent-soft': `${appColor}2e`, ...style } as CSSProperties)
     : ({ '--side-w': `${sideW}px`, ...style } as CSSProperties)
@@ -365,7 +366,7 @@ export default function AppShell({
           <aside className={`blocs-sidebar${sidebarClass ? ` ${sidebarClass}` : ''}`}>
             <div className="blocs-app-head">
               <Link to="/" onClick={leave} className="blocs-app-brand" title="Retour au launcher Skouar">
-                <img className="blocs-app-logo" src={logo} alt={appName} />
+                <img className="blocs-app-logo" src={appMeta?.logo ?? logo} alt="" />
                 <span className="blocs-app-name">{appName}</span>
               </Link>
               <Link to="/" onClick={leave} className="blocs-back" title="Retour au launcher">

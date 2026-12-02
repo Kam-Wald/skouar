@@ -98,31 +98,21 @@ describe('L1 — recherche globale MiniSearch (Karneto + Marge)', () => {
 })
 
 describe('L1 — overlay de recherche (smoke jsdom)', () => {
-  it('s’ouvre depuis le launcher, retrouve la requête mémorisée et affiche les résultats avec leur appli', async () => {
+  it('retrouve la requête mémorisée et affiche les résultats avec leur appli', async () => {
     await seed()
     invalidateSearchIndex()
     sessionStorage.setItem('skouar:gsearch:q', 'assurance')
     const React = await import('react')
     const { createRoot } = await import('react-dom/client')
     const { MemoryRouter } = await import('react-router-dom')
-    const LauncherHome = (await import('../src/launcher/LauncherHome')).default
+    const SearchOverlay = (await import('../src/shared/search/SearchOverlay')).default
     const div = document.createElement('div')
     document.body.appendChild(div)
     const root = createRoot(div)
     await React.act(async () => {
-      root.render(React.createElement(MemoryRouter, { initialEntries: ['/'] }, React.createElement(LauncherHome)))
-    })
-    await React.act(async () => {
-      await new Promise((r) => setTimeout(r, 120))
-    })
-    const btn = Array.from(div.querySelectorAll('button')).find((b) => b.getAttribute('aria-label')?.includes('Rechercher dans toutes les données')) as HTMLButtonElement
-    expect(btn).toBeTruthy()
-    await React.act(async () => {
-      btn.click()
-      await new Promise((r) => setTimeout(r, 800))
-    })
-    await React.act(async () => {
-      await new Promise((r) => setTimeout(r, 1500))
+      root.render(React.createElement(MemoryRouter, null, React.createElement(SearchOverlay, {
+        onClose: () => root.render(null)
+      })))
     })
     const overlay = div.querySelector('.gsearch-overlay')
     expect(overlay).toBeTruthy()

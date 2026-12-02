@@ -59,7 +59,7 @@ describe('launcher — sélecteur de fond 17 presets + vidéo lively à la deman
 
       // fond statique par défaut (mode sombre ici) : pas de vidéo, fond appliqué
       expect(div.querySelector('.launcher-video')).toBeNull()
-      expect((div.querySelector('.launcher') as HTMLElement).style.background).toContain('#0b0f19')
+      expect((div.querySelector('.launcher') as HTMLElement).style.background).toContain('#171819')
 
       // clic sur le preset lively 1 → vidéo unique, src ciblée, persistance
       await React.act(async () => {

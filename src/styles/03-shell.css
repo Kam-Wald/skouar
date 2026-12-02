@@ -1,15 +1,5 @@
 /* Styles des composants transverses (AppShell, tuiles, toasts, réglages, thème) — extraits des anciennes parts. Ordre de cascade : 01-base, 02-launcher, 03-shell, puis 04+ par app. */
 
-.launcher-footer {
-  color: var(--muted);
-  font-size: 0.85rem;
-}
-.launcher-count {
-  margin: -1.5rem 0;
-  color: var(--muted);
-  font-family: var(--font-mono);
-  font-size: 0.78rem;
-}
 .bg-presets {
   display: flex;
   flex-wrap: wrap;
@@ -113,16 +103,6 @@
   place-items: center;
   color: var(--muted);
 }
-.launcher-logo-img {
-  width: 56px;
-  height: 56px;
-  border-radius: 14px;
-}
-.app-tile-logo {
-  width: 44px;
-  height: 44px;
-  border-radius: 10px;
-}
 .emoji-colors {
   display: flex;
   flex-wrap: wrap;
@@ -141,16 +121,16 @@
   border-color: var(--text);
 }
 :root[data-theme='light'] {
-  --bg: #f4f6fb;
-  --panel: #ffffff;
-  --panel-2: #edf1f7;
-  --text: #101828;
-  --muted: #667085;
+  --bg: #f6f3ed;
+  --panel: #fdfbf7;
+  --panel-2: #ede9e2;
+  --text: #202120;
+  --muted: #575850;
   --accent-soft: rgba(21, 91, 96, 0.12);
-  --border: rgba(16, 24, 40, 0.1);
+  --border: rgba(32, 33, 32, 0.18);
   --glass: rgba(255, 255, 255, 0.78);
   --shadow: 0 16px 40px rgba(16, 24, 40, 0.14);
-  --launcher-scrim: rgba(244, 246, 251, 0.68);
+  --launcher-scrim: rgba(246, 243, 237, 0.65);
 }
 :root[data-theme='light'] body {
   background: var(--bg);
@@ -261,79 +241,8 @@
     display: none;
   }
 }
-.launcher {
-  --accent: #0d9488;
-  --accent-soft: rgba(13, 148, 136, 0.3);
-  background:
-    radial-gradient(1100px 520px at 50% -12%, var(--accent-soft), transparent 62%),
-    var(--bg);
-}
-.launcher-header h1 {
-  letter-spacing: -0.03em;
-}
-.app-tile {
-  border-radius: var(--radius);
-}
-.app-tile:hover {
-  border-color: var(--accent);
-  box-shadow: var(--shadow);
-}
-.launcher-footer {
-  font-family: var(--font-mono);
-  font-size: 0.75rem;
-  letter-spacing: 0.02em;
-}
-.blocs-io {
-  font-family: var(--font-mono);
-  font-size: 0.78rem;
-}
-.app-tile.soon {
-  opacity: 0.55;
-  cursor: default;
-}
-.app-tile.soon:hover {
-  transform: none;
-  border-color: var(--border);
-  box-shadow: none;
-}
-.app-tile.wip {
-  opacity: 0.72;
-  cursor: default;
-  border-style: dashed;
-}
-.app-tile.wip:hover {
-  transform: none;
-  border-color: var(--border);
-  box-shadow: none;
-}
-.app-tile-badge.wip {
-  color: #f59e0b;
-  border-color: rgba(245, 158, 11, 0.45);
-}
-.app-tile-badge {
-  align-self: flex-start;
-  font-family: var(--font-mono);
-  font-size: 0.66rem;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--muted);
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  padding: 1px 8px;
-}
 .blocs-sidebar {
   overflow-x: hidden;
-}
-.app-tile {
-  position: relative;
-}
-.app-tile-index {
-  position: absolute;
-  top: 10px;
-  right: 12px;
-  font-family: var(--font-mono);
-  font-size: 0.72rem;
-  color: var(--muted);
 }
 .blocs-app-head {
   display: flex;
@@ -419,62 +328,9 @@
 .blocs-sidebar-foot {
   flex-shrink: 0;
 }
-.launcher {
-  position: relative;
-}
-.launcher-theme {
-  position: absolute;
-  top: 14px;
-  right: 16px;
-  z-index: 10;
-}
-.launcher-theme .theme-pop {
-  bottom: auto;
-  top: 44px;
-  left: auto;
-  right: 0;
-}
 .theme-pop {
   width: min(240px, calc(var(--side-w, 240px) - 16px));
   max-width: calc(100vw - 24px);
-}
-.launcher-mark {
-  width: 84px;
-  height: 84px;
-  flex: 0 0 auto;
-}
-.launcher-header .launcher-title {
-  position: relative;
-  z-index: 0;
-  margin: 0;
-  color: #faf6ed;
-  font-family: "Alegreya", Georgia, serif;
-  font-size: clamp(2.75rem, 7vw, 4.75rem);
-  font-weight: 900;
-  line-height: 0.95;
-  letter-spacing: -0.035em;
-}
-:root[data-theme='light'] .launcher-header .launcher-title {
-  color: #17202e;
-}
-:root[data-theme='light'] .launcher-title-dot {
-  color: #155b60;
-  text-shadow: none;
-}
-.launcher-header .launcher-title::before {
-  content: attr(data-text);
-  position: absolute;
-  left: 4px;
-  top: 4px;
-  z-index: -1;
-  color: transparent;
-  -webkit-text-stroke: 1.5px #155b60;
-  opacity: 0.9;
-}
-.launcher-title-dot {
-  color: #155b60;
-  text-shadow: 0 0 22px rgba(21, 91, 96, 0.85);
-  margin-left: 0.08em;
 }
 @media print {.sidebar-resizer, .toast {
     display: none !important;
@@ -484,19 +340,6 @@
   }
 }
 
-.launcher-search {
-  width: min(420px, 90vw);
-  background: var(--panel);
-  border: 1px solid var(--border);
-  color: var(--text);
-  border-radius: 18px;
-  padding: 9px 16px;
-  font-size: 0.88rem;
-  outline: none;
-}
-.launcher-search:focus {
-  border-color: var(--accent);
-}
 .skip-link {
   position: fixed;
   top: -60px;
@@ -624,11 +467,6 @@
   background: #ef4444;
   color: #fff;
 }
-.launcher-theme {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-}
 
 .cs-wrap {
   display: inline-flex;
@@ -698,9 +536,6 @@
 .cmdbar-bottom {
   margin-top: auto;
 }
-.cmd-btn svg {
-  color: var(--accent);
-}
 .cmd-btn {
   width: 40px;
   height: 40px;
@@ -721,8 +556,8 @@
   border-color: var(--border);
 }
 .cmd-btn.active {
-  background: var(--accent-soft);
-  border-color: var(--accent);
+  background: var(--panel-2);
+  border-color: var(--border);
 }
 .cmd-btn:focus-visible,
 .cmd-item:focus-visible,
@@ -906,4 +741,12 @@
   .blocs-topright {
     display: none !important;
   }
+}
+
+.blocs-io {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-family: inherit;
 }

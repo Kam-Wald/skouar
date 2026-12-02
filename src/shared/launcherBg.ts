@@ -29,7 +29,7 @@ const solid = (dark: string, light: string): { light: string; dark: string } => 
 
 /** 10 presets statiques : 5 unis, 3 dégradés, 2 motifs — chaque preset a sa version claire ET sombre */
 export const BG_PRESETS: BgPreset[] = [
-  { kind: 'static', id: 'encre', name: 'Encre', ...solid('#0b0f19', '#e4eaf3') },
+  { kind: 'static', id: 'encre', name: 'Encre', ...solid('#171819', '#f6f3ed') },
   { kind: 'static', id: 'ardoise', name: 'Ardoise', ...solid('#1e293b', '#dbe3ee') },
   { kind: 'static', id: 'foret', name: 'Forêt', ...solid('#052e16', '#cdeedd') },
   { kind: 'static', id: 'bordeaux', name: 'Bordeaux', ...solid('#4c0519', '#f8dce6') },

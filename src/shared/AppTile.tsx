@@ -1,3 +1,4 @@
+import { ChevronLeft, ChevronRight, GripVertical } from 'lucide-react'
 import type { CSSProperties, DragEvent as ReactDragEvent, KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { Link } from 'react-router-dom'
 import type { AppMeta } from '../apps/registry'
@@ -11,6 +12,9 @@ interface DndProps {
   onTileDragOver?: (id: string) => void
   onTileDrop?: (id: string) => void
   onDragEnd?: () => void
+  onMove?: (id: string, offset: -1 | 1) => void
+  canMoveBack?: boolean
+  canMoveForward?: boolean
   onTileKeyDown?: (id: string, e: ReactKeyboardEvent) => void
 }
 
@@ -18,19 +22,30 @@ export default function AppTile({ app, idx, ...dnd }: { app: AppMeta; idx: strin
   const wip = !app.soon && !app.component
   const cls = `app-tile${dnd.layout === 'list' ? ' row' : ''}${app.soon ? ' soon' : ''}${wip ? ' wip' : ''}${dnd.dragging ? ' dragging' : ''}${dnd.dropBefore ? ' drop-before' : ''}`
   const grip = dnd.edit ? (
-    <span
-      className="app-tile-grip"
-      draggable
-      title="Glisser pour réordonner"
-      aria-label={`Déplacer ${app.name}`}
-      onDragStart={(e) => {
-        if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move'
-        dnd.onGripDragStart?.(app.id)
-      }}
-      onDragEnd={() => dnd.onDragEnd?.()}
-    >
-      ⋮⋮
-    </span>
+    <div className="app-tile-reorder">
+      <span
+        className="app-tile-grip"
+        draggable
+        title="Glisser pour réordonner"
+        aria-hidden="true"
+        onDragStart={(event) => {
+          if (event.dataTransfer) {
+            event.dataTransfer.effectAllowed = 'move'
+            event.dataTransfer.setData('text/plain', app.id)
+          }
+          dnd.onGripDragStart?.(app.id)
+        }}
+        onDragEnd={() => dnd.onDragEnd?.()}
+      >
+        <GripVertical size={17} />
+      </span>
+      <button type="button" aria-label={`Avancer ${app.name} dans l’ordre`} disabled={!dnd.canMoveBack} onClick={() => dnd.onMove?.(app.id, -1)}>
+        <ChevronLeft size={17} aria-hidden />
+      </button>
+      <button type="button" aria-label={`Reculer ${app.name} dans l’ordre`} disabled={!dnd.canMoveForward} onClick={() => dnd.onMove?.(app.id, 1)}>
+        <ChevronRight size={17} aria-hidden />
+      </button>
+    </div>
   ) : null
   const dndHandlers = dnd.edit
     ? {
@@ -49,7 +64,7 @@ export default function AppTile({ app, idx, ...dnd }: { app: AppMeta; idx: strin
   const inner = (
     <>
       {grip}
-      <span className="app-tile-index">{idx}</span>
+      {dnd.edit && <span className="app-tile-index">{idx}</span>}
       {app.logo ? (
         <img className="app-tile-logo" src={app.logo} alt="" draggable={false} />
       ) : (
@@ -59,7 +74,6 @@ export default function AppTile({ app, idx, ...dnd }: { app: AppMeta; idx: strin
       )}
       <span className="app-tile-name">
         {app.name}
-        <span className="app-tile-tag"> · {app.tag}</span>
       </span>
       <span className="app-tile-desc">{app.description}</span>
       {app.soon && <span className="app-tile-badge">Bientôt</span>}
@@ -68,8 +82,8 @@ export default function AppTile({ app, idx, ...dnd }: { app: AppMeta; idx: strin
   )
   const disabled = !!app.soon || !app.component
   const tileStyle = { '--app-c': app.color } as CSSProperties
-  return disabled ? (
-    <div className={cls} aria-disabled="true" data-app-id={app.id} style={tileStyle} {...dndHandlers}>
+  return disabled || dnd.edit ? (
+    <div className={cls} aria-disabled={disabled || undefined} data-app-id={app.id} style={tileStyle} {...dndHandlers}>
       {inner}
     </div>
   ) : (
