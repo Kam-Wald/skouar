@@ -71,6 +71,11 @@ export class AudioPlayer {
     this.onEnded = cb
   }
 
+  /** gain de monitoring (comparaison à niveau rapproché) — n'affecte pas les exports */
+  setMonitorGain(g: number): void {
+    if (this.gain) this.gain.gain.value = g
+  }
+
   private stopTimer(): void {
     if (this.timer) clearInterval(this.timer)
     this.timer = null
