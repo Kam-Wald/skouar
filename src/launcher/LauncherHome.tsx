@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { Link } from 'react-router-dom'
+import { Search } from 'lucide-react'
 import AppTile from '../shared/AppTile'
 import { BG_PRESETS, ensureLauncherBgPersisted, getPreset, launcherBgCss, livelyVeil, loadLauncherBgId, presetSwatch, saveLauncherBgId, type BgMode } from '../shared/launcherBg'
 import { getTheme, resolveTheme } from '../shared/ThemeButton'
@@ -8,6 +9,8 @@ import { apps, type AppMeta } from '../apps/registry'
 import ThemeButton from '../shared/ThemeButton'
 import { LayoutGrid, List } from 'lucide-react'
 import SettingsButton from '../shared/Settings'
+
+const SearchOverlay = lazy(() => import('../shared/search/SearchOverlay'))
 
 function isCoarsePointer(): boolean {
   return typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches
@@ -19,6 +22,7 @@ function isHiddenOnMobile(a: AppMeta): boolean {
 
 export default function LauncherHome() {
   const [q, setQ] = useState('')
+  const [gsearchOpen, setGsearchOpen] = useState(false)
   const [bgId, setBgId] = useState<string>(() => loadLauncherBgId())
   const [mode, setMode] = useState<BgMode>(() => resolveTheme(getTheme()))
   const [reduced, setReduced] = useState<boolean>(() => !!window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)
@@ -211,7 +215,15 @@ export default function LauncherHome() {
             <List size={16} aria-hidden />
           </button>
         </div>
+        <button type="button" className="launcher-gsearch-btn" onClick={() => setGsearchOpen(true)} aria-label="Rechercher dans toutes les données Skouar">
+          <Search size={15} aria-hidden /> Rechercher dans Skouar
+        </button>
       </div>
+      {gsearchOpen && (
+        <Suspense fallback={null}>
+          <SearchOverlay onClose={() => setGsearchOpen(false)} />
+        </Suspense>
+      )}
       {query && (
         <p className="launcher-count" role="status" aria-live="polite">
           {visible.length === 0 ? 'Aucune app' : `${visible.length} app${visible.length > 1 ? 's' : ''}`}
