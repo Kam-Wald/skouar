@@ -167,10 +167,11 @@ export const apps: AppMeta[] = [
     id: 'klevet',
     color: '#4338ca',
     name: 'Klevet',
-    description: 'Édition audio (façon Audacity-lite) : enregistrer au micro, couper, gain, fondus, export WAV.',
-    tag: 'audio',
+    description: 'Édition audio locale : enregistrer au micro, écouter, sélectionner, couper et exporter en WAV — le fichier source reste intact.',
+    tag: 'audio & montage',
     icon: '🎤',
     logo: `${import.meta.env.BASE_URL}app-icons/klevet.svg`,
-    soon: true
+    component: lazy(() => import('./klevet/KlevetApp')),
+    store: () => import('./klevet/store')
   }
 ]

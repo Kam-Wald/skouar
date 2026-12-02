@@ -1,0 +1,320 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import '../../styles/17-klevet.css'
+import AppShell from '../../shared/AppShell'
+import { notify } from '../../shared/notify'
+import { uid } from '../../shared/db'
+import { apps } from '../registry'
+import { dispatchCmd, onCmd, type AppCommands } from '../../shared/cmdbar'
+import { decodeAudio, encodeWav } from '../tassou/audio'
+import { acquireEditLock, type EditLock } from '../tres/tabLock'
+import { wholeSegment, type Marker, type SaveState } from './model'
+import {
+  deleteProject,
+  getSource,
+  listMarkersOf,
+  listProjects,
+  saveMarkers,
+  saveProject,
+  saveSource,
+  sourceAsFile,
+  type ProjectRow
+} from './store'
+import EditorView from './EditorView'
+import RecorderView from './RecorderView'
+
+const app = apps.find((a) => a.id === 'klevet')!
+
+interface OpenState {
+  project: ProjectRow
+  buffer: AudioBuffer
+  markers: Marker[]
+}
+
+function downloadBlob(blob: Blob, name: string): void {
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = name
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 5000)
+}
+
+const safeName = (s: string): string => s.replace(/[\\/:*?"<>|]/g, '_').trim() || 'projet'
+
+export default function KlevetApp() {
+  const [view, setView] = useState<'home' | 'editor' | 'record'>('home')
+  const [projects, setProjects] = useState<ProjectRow[]>([])
+  const [open, setOpen] = useState<OpenState | null>(null)
+  const [q, setQ] = useState('')
+  const [saveState, setSaveState] = useState<SaveState>('saved')
+  const [readOnly, setReadOnly] = useState(false)
+  const [dragOver, setDragOver] = useState(false)
+  const importRef = useRef<HTMLInputElement>(null)
+  const lockRef = useRef<EditLock | null>(null)
+
+  useEffect(() => () => lockRef.current?.release(), [])
+
+  const reload = useCallback(async (): Promise<void> => {
+    try {
+      setProjects(await listProjects())
+    } catch {
+      notify('Lecture des projets impossible — liste vide en mémoire, rien n’est écrit')
+    }
+  }, [])
+
+  useEffect(() => {
+    void reload()
+  }, [reload])
+
+  useEffect(() => {
+    return onCmd<{ type: 'search'; q: string }>('klevet', (d) => {
+      if (d.type === 'search') setQ(d.q)
+    })
+  }, [])
+
+  const persist = useCallback(async (p: ProjectRow): Promise<void> => {
+    setSaveState('saving')
+    try {
+      await saveProject(p)
+      setSaveState('saved')
+    } catch {
+      setSaveState('error')
+      notify('Échec d’enregistrement — le projet reste utilisable en session')
+    }
+  }, [])
+
+  const openInEditor = useCallback(async (p: ProjectRow): Promise<void> => {
+    try {
+      const src = await getSource(p.sourceId)
+      if (!src) {
+        notify('Source audio introuvable pour ce projet')
+        return
+      }
+      const { buffer } = await decodeAudio(sourceAsFile(src))
+      const markers = await listMarkersOf(p.id)
+      lockRef.current?.release()
+      lockRef.current = null
+      const l = await acquireEditLock(`klevet-edit:${p.id}`)
+      if (l.granted) lockRef.current = l
+      setReadOnly(!l.granted)
+      if (!l.granted) notify('Projet déjà ouvert en édition dans un autre onglet — lecture seule ici')
+      setOpen({ project: p, buffer, markers })
+      setView('editor')
+    } catch (e) {
+      notify(e instanceof Error ? e.message : 'Ouverture impossible')
+    }
+  }, [])
+
+  const createProjectFromFile = useCallback(
+    async (file: File, markers: Marker[] = []): Promise<void> => {
+      let buffer: AudioBuffer
+      try {
+        ;({ buffer } = await decodeAudio(file))
+      } catch (e) {
+        notify(e instanceof Error ? e.message : 'Audio illisible — fichier corrompu ou codec indisponible ici')
+        return
+      }
+      const now = Date.now()
+      const pid = uid()
+      const sid = uid()
+      const p: ProjectRow = {
+        id: pid,
+        name: file.name.replace(/\.[^.]+$/, '') || 'Prise audio',
+        sourceId: sid,
+        duration: buffer.duration,
+        sampleRate: buffer.sampleRate,
+        channels: buffer.numberOfChannels,
+        segments: [wholeSegment(sid, uid(), buffer.duration)],
+        createdAt: now,
+        updatedAt: now
+      }
+      setSaveState('saving')
+      try {
+        await saveSource(pid, { id: sid, name: file.name, mime: file.type || 'audio/wav', size: file.size, blob: file })
+        await saveProject(p)
+        if (markers.length) await saveMarkers(pid, markers)
+        setSaveState('saved')
+      } catch {
+        setSaveState('error')
+        notify('Échec d’enregistrement du projet — réessaie ou exporte le WAV depuis la session')
+        return
+      }
+      void reload()
+      await openInEditor(p)
+    },
+    [openInEditor, reload]
+  )
+
+  const onRecordDone = useCallback(
+    async (res: { blob: Blob; name: string; markers: Marker[]; duration: number; sampleRate: number; channels: number }): Promise<void> => {
+      const file = new File([res.blob], res.name, { type: 'audio/wav' })
+      setView('home')
+      await createProjectFromFile(file, res.markers)
+    },
+    [createProjectFromFile]
+  )
+
+  const exportWav = useCallback((): void => {
+    if (!open) return
+    const blob = encodeWav(open.buffer)
+    downloadBlob(blob, `${safeName(open.project.name)}.wav`)
+    notify('Export WAV téléchargé')
+  }, [open])
+
+  const rename = useCallback(
+    (name: string): void => {
+      setOpen((o) => {
+        if (!o) return o
+        const p = { ...o.project, name, updatedAt: Date.now() }
+        void persist(p)
+        return { ...o, project: p }
+      })
+    },
+    [persist]
+  )
+
+  const removeProject = useCallback(
+    async (p: ProjectRow): Promise<void> => {
+      try {
+        await deleteProject(p.id)
+        notify(`« ${p.name} » supprimé`)
+        void reload()
+      } catch {
+        notify('Suppression impossible')
+      }
+    },
+    [reload]
+  )
+
+  const onDrop = useCallback(
+    (e: React.DragEvent): void => {
+      e.preventDefault()
+      setDragOver(false)
+      const f = e.dataTransfer.files?.[0]
+      if (f) void createProjectFromFile(f)
+    },
+    [createProjectFromFile]
+  )
+
+  const qLower = q.trim().toLowerCase()
+  const visible = qLower ? projects.filter((p) => p.name.toLowerCase().includes(qLower)) : projects
+
+  const commands: AppCommands = {
+    search: [{ id: 'projects', label: 'Dans les projets Klevet', placeholder: 'Nom de projet…', run: (s) => dispatchCmd('klevet', { type: 'search', q: s }) }],
+    exports: open
+      ? [{ id: 'wav', label: `Exporter « ${open.project.name} » en WAV`, hint: 'montage entier, PCM 16 bits', run: exportWav }]
+      : [{ id: 'none', label: 'Aucun audio à exporter pour l’instant', run: () => notify('Ouvre un projet ou enregistre une prise pour exporter') }],
+    backups: [],
+    help: [
+      {
+        title: 'Klevet',
+        items: [
+          { keys: 'Espace', label: 'lecture / pause' },
+          { keys: 'Glisser sur la forme d’onde', label: 'sélectionner une plage' },
+          { keys: 'Clic sur la forme d’onde', label: 'déplacer la tête de lecture' },
+          { keys: '＋ / － / Ajuster', label: 'zoom avant, arrière, ajuster à la piste' },
+          { keys: 'Boucler la sélection', label: 'répéter la plage sélectionnée' },
+          { keys: 'Échap', label: 'fermer l’interface active' }
+        ]
+      }
+    ]
+  }
+
+  const sidebar = (
+    <>
+      <button type="button" className="kl-side-btn" onClick={() => setView('home')}>
+        Accueil
+      </button>
+      <button type="button" className="kl-side-btn" onClick={() => importRef.current?.click()}>
+        📂 Ouvrir un audio
+      </button>
+      <button type="button" className="kl-side-btn primary" onClick={() => setView('record')}>
+        🎤 Enregistrer
+      </button>
+      <p className="kl-side-label">Projets récents</p>
+      {projects.slice(0, 8).map((p) => (
+        <button key={p.id} type="button" className="kl-side-btn" onClick={() => void openInEditor(p)}>
+          {p.name}
+        </button>
+      ))}
+      {projects.length === 0 && <p className="kl-side-hint">Aucun projet pour l’instant.</p>}
+    </>
+  )
+
+  return (
+    <AppShell appId="klevet" appName="Klevet" logo={app.logo!} commands={commands} sidebar={sidebar}>
+      <input
+        ref={importRef}
+        type="file"
+        accept="audio/*,.wav,.mp3,.flac,.m4a,.ogg,.opus,.aac"
+        className="kl-hidden"
+        aria-label="Ouvrir un fichier audio"
+        onChange={(e) => {
+          const f = e.target.files?.[0]
+          if (f) void createProjectFromFile(f)
+          e.target.value = ''
+        }}
+      />
+      {view === 'home' && (
+        <section
+          className={`kl-home${dragOver ? ' drag' : ''}`}
+          onDragOver={(e) => {
+            e.preventDefault()
+            setDragOver(true)
+          }}
+          onDragLeave={() => setDragOver(false)}
+          onDrop={onDrop}
+        >
+          <h2 className="kl-home-title">Ouvrir, enregistrer, écouter.</h2>
+          <div className="kl-home-actions">
+            <button type="button" className="kl-cta primary" onClick={() => importRef.current?.click()}>
+              📂 Ouvrir un audio
+              <span>WAV, MP3, FLAC, M4A, OGG… décodé sur l’appareil — ton fichier reste intact</span>
+            </button>
+            <button type="button" className="kl-cta" onClick={() => setView('record')}>
+              🎤 Enregistrer
+              <span>une prise au micro, avec marqueurs, ouverte aussitôt dans l’éditeur</span>
+            </button>
+          </div>
+          <p className="kl-hint">Tu peux aussi déposer un fichier audio n’importe où sur cette page.</p>
+          <h3 className="kl-home-sub">Projets récents</h3>
+          {!visible.length && <p className="kl-empty">{projects.length ? 'Aucun projet ne correspond à la recherche.' : 'Aucun projet pour l’instant — ouvre un audio ou enregistre une prise.'}</p>}
+          <ul className="kl-list">
+            {visible.map((p) => (
+              <li key={p.id} className="kl-row">
+                <button type="button" className="kl-row-main" onClick={() => void openInEditor(p)}>
+                  <strong>{p.name}</strong>
+                  <span>
+                    {p.channels} ch · {p.sampleRate} Hz · {p.duration.toFixed(1)} s · {new Date(p.updatedAt).toLocaleString('fr-FR')}
+                  </span>
+                </button>
+                <button type="button" className="kl-row-del" aria-label={`Supprimer ${p.name}`} onClick={() => void removeProject(p)}>
+                  ×
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {view === 'record' && <RecorderView onDone={(r) => void onRecordDone(r)} onCancel={() => setView('home')} />}
+      {view === 'editor' && open && (
+        <EditorView
+          project={open.project}
+          buffer={open.buffer}
+          markers={open.markers}
+          readOnly={readOnly}
+          saveState={saveState}
+          onRename={rename}
+          onExportWav={exportWav}
+          onClose={() => {
+            setView('home')
+            setOpen(null)
+            void reload()
+          }}
+        />
+      )}
+    </AppShell>
+  )
+}
