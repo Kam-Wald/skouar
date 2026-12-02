@@ -6,6 +6,7 @@ import { flattenAnnotated } from './flatten'
 import { ab, downloadBlob, safeName } from './logic'
 import { onCmd } from '../../shared/cmdbar'
 import { pageToPngBlob } from './pdf'
+import OcrPanel from './OcrPanel'
 import { replaceAnnots, restoreAnnots, type MargeAnnot, type MargeDoc } from './store'
 import type { FormFieldInfo } from './forms'
 import { ZOOMS, type DocViewer } from './viewer'
@@ -23,6 +24,7 @@ interface Props {
 
 export default function DocSidebar({ doc, v, onClose, onSaveForm, onOpenPages, onToast }: Props) {
   const jsonRef = useRef<HTMLInputElement>(null)
+  const [ocrOpen, setOcrOpen] = useState(false)
   const exportPng = async (): Promise<void> => {
     const buf = await doc.data.arrayBuffer()
     const blob = await pageToPngBlob(buf, v.page, 2)
@@ -239,6 +241,9 @@ export default function DocSidebar({ doc, v, onClose, onSaveForm, onOpenPages, o
           <button className="db-btn" title="Gérer les pages : réordonner, extraire, insérer, page blanche, rotation définitive (nouveau document)" onClick={onOpenPages}>
             🗒 pages
           </button>
+          <button className="db-btn" title="Reconnaître le texte (OCR local, hors ligne après préparation)" aria-label="Reconnaître le texte (OCR)" onClick={() => setOcrOpen(true)}>
+            🔤 OCR
+          </button>
           <button className="db-btn marge-png-btn" title={`Exporter la page ${v.page} en PNG (×2)`} onClick={() => void exportPng()}>
             ⬇ PNG p.{v.page}
           </button>
@@ -248,6 +253,9 @@ export default function DocSidebar({ doc, v, onClose, onSaveForm, onOpenPages, o
         </div>
         <div className="marge-side-label">Note de page {v.page}</div>
         <PageNotePanel v={v} />
+        {ocrOpen && (
+          <OcrPanel doc={doc} numPages={v.numPages} onJumpToPage={(p) => v.setPage(p)} onClose={() => setOcrOpen(false)} />
+        )}
         <div className="marge-side-label">Signatures ({v.signatures.length})</div>
         <div className="marge-signs">
           {v.signatures.map((s) => (
