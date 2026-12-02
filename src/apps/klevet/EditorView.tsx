@@ -22,6 +22,8 @@ import {
   type Selection
 } from './edit'
 import { pcmToBuffer } from './audioBuffer'
+import { matchGainDb } from './silences'
+import SilencePanel from './SilencePanel'
 import { decodeAudio } from '../tassou/audio'
 import { notify } from '../../shared/notify'
 import { onCmd } from '../../shared/cmdbar'
@@ -62,12 +64,22 @@ export default function EditorView({ project, sources, markers, readOnly, saveSt
   const [exportOpen, setExportOpen] = useState(false)
   const [markerLabel, setMarkerLabel] = useState('')
   const [moveTarget, setMoveTarget] = useState('')
+  const [preview, setPreview] = useState<{ channels: Float32Array[]; label: string } | null>(null)
+  const [ab, setAb] = useState<'orig' | 'proc'>('orig')
   const dragRef = useRef<{ x0: number; moved: boolean; edge: 'start' | 'end' | 'move' | null } | null>(null)
 
   const dur = montageDuration(edit.segments)
   const display = useMemo(() => renderMontage(edit, (id) => srcs.get(id), project.sampleRate), [edit, srcs, project.sampleRate])
-  const buffer = useMemo(() => pcmToBuffer(display.channels, project.sampleRate), [display, project.sampleRate])
-  const wave = useMemo<Waveform>(() => buildWaveform(display.channels), [display])
+  const activeChannels = ab === 'proc' && preview ? preview.channels : display.channels
+  const buffer = useMemo(() => pcmToBuffer(activeChannels, project.sampleRate), [activeChannels, project.sampleRate])
+  const wave = useMemo<Waveform>(() => buildWaveform(activeChannels), [activeChannels])
+
+  useEffect(() => {
+    const p = playerRef.current
+    if (!p) return
+    if (ab === 'proc' && preview) p.setMonitorGain(Math.pow(10, matchGainDb(display.channels, preview.channels) / 20))
+    else p.setMonitorGain(1)
+  }, [ab, preview, display])
 
   useEffect(() => {
     setView({ start: 0, end: Math.max(0.001, dur) })
@@ -411,6 +423,21 @@ export default function EditorView({ project, sources, markers, readOnly, saveSt
           ⬇ Exporter
         </button>
       </div>
+      {preview && (
+        <div className="kl-selbar">
+          <span className="kl-sel-info">Aperçu : {preview.label}</span>
+          <button type="button" className={`kl-btn${ab === 'orig' ? ' primary' : ''}`} onClick={() => setAb('orig')}>
+            A — Original
+          </button>
+          <button type="button" className={`kl-btn${ab === 'proc' ? ' primary' : ''}`} onClick={() => setAb('proc')}>
+            B — Traité
+          </button>
+          <button type="button" className="kl-btn" onClick={() => { setPreview(null); setAb('orig') }}>
+            ✕ Quitter l’aperçu
+          </button>
+          <span className="kl-hint">même position de lecture · niveau rapproché à l’écoute</span>
+        </div>
+      )}
       {sel && (
         <div className="kl-selbar">
           <span className="kl-sel-info">
@@ -574,6 +601,25 @@ export default function EditorView({ project, sources, markers, readOnly, saveSt
           </ul>
         )}
       </div>
+      <SilencePanel
+        edit={edit}
+        srcs={srcs}
+        sampleRate={project.sampleRate}
+        readOnly={readOnly}
+        onApply={(segments, markers) => applyEdit({ segments, markers })}
+        onPreview={(channels, label) => {
+          setPreview(channels ? { channels, label } : null)
+          setAb(channels ? 'proc' : 'orig')
+        }}
+        onPlayAt={(t) => {
+          seek(t)
+          const p = playerRef.current
+          if (p) {
+            p.play(t, null)
+            setPlaying(true)
+          }
+        }}
+      />
       {readOnly && <p className="kl-readonly">Projet ouvert en lecture seule — un autre onglet l’édite déjà.</p>}
       <p className="kl-hint">
         Espace : lecture/pause · Ctrl+Z / Ctrl+Maj+Z : annuler/rétablir · glisser : sélectionner (poignées ajustables) · clic : tête de lecture.

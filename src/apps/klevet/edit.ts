@@ -106,6 +106,26 @@ export function deleteRange(st: EditState, sel: Selection): EditState {
   return { segments, markers }
 }
 
+/**
+ * Reconstruit le montage en ne conservant que les intervalles donnés (temps montage).
+ * Utilisé pour appliquer les coupures de silences au modèle de segments.
+ */
+export function segmentsFromIntervals(st: EditState, intervals: { start: number; end: number }[]): EditState {
+  const offs = segmentOffsets(st.segments)
+  const segments: EditSegment[] = []
+  for (const iv of intervals) {
+    const a = Math.max(0, iv.start)
+    const b = Math.min(montageDuration(st.segments), iv.end)
+    if (b - a <= 1e-9) continue
+    st.segments.forEach((seg, i) => {
+      const sa = Math.max(a, offs[i])
+      const sb = Math.min(b, offs[i] + seg.duration)
+      if (sb - sa > 1e-9) segments.push({ ...seg, start: seg.start + (sa - offs[i]), duration: sb - sa })
+    })
+  }
+  return { segments, markers: st.markers.map((m) => ({ ...m })) }
+}
+
 /** Scinde le segment contenant t en deux segments contigus. */
 export function splitAt(st: EditState, t: number): EditState {
   const dur = montageDuration(st.segments)
