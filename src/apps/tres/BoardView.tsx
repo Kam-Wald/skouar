@@ -3,6 +3,7 @@ import { notify } from '../../shared/notify'
 import { uid } from '../../shared/db'
 import type { Board, BoardItem, Drawing, FrameItem, ImageItem, NoteItem, RefCardItem, SwatchItem, Vec } from './model'
 import { sampleImageColor, shadeVariant } from './colors'
+import { openPhotoViewer, type ViewerItem } from '../../shared/PhotoViewer'
 import { newBoard, newDrawing, BOARD_TEMPLATES } from './model'
 import {
   addItem,
@@ -514,6 +515,39 @@ export default function BoardView({ projectId, boardId, settings, onSettings, re
   const selItems = board.items.filter((it) => selected.has(it.id))
   const selOne = selItems.length === 1 ? selItems[0] : null
 
+  const viewBoardImage = async (target: ImageItem): Promise<void> => {
+    const b = boardRef.current
+    if (!b) return
+    const imgs = b.items.filter((i) => i.kind === 'image') as ImageItem[]
+    const items: ViewerItem[] = []
+    for (const im of imgs) {
+      const m = await getMedia(im.mediaId)
+      if (!m) continue
+      const el = images.get(im.mediaId)
+      items.push({ id: im.id, blob: m.blob, w: el?.naturalWidth || im.w, h: el?.naturalHeight || im.h, caption: m.name })
+    }
+    if (!items.length) return
+    const idx = items.findIndex((i) => i.id === target.id)
+    const action = editingPiste
+      ? {
+          label: '⭐ Utiliser comme référence',
+          ariaLabel: 'Utiliser cette image comme référence de la piste en cours',
+          onClick: (item: ViewerItem) => {
+            const im = b.items.find((x) => x.id === item.id) as ImageItem | undefined
+            const p = editingPiste
+            if (!im || !p) return
+            const refItemIds = p.refItemIds.includes(im.id) ? p.refItemIds : [...p.refItemIds, im.id]
+            const mediaIds = p.mediaIds.includes(im.mediaId) ? p.mediaIds : [...p.mediaIds, im.mediaId]
+            void savePiste(projectId, { ...p, refItemIds, mediaIds }).then(() => {
+              setPistes((ps) => ps.map((x) => (x.id === p.id ? { ...x, refItemIds, mediaIds } : x)))
+              notify('Image ajoutée aux références de la piste')
+            })
+          }
+        }
+      : undefined
+    void openPhotoViewer(items, idx < 0 ? 0 : idx, { action, returnFocus: document.activeElement as HTMLElement | null })
+  }
+
   const addVariant = (sw: SwatchItem, hex: string, dir: 'lighter' | 'darker'): void => {
     const v = shadeVariant(hex, dir)
     const b = boardRef.current
@@ -613,6 +647,11 @@ export default function BoardView({ projectId, boardId, settings, onSettings, re
                   {it.kind === 'frame' && (
                     <button type="button" className="tres-mini" aria-label={`Ouvrir le cadre ${it.name}`} onClick={() => setEditingFrame(it as FrameItem)}>
                       ✏️
+                    </button>
+                  )}
+                  {it.kind === 'image' && (
+                    <button type="button" className="tres-mini" aria-label={`Voir en grand ${itemLabel(it)}`} onClick={() => void viewBoardImage(it as ImageItem)}>
+                      🔍
                     </button>
                   )}
                   <button type="button" className="tres-mini" aria-label={`Supprimer ${itemLabel(it)}`} onClick={() => { apply(removeItems(board, [it.id])); setSelected((s) => { const n = new Set(s); n.delete(it.id); return n }) }}>

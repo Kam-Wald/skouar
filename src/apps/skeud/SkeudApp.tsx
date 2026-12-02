@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import '../../styles/13-skeud.css'
 import AppShell, { AppSkeleton } from '../../shared/AppShell'
 import { notify } from '../../shared/notify'
+import { openPhotoViewer, type ViewerItem } from '../../shared/PhotoViewer'
 import { useDismiss } from '../../shared/useDismiss'
 import { snapshotBeforeImport } from '../../shared/backup'
 import { apps } from '../registry'
@@ -392,6 +393,12 @@ export default function SkeudApp(): JSX.Element {
     []
   )
 
+  const viewLarge = (img: SkImage): void => {
+    const items: ViewerItem[] = visible.map((v) => ({ id: v.id, blob: v.blob, w: v.w, h: v.h, caption: `${v.name} — ${v.w}×${v.h} · ${fmtBytes(v.size)}` }))
+    const idx = items.findIndex((i) => i.id === img.id)
+    void openPhotoViewer(items, idx < 0 ? 0 : idx, { returnFocus: document.activeElement as HTMLElement | null })
+  }
+
   const visible = imgs
     .filter((i) => !query.trim() || i.name.toLowerCase().includes(query.trim().toLowerCase()))
     .sort((a, b) => (sort === 'name' ? a.name.localeCompare(b.name) : sort === 'size' ? b.size - a.size : b.createdAt - a.createdAt))
@@ -519,6 +526,9 @@ export default function SkeudApp(): JSX.Element {
               </label>
               <button type="button" className="sk-thumb-img" aria-label={`Ouvrir ${img.name}`} onClick={() => setCur(img.id)}>
                 {urlOf(img.blob) ? <img src={urlOf(img.blob)} alt="" /> : <span aria-hidden>🖼</span>}
+              </button>
+              <button type="button" className="sk-thumb-zoom" aria-label={`Voir en grand ${img.name}`} title="Voir en grand" onClick={() => viewLarge(img)}>
+                🔍
               </button>
               <div className="sk-lib-meta">
                 {renaming?.id === img.id ? (
