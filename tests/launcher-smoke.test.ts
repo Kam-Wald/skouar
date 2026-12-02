@@ -30,13 +30,13 @@ describe('Launcher (smoke jsdom)', () => {
       root.render(React.createElement(MemoryRouter, null, React.createElement(LauncherHome)))
     })
     const html = div.innerHTML
-    for (const needle of ['launcher', 'Skouar', 'app-tile', 'Karneto', 'Skrid', 'Marge', 'Kod', 'Cockpit', 'Skeud', 'Fichorama', 'Racine', 'Suricate', 'Bientôt', 'launcher-search', 'Réglages']) {
+    for (const needle of ['launcher', 'Skouar', 'app-tile', 'Karneto', 'Skrid', 'Marge', 'Kod', 'Cockpit', 'Skeud', 'Fichorama', 'Racine', 'Suricate', 'Klevet', 'launcher-search', 'Réglages']) {
       expect(html).toContain(needle)
     }
     const tiles = div.querySelectorAll('.app-tile').length
     expect(tiles).toBe(14)
     const soon = div.querySelectorAll('.app-tile.soon').length
-    expect(soon).toBe(1)
+    expect(soon).toBe(0)
     const wip = div.querySelectorAll('.app-tile.wip').length
     expect(wip).toBe(0)
     expect(div.querySelector('a[data-app-id="karneto"]')?.getAttribute('href')).toBe('/app/karneto')

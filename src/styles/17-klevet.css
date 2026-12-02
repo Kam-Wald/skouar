@@ -1,0 +1,407 @@
+/* Klevet — éditeur audio local */
+
+.kl-hidden {
+  display: none;
+}
+
+.kl-home {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 28px 20px 48px;
+  border-radius: 14px;
+}
+
+.kl-home.drag {
+  outline: 3px dashed var(--accent);
+  outline-offset: -8px;
+}
+
+.kl-home-title {
+  font-size: 1.5rem;
+  margin: 0 0 18px;
+}
+
+.kl-home-actions {
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.kl-cta {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: flex-start;
+  padding: 16px 18px;
+  border-radius: 12px;
+  border: 1px solid var(--border, #d4d4d8);
+  background: var(--panel, #fff);
+  font-size: 1.05rem;
+  font-weight: 600;
+  cursor: pointer;
+  color: inherit;
+  text-align: left;
+}
+
+.kl-cta span {
+  font-size: 0.82rem;
+  font-weight: 400;
+  opacity: 0.75;
+}
+
+.kl-cta.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+.kl-cta.primary span {
+  opacity: 0.85;
+}
+
+.kl-home-sub {
+  margin: 26px 0 10px;
+  font-size: 1rem;
+}
+
+.kl-empty {
+  opacity: 0.7;
+}
+
+.kl-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.kl-row {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+}
+
+.kl-row-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--border, #d4d4d8);
+  background: var(--panel, #fff);
+  cursor: pointer;
+  color: inherit;
+  text-align: left;
+}
+
+.kl-row-main span {
+  font-size: 0.8rem;
+  opacity: 0.7;
+}
+
+.kl-row-del {
+  border: 1px solid var(--border, #d4d4d8);
+  background: transparent;
+  color: inherit;
+  border-radius: 10px;
+  width: 38px;
+  cursor: pointer;
+  font-size: 1.1rem;
+}
+
+.kl-side-btn {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 8px 10px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 0.9rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kl-side-btn:hover {
+  background: var(--accent-soft, rgba(0, 0, 0, 0.06));
+}
+
+.kl-side-btn.primary {
+  background: var(--accent);
+  color: #fff;
+}
+
+.kl-side-label {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  opacity: 0.6;
+  margin: 14px 0 4px;
+}
+
+.kl-side-hint {
+  font-size: 0.8rem;
+  opacity: 0.6;
+}
+
+/* --- éditeur --- */
+
+.kl-editor {
+  max-width: 980px;
+  margin: 0 auto;
+  padding: 18px 20px 40px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  height: 100%;
+}
+
+.kl-ed-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.kl-name {
+  flex: 1;
+  font-size: 1.15rem;
+  font-weight: 600;
+  border: 1px solid transparent;
+  background: transparent;
+  color: inherit;
+  border-radius: 8px;
+  padding: 6px 10px;
+}
+
+.kl-name:focus {
+  border-color: var(--accent);
+  outline: none;
+}
+
+.kl-save {
+  font-size: 0.8rem;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--accent-soft, rgba(0, 0, 0, 0.06));
+  white-space: nowrap;
+}
+
+.kl-save-error {
+  background: rgba(220, 38, 38, 0.15);
+  color: #dc2626;
+}
+
+.kl-ed-meta {
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+  font-size: 0.82rem;
+  opacity: 0.75;
+}
+
+.kl-wave-wrap {
+  border: 1px solid var(--border, #d4d4d8);
+  border-radius: 12px;
+  background: var(--panel, #fff);
+  overflow: hidden;
+  height: 220px;
+}
+
+.kl-wave {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: crosshair;
+}
+
+.kl-transport {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.kl-btn {
+  border: 1px solid var(--border, #d4d4d8);
+  background: var(--panel, #fff);
+  color: inherit;
+  border-radius: 9px;
+  padding: 7px 13px;
+  cursor: pointer;
+  font-size: 0.88rem;
+}
+
+.kl-btn:hover {
+  border-color: var(--accent);
+}
+
+.kl-btn.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+.kl-btn.danger {
+  background: #dc2626;
+  border-color: #dc2626;
+  color: #fff;
+}
+
+.kl-btn.big {
+  font-size: 1.05rem;
+  padding: 12px 20px;
+}
+
+.kl-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.kl-time {
+  font-variant-numeric: tabular-nums;
+  font-size: 0.9rem;
+}
+
+.kl-sel-info {
+  font-size: 0.82rem;
+  opacity: 0.85;
+}
+
+.kl-loop {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.85rem;
+}
+
+.kl-spacer {
+  flex: 1;
+}
+
+.kl-mini {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font-size: 0.85rem;
+  padding: 6px 4px;
+  opacity: 0.8;
+}
+
+.kl-hint {
+  font-size: 0.78rem;
+  opacity: 0.6;
+}
+
+.kl-readonly {
+  color: #b45309;
+  font-size: 0.85rem;
+}
+
+/* --- enregistreur --- */
+
+.kl-rec {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 28px 20px 48px;
+}
+
+.kl-rec-title {
+  margin-top: 0;
+}
+
+.kl-rec-idle {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  align-items: flex-start;
+}
+
+.kl-rec-err {
+  border: 1px solid rgba(220, 38, 38, 0.4);
+  background: rgba(220, 38, 38, 0.08);
+  border-radius: 10px;
+  padding: 14px 16px;
+}
+
+.kl-rec-live {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.kl-meter {
+  height: 14px;
+  border-radius: 999px;
+  background: var(--accent-soft, rgba(0, 0, 0, 0.08));
+  overflow: hidden;
+}
+
+.kl-meter-fill {
+  height: 100%;
+  background: var(--accent);
+  transition: width 80ms linear;
+}
+
+.kl-rec-time {
+  font-size: 1.6rem;
+  font-variant-numeric: tabular-nums;
+  margin: 0;
+}
+
+.kl-rec-dev {
+  font-size: 0.82rem;
+  opacity: 0.7;
+  margin: 0;
+}
+
+.kl-rec-warn {
+  color: #b45309;
+  font-size: 0.85rem;
+}
+
+.kl-rec-markers {
+  display: flex;
+  gap: 8px;
+}
+
+.kl-input {
+  flex: 1;
+  border: 1px solid var(--border, #d4d4d8);
+  border-radius: 9px;
+  padding: 8px 12px;
+  background: var(--panel, #fff);
+  color: inherit;
+}
+
+.kl-rec-markerlist {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 0.85rem;
+}
+
+.kl-rec-actions {
+  display: flex;
+  gap: 10px;
+}
+
+@media (max-width: 640px) {
+  .kl-wave-wrap {
+    height: 160px;
+  }
+
+  .kl-home-actions {
+    flex-direction: column;
+  }
+
+  .kl-cta {
+    width: 100%;
+  }
+}

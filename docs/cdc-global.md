@@ -57,13 +57,13 @@ par app mergé (#130, #131).
 
 ## 2.3 Lineup d'apps (validé)
 
-12 actives : **Karneto** 📓 (pages + BDD type Notion), **Skrid** ✍️ (traitement de texte + vue
+13 actives : **Karneto** 📓 (pages + BDD type Notion), **Skrid** ✍️ (traitement de texte + vue
 Écrivain), **Ler** 📕 (PDF annoté), **Skeud** 🖼️ (images), **Kod** 💻 (éditeur de code),
 **Cockpit** 🎛️ (productivité), **Unvez** 📐 (calculatrice + unités), **Taol** 🧮 (tableur),
 **Fichorama** 👢 (fiches de notation), **Salveto** 🩺 (journal santé, desktop-only),
-**Tassou** 🗜️ (convertisseur/compresseur de fichiers), **Tres** ✏️ (dessin & moodboard).
+**Tassou** 🗜️ (convertisseur/compresseur de fichiers), **Tres** ✏️ (dessin & moodboard), **Klevet** 🎤 (éditeur audio local).
 
-1 « Bientôt » : **Klevet** 🎤 (audio).
+0 « Bientôt ».
 
 ## 2.4 Identité visuelle validée
 
