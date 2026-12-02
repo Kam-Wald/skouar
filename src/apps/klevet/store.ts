@@ -61,6 +61,10 @@ export async function getSource(id: string): Promise<SourceRow | undefined> {
   return db.table<SourceRow, string>('sources').get(id)
 }
 
+export async function listSourcesOf(projectId: string): Promise<SourceRow[]> {
+  return db.table<SourceRow, string>('sources').where('projectId').equals(projectId).toArray()
+}
+
 export function sourceAsFile(s: SourceRow): File {
   return new File([s.blob], s.name, { type: s.mime })
 }
@@ -82,4 +86,12 @@ export async function saveMarkers(projectId: string, ms: Marker[]): Promise<void
 
 export async function deleteMarker(id: string): Promise<void> {
   await db.table<MarkerRow, string>('markers').delete(id)
+}
+
+export async function replaceMarkers(projectId: string, ms: Marker[]): Promise<void> {
+  await db.transaction('rw', db.table('markers'), db.table('projects'), async () => {
+    const old = await db.table<MarkerRow, string>('markers').where('projectId').equals(projectId).toArray()
+    if (old.length) await db.table<MarkerRow, string>('markers').bulkDelete(old.map((m) => m.id))
+    if (ms.length) await db.table<MarkerRow, string>('markers').bulkPut(ms.map((m) => ({ ...m, projectId })))
+  })
 }

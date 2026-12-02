@@ -6,13 +6,18 @@ import { uid } from '../../shared/db'
 import { apps } from '../registry'
 import { dispatchCmd, onCmd, type AppCommands } from '../../shared/cmdbar'
 import { decodeAudio, encodeWav } from '../tassou/audio'
+import { detectCaps } from '../tassou/caps'
 import { acquireEditLock, type EditLock } from '../tres/tabLock'
 import { wholeSegment, type Marker, type SaveState } from './model'
+import type { EditSegment } from './edit'
+import { pcmToBuffer } from './audioBuffer'
 import {
   deleteProject,
   getSource,
   listMarkersOf,
   listProjects,
+  listSourcesOf,
+  replaceMarkers,
   saveMarkers,
   saveProject,
   saveSource,
@@ -26,7 +31,7 @@ const app = apps.find((a) => a.id === 'klevet')!
 
 interface OpenState {
   project: ProjectRow
-  buffer: AudioBuffer
+  sources: Map<string, Float32Array[]>
   markers: Marker[]
 }
 
@@ -50,6 +55,11 @@ export default function KlevetApp() {
   const [q, setQ] = useState('')
   const [saveState, setSaveState] = useState<SaveState>('saved')
   const [readOnly, setReadOnly] = useState(false)
+  const [mp3Ok, setMp3Ok] = useState(false)
+
+  useEffect(() => {
+    void detectCaps().then((c) => setMp3Ok(!!c.mp3Encode)).catch(() => setMp3Ok(false))
+  }, [])
   const [dragOver, setDragOver] = useState(false)
   const importRef = useRef<HTMLInputElement>(null)
   const lockRef = useRef<EditLock | null>(null)
@@ -87,12 +97,18 @@ export default function KlevetApp() {
 
   const openInEditor = useCallback(async (p: ProjectRow): Promise<void> => {
     try {
-      const src = await getSource(p.sourceId)
-      if (!src) {
+      const rows = await listSourcesOf(p.id)
+      if (!rows.some((r) => r.id === p.sourceId)) {
         notify('Source audio introuvable pour ce projet')
         return
       }
-      const { buffer } = await decodeAudio(sourceAsFile(src))
+      const sources = new Map<string, Float32Array[]>()
+      for (const r of rows) {
+        const { buffer } = await decodeAudio(sourceAsFile(r))
+        const chans: Float32Array[] = []
+        for (let c = 0; c < buffer.numberOfChannels; c++) chans.push(buffer.getChannelData(c))
+        sources.set(r.id, chans)
+      }
       const markers = await listMarkersOf(p.id)
       lockRef.current?.release()
       lockRef.current = null
@@ -100,12 +116,34 @@ export default function KlevetApp() {
       if (l.granted) lockRef.current = l
       setReadOnly(!l.granted)
       if (!l.granted) notify('Projet déjà ouvert en édition dans un autre onglet — lecture seule ici')
-      setOpen({ project: p, buffer, markers })
+      setOpen({ project: p, sources, markers })
       setView('editor')
     } catch (e) {
       notify(e instanceof Error ? e.message : 'Ouverture impossible')
     }
   }, [])
+
+  const onEdit = useCallback(
+    (segments: EditSegment[], markers: Marker[]): void => {
+      setOpen((o) => {
+        if (!o) return o
+        const p = { ...o.project, segments, updatedAt: Date.now() }
+        setSaveState('saving')
+        void (async () => {
+          try {
+            await saveProject(p)
+            await replaceMarkers(p.id, markers)
+            setSaveState('saved')
+          } catch {
+            setSaveState('error')
+            notify('Échec d’enregistrement — le montage reste en session')
+          }
+        })()
+        return { ...o, project: p }
+      })
+    },
+    []
+  )
 
   const createProjectFromFile = useCallback(
     async (file: File, markers: Marker[] = []): Promise<void> => {
@@ -158,7 +196,9 @@ export default function KlevetApp() {
 
   const exportWav = useCallback((): void => {
     if (!open) return
-    const blob = encodeWav(open.buffer)
+    const rows = Array.from(open.sources.values())
+    if (!rows.length) return
+    const blob = encodeWav(pcmToBuffer(rows[0], open.project.sampleRate))
     downloadBlob(blob, `${safeName(open.project.name)}.wav`)
     notify('Export WAV téléchargé')
   }, [open])
@@ -204,7 +244,10 @@ export default function KlevetApp() {
   const commands: AppCommands = {
     search: [{ id: 'projects', label: 'Dans les projets Klevet', placeholder: 'Nom de projet…', run: (s) => dispatchCmd('klevet', { type: 'search', q: s }) }],
     exports: open
-      ? [{ id: 'wav', label: `Exporter « ${open.project.name} » en WAV`, hint: 'montage entier, PCM 16 bits', run: exportWav }]
+      ? [
+          { id: 'panel', label: `Ouvrir les exports de « ${open.project.name} »`, hint: 'WAV, MP3, extraits marqueurs (ZIP)', run: () => dispatchCmd('klevet', { type: 'open-export' }) },
+          { id: 'wav', label: `Exporter la source « ${open.project.name} » en WAV`, hint: 'fichier d’origine, PCM 16 bits', run: exportWav }
+        ]
       : [{ id: 'none', label: 'Aucun audio à exporter pour l’instant', run: () => notify('Ouvre un projet ou enregistre une prise pour exporter') }],
     backups: [],
     help: [
@@ -302,12 +345,13 @@ export default function KlevetApp() {
       {view === 'editor' && open && (
         <EditorView
           project={open.project}
-          buffer={open.buffer}
+          sources={open.sources}
           markers={open.markers}
           readOnly={readOnly}
           saveState={saveState}
+          mp3Ok={mp3Ok}
           onRename={rename}
-          onExportWav={exportWav}
+          onEdit={onEdit}
           onClose={() => {
             setView('home')
             setOpen(null)

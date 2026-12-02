@@ -1,55 +1,91 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AudioPlayer } from './player'
 import { buildWaveform, peaksFor, type Waveform } from './waveform'
-import { clamp, fmtTime, type Marker, type SaveState } from './model'
-import type { ProjectRow } from './store'
-
-interface Selection {
-  start: number
-  end: number
-}
+import { clamp, fmtTime, parseTimeInput, type Marker, type SaveState } from './model'
+import {
+  addMarker,
+  deleteRange,
+  duplicateSegment,
+  insertSourceAt,
+  keepRange,
+  montageDuration,
+  moveSegmentTo,
+  normalizeSel,
+  removeMarker,
+  renderMontage,
+  segmentIndexAt,
+  setSegmentFx,
+  splitAt,
+  updateMarker,
+  type EditSegment,
+  type EditState,
+  type Selection
+} from './edit'
+import { pcmToBuffer } from './audioBuffer'
+import { decodeAudio } from '../tassou/audio'
+import { notify } from '../../shared/notify'
+import { onCmd } from '../../shared/cmdbar'
+import { saveSource, type ProjectRow } from './store'
+import { uid } from '../../shared/db'
+import ExportDialog from './ExportDialog'
 
 interface EditorViewProps {
   project: ProjectRow
-  buffer: AudioBuffer
+  sources: Map<string, Float32Array[]>
   markers: Marker[]
   readOnly: boolean
   saveState: SaveState
+  mp3Ok: boolean
   onRename: (name: string) => void
-  onExportWav: () => void
+  onEdit: (segments: EditSegment[], markers: Marker[]) => void
   onClose: () => void
 }
 
-export default function EditorView({ project, buffer, markers, readOnly, saveState, onRename, onExportWav, onClose }: EditorViewProps) {
+export default function EditorView({ project, sources, markers, readOnly, saveState, mp3Ok, onRename, onEdit, onClose }: EditorViewProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const wrapRef = useRef<HTMLDivElement>(null)
   const playerRef = useRef<AudioPlayer | null>(null)
-  const wave = useMemo<Waveform>(() => {
-    const chans: Float32Array[] = []
-    for (let c = 0; c < buffer.numberOfChannels; c++) chans.push(buffer.getChannelData(c))
-    return buildWaveform(chans)
-  }, [buffer])
+  const takeRef = useRef<HTMLInputElement>(null)
 
-  const [view, setView] = useState<{ start: number; end: number }>({ start: 0, end: Math.max(0.001, buffer.duration) })
+  const [edit, setEdit] = useState<EditState>({ segments: project.segments as EditSegment[], markers })
+  const [srcs, setSrcs] = useState<Map<string, Float32Array[]>>(sources)
+  const [past, setPast] = useState<EditState[]>([])
+  const [future, setFuture] = useState<EditState[]>([])
   const [sel, setSel] = useState<Selection | null>(null)
+  const [selStartInput, setSelStartInput] = useState('')
+  const [selEndInput, setSelEndInput] = useState('')
   const [pos, setPos] = useState(0)
   const [playing, setPlaying] = useState(false)
   const [loop, setLoop] = useState(false)
-  const dragRef = useRef<{ x0: number; moved: boolean } | null>(null)
+  const [view, setView] = useState<{ start: number; end: number }>({ start: 0, end: 1 })
   const [size, setSize] = useState({ w: 600, h: 160 })
+  const [exportOpen, setExportOpen] = useState(false)
+  const [markerLabel, setMarkerLabel] = useState('')
+  const [moveTarget, setMoveTarget] = useState('')
+  const dragRef = useRef<{ x0: number; moved: boolean; edge: 'start' | 'end' | 'move' | null } | null>(null)
 
-  const dur = buffer.duration
-  const pxPerSec = size.w / Math.max(0.001, view.end - view.start)
-  const tAtX = useCallback((x: number): number => view.start + x / pxPerSec, [view.start, pxPerSec])
+  const dur = montageDuration(edit.segments)
+  const display = useMemo(() => renderMontage(edit, (id) => srcs.get(id), project.sampleRate), [edit, srcs, project.sampleRate])
+  const buffer = useMemo(() => pcmToBuffer(display.channels, project.sampleRate), [display, project.sampleRate])
+  const wave = useMemo<Waveform>(() => buildWaveform(display.channels), [display])
+
+  useEffect(() => {
+    setView({ start: 0, end: Math.max(0.001, dur) })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [project.id])
 
   useEffect(() => {
     const p = new AudioPlayer()
     p.attach(buffer)
-    p.onPosition((t) => setPos(t))
+    p.onPosition((t) => setPos(Math.min(t, montageDuration(edit.segments))))
     p.onEndedFn(() => setPlaying(false))
     playerRef.current = p
     return () => p.detach()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [buffer])
+
+  const pxPerSec = size.w / Math.max(0.001, view.end - view.start)
+  const tAtX = useCallback((x: number): number => view.start + x / pxPerSec, [view.start, pxPerSec])
 
   useEffect(() => {
     const el = wrapRef.current
@@ -78,31 +114,32 @@ export default function EditorView({ project, buffer, markers, readOnly, saveSta
     g.clearRect(0, 0, w, h)
     const mid = h / 2
     const amp = h / 2 - 4
-    const startF = view.start * buffer.sampleRate
-    const endF = Math.min(wave.length, view.end * buffer.sampleRate)
+    const startF = view.start * project.sampleRate
+    const endF = Math.min(wave.length, view.end * project.sampleRate)
     const peaks = peaksFor(wave, Math.floor(startF), Math.ceil(endF), Math.round(w))
     g.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--accent') || '#4338ca'
-    g.beginPath()
     for (let x = 0; x < peaks.length; x++) {
       const p = peaks[x]
-      const y0 = mid - p.max * amp
-      const y1 = mid - p.min * amp
-      g.fillRect(x, y0, 1, Math.max(1, y1 - y0))
+      g.fillRect(x, mid - p.max * amp, 1, Math.max(1, mid - p.min * amp - (mid - p.max * amp)))
     }
     if (sel) {
       const x0 = (sel.start - view.start) * pxPerSec
       const x1 = (sel.end - view.start) * pxPerSec
       g.fillStyle = 'rgba(67, 56, 202, 0.18)'
       g.fillRect(clamp(x0, 0, w), 0, clamp(x1 - x0, 0, w), h)
-      g.strokeStyle = 'rgba(67, 56, 202, 0.8)'
-      g.beginPath()
-      g.moveTo(clamp(x0, 0, w), 0)
-      g.lineTo(clamp(x0, 0, w), h)
-      g.moveTo(clamp(x1, 0, w), 0)
-      g.lineTo(clamp(x1, 0, w), h)
-      g.stroke()
+      g.strokeStyle = 'rgba(67, 56, 202, 0.9)'
+      g.lineWidth = 2
+      for (const x of [x0, x1]) {
+        if (x >= -2 && x <= w + 2) {
+          g.beginPath()
+          g.moveTo(clamp(x, 0, w), 0)
+          g.lineTo(clamp(x, 0, w), h)
+          g.stroke()
+        }
+      }
+      g.lineWidth = 1
     }
-    for (const m of markers) {
+    for (const m of edit.markers) {
       if (m.t < view.start || m.t > view.end) continue
       const x = (m.t - view.start) * pxPerSec
       g.strokeStyle = '#d97706'
@@ -118,7 +155,7 @@ export default function EditorView({ project, buffer, markers, readOnly, saveSta
       g.closePath()
       g.fill()
       g.font = '11px sans-serif'
-      g.fillText(m.label, Math.min(x + 4, w - 60), 20)
+      g.fillText(m.label, Math.min(x + 4, Math.max(0, w - 60)), 20)
     }
     const px = (pos - view.start) * pxPerSec
     if (px >= 0 && px <= w) {
@@ -128,11 +165,43 @@ export default function EditorView({ project, buffer, markers, readOnly, saveSta
       g.lineTo(px, h)
       g.stroke()
     }
-  }, [size, view, wave, buffer.sampleRate, sel, markers, pos, pxPerSec])
+  }, [size, view, wave, project.sampleRate, sel, edit.markers, pos, pxPerSec])
 
   useEffect(() => {
     draw()
   }, [draw])
+
+  const applyEdit = useCallback(
+    (next: EditState): void => {
+      setPast((p) => [...p.slice(-49), edit])
+      setFuture([])
+      setEdit(next)
+      onEdit(next.segments, next.markers)
+    },
+    [edit, onEdit]
+  )
+
+  const undo = useCallback((): void => {
+    setPast((p) => {
+      if (!p.length) return p
+      const prev = p[p.length - 1]
+      setFuture((f) => [edit, ...f].slice(0, 50))
+      setEdit(prev)
+      onEdit(prev.segments, prev.markers)
+      return p.slice(0, -1)
+    })
+  }, [edit, onEdit])
+
+  const redo = useCallback((): void => {
+    setFuture((f) => {
+      if (!f.length) return f
+      const next = f[0]
+      setPast((p) => [...p, edit].slice(-50))
+      setEdit(next)
+      onEdit(next.segments, next.markers)
+      return f.slice(1)
+    })
+  }, [edit, onEdit])
 
   const togglePlay = useCallback((): void => {
     const p = playerRef.current
@@ -150,9 +219,15 @@ export default function EditorView({ project, buffer, markers, readOnly, saveSta
   const playSelection = useCallback((): void => {
     const p = playerRef.current
     if (!p || !sel) return
-    p.play(sel.start, loop ? { start: sel.start, end: sel.end } : { start: sel.start, end: sel.end })
+    p.play(sel.start, { start: sel.start, end: sel.end })
     setPlaying(true)
-  }, [sel, loop])
+  }, [sel])
+
+  useEffect(() => {
+    return onCmd<{ type: string }>('klevet', (d) => {
+      if (d.type === 'open-export') setExportOpen(true)
+    })
+  }, [])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
@@ -161,29 +236,53 @@ export default function EditorView({ project, buffer, markers, readOnly, saveSta
       if (e.code === 'Space') {
         e.preventDefault()
         togglePlay()
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey) {
+        e.preventDefault()
+        undo()
+      } else if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === 'y' || (e.key.toLowerCase() === 'z' && e.shiftKey))) {
+        e.preventDefault()
+        redo()
       }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [togglePlay])
+  }, [togglePlay, undo, redo])
 
-  const zoom = useCallback((factor: number): void => {
-    setView((v) => {
-      const center = (v.start + v.end) / 2
-      const span = clamp((v.end - v.start) * factor, Math.min(0.05, dur), dur)
-      let start = center - span / 2
-      if (start < 0) start = 0
-      if (start + span > dur) start = Math.max(0, dur - span)
-      return { start, end: start + span }
-    })
-  }, [dur])
+  const zoom = useCallback(
+    (factor: number): void => {
+      setView((v) => {
+        const center = (v.start + v.end) / 2
+        const span = clamp((v.end - v.start) * factor, Math.min(0.05, dur), Math.max(0.001, dur))
+        let start = center - span / 2
+        if (start < 0) start = 0
+        if (start + span > dur) start = Math.max(0, dur - span)
+        return { start, end: start + span }
+      })
+    },
+    [dur]
+  )
 
   const fit = useCallback((): void => setView({ start: 0, end: Math.max(0.001, dur) }), [dur])
+
+  const seek = useCallback((t: number): void => {
+    const tt = clamp(t, 0, dur)
+    playerRef.current?.seek(tt)
+    setPos(tt)
+  }, [dur])
 
   const onPointerDown = (e: React.PointerEvent<HTMLCanvasElement>): void => {
     if (readOnly) return
     const rect = canvasRef.current!.getBoundingClientRect()
-    dragRef.current = { x0: e.clientX - rect.left, moved: false }
+    const x = e.clientX - rect.left
+    let edge: 'start' | 'end' | 'move' | null = null
+    if (sel) {
+      const x0 = (sel.start - view.start) * pxPerSec
+      const x1 = (sel.end - view.start) * pxPerSec
+      if (Math.abs(x - x0) <= 8) edge = 'start'
+      else if (Math.abs(x - x1) <= 8) edge = 'end'
+      else if (x > x0 && x < x1) edge = 'move'
+    }
+    dragRef.current = { x0: x, moved: false, edge }
     canvasRef.current!.setPointerCapture(e.pointerId)
   }
 
@@ -193,30 +292,62 @@ export default function EditorView({ project, buffer, markers, readOnly, saveSta
     const rect = canvasRef.current!.getBoundingClientRect()
     const x = e.clientX - rect.left
     if (!d.moved && Math.abs(x - d.x0) > 4) d.moved = true
-    if (d.moved) {
+    if (!d.moved) return
+    const t = tAtX(x)
+    if (d.edge === 'start' && sel) setSel({ ...sel, start: clamp(t, 0, sel.end - 0.01) })
+    else if (d.edge === 'end' && sel) setSel({ ...sel, end: clamp(t, sel.start + 0.01, dur) })
+    else if (d.edge === 'move' && sel) {
+      const dt = t - tAtX(d.x0)
+      const len = sel.end - sel.start
+      setSel({ start: clamp(sel.start + dt, 0, dur - len), end: clamp(sel.end + dt, len, dur) })
+    } else {
       const a = tAtX(d.x0)
-      const b = tAtX(x)
-      setSel({ start: Math.min(a, b), end: Math.max(a, b) })
+      setSel(normalizeSel({ start: a, end: t }, dur))
     }
   }
 
   const onPointerUp = (e: React.PointerEvent<HTMLCanvasElement>): void => {
     const d = dragRef.current
     dragRef.current = null
-    if (!d) return
+    if (!d || d.edge) return
     if (!d.moved) {
       const rect = canvasRef.current!.getBoundingClientRect()
-      const t = clamp(tAtX(e.clientX - rect.left), 0, dur)
-      setSel(null)
-      playerRef.current?.seek(t)
-      setPos(t)
+      seek(tAtX(e.clientX - rect.left))
+    }
+  }
+
+  const applySelInputs = (): void => {
+    const a = parseTimeInput(selStartInput)
+    const b = parseTimeInput(selEndInput)
+    if (a === null || b === null) {
+      notify('Format de temps attendu : 12.5 ou 1:05 ou 0:01:05,5')
+      return
+    }
+    setSel(normalizeSel({ start: a, end: b }, dur))
+  }
+
+  const segAtPos = edit.segments[segmentIndexAt(edit.segments, sel?.start ?? pos)]
+
+  const onTakeFile = async (f: File): Promise<void> => {
+    try {
+      const { buffer: ab } = await decodeAudio(f)
+      const sid = uid()
+      await saveSource(project.id, { id: sid, name: f.name, mime: f.type || 'audio/wav', size: f.size, blob: f })
+      const chans: Float32Array[] = []
+      for (let c = 0; c < ab.numberOfChannels; c++) chans.push(ab.getChannelData(c))
+      setSrcs((m) => new Map(m).set(sid, chans))
+      applyEdit(insertSourceAt(edit, sid, 0, ab.duration, sel?.end ?? pos))
+      notify(`Prise « ${f.name} » insérée à ${fmtTime(sel?.end ?? pos)}`)
+    } catch (e) {
+      notify(e instanceof Error ? e.message : 'Import de la prise impossible')
     }
   }
 
   const saveLabel = saveState === 'saving' ? 'Enregistrement…' : saveState === 'error' ? 'Erreur d’enregistrement' : 'Enregistré'
+  const saturated = display.peak > 1
 
   return (
-    <section className="kl-editor" aria-label={` Montage ${project.name}`}>
+    <section className="kl-editor" aria-label={`Montage ${project.name}`}>
       <header className="kl-ed-head">
         <button type="button" className="kl-mini" onClick={onClose}>
           ← Projets
@@ -234,16 +365,18 @@ export default function EditorView({ project, buffer, markers, readOnly, saveSta
       </header>
       <div className="kl-ed-meta">
         <span>Durée {fmtTime(dur)}</span>
-        <span>{buffer.numberOfChannels} canal{buffer.numberOfChannels > 1 ? 'aux' : ''}</span>
-        <span>{buffer.sampleRate} Hz</span>
-        {markers.length > 0 && <span>{markers.length} marqueur{markers.length > 1 ? 's' : ''}</span>}
+        <span>{project.channels} canal{project.channels > 1 ? 'aux' : ''}</span>
+        <span>{project.sampleRate} Hz</span>
+        <span>{edit.segments.length} segment{edit.segments.length > 1 ? 's' : ''}</span>
+        <span>{edit.markers.length} marqueur{edit.markers.length > 1 ? 's' : ''}</span>
+        {saturated && <span className="kl-sat">⚠ saturation (pic {display.peak.toFixed(2)})</span>}
       </div>
       <div className="kl-wave-wrap" ref={wrapRef}>
         <canvas
           ref={canvasRef}
           className="kl-wave"
           role="slider"
-          aria-label="Forme d’onde — glisser pour sélectionner, cliquer pour déplacer la tête de lecture"
+          aria-label="Forme d’onde — glisser pour sélectionner, poignées pour ajuster, clic pour déplacer la tête de lecture"
           aria-valuemin={0}
           aria-valuemax={Math.round(dur * 10)}
           aria-valuenow={Math.round(pos * 10)}
@@ -257,22 +390,9 @@ export default function EditorView({ project, buffer, markers, readOnly, saveSta
         <button type="button" className="kl-btn primary" onClick={togglePlay} aria-label={playing ? 'Pause' : 'Lecture'}>
           {playing ? '⏸ Pause' : '▶ Lecture'}
         </button>
-        <span className="kl-time" aria-live="off">
+        <span className="kl-time">
           {fmtTime(pos)} / {fmtTime(dur)}
         </span>
-        {sel && (
-          <>
-            <span className="kl-sel-info">
-              Sélection {fmtTime(sel.start)} → {fmtTime(sel.end)} ({fmtTime(sel.end - sel.start)})
-            </span>
-            <button type="button" className="kl-btn" onClick={playSelection}>
-              ▶ Sélection
-            </button>
-            <button type="button" className="kl-btn" onClick={() => setSel(null)}>
-              ✕ Effacer
-            </button>
-          </>
-        )}
         <label className="kl-loop">
           <input type="checkbox" checked={loop} onChange={(e) => setLoop(e.target.checked)} disabled={!sel} />
           Boucler la sélection
@@ -287,12 +407,190 @@ export default function EditorView({ project, buffer, markers, readOnly, saveSta
         <button type="button" className="kl-btn" onClick={fit}>
           Ajuster à la piste
         </button>
-        <button type="button" className="kl-btn" onClick={onExportWav}>
-          ⬇ WAV
+        <button type="button" className="kl-btn" onClick={() => setExportOpen(true)}>
+          ⬇ Exporter
         </button>
       </div>
+      {sel && (
+        <div className="kl-selbar">
+          <span className="kl-sel-info">
+            Sélection {fmtTime(sel.start)} → {fmtTime(sel.end)} ({fmtTime(sel.end - sel.start)})
+          </span>
+          <label className="kl-field">
+            Début
+            <input className="kl-input sm" value={selStartInput} placeholder={fmtTime(sel.start)} aria-label="Début de la sélection" onChange={(e) => setSelStartInput(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && applySelInputs()} />
+          </label>
+          <label className="kl-field">
+            Fin
+            <input className="kl-input sm" value={selEndInput} placeholder={fmtTime(sel.end)} aria-label="Fin de la sélection" onChange={(e) => setSelEndInput(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && applySelInputs()} />
+          </label>
+          <button type="button" className="kl-btn" onClick={applySelInputs}>
+            Appliquer
+          </button>
+          <button type="button" className="kl-btn" onClick={playSelection}>
+            ▶ Écouter
+          </button>
+          <button type="button" className="kl-btn" disabled={readOnly} onClick={() => sel && applyEdit(keepRange(edit, sel))}>
+            Garder
+          </button>
+          <button type="button" className="kl-btn danger" disabled={readOnly} onClick={() => sel && applyEdit(deleteRange(edit, sel))}>
+            ✂ Couper
+          </button>
+          <button type="button" className="kl-btn" onClick={() => setSel(null)}>
+            ✕
+          </button>
+        </div>
+      )}
+      <div className="kl-editbar">
+        <button type="button" className="kl-btn" disabled={readOnly || past.length === 0} onClick={undo} title="Ctrl+Z">
+          ↶ Annuler
+        </button>
+        <button type="button" className="kl-btn" disabled={readOnly || future.length === 0} onClick={redo} title="Ctrl+Maj+Z">
+          ↷ Rétablir
+        </button>
+        <button type="button" className="kl-btn" disabled={readOnly} onClick={() => applyEdit(splitAt(edit, sel?.start ?? pos))}>
+          ✂ Scinder à {fmtTime(sel?.start ?? pos)}
+        </button>
+        {segAtPos && (
+          <>
+            <button type="button" className="kl-btn" disabled={readOnly} onClick={() => applyEdit(duplicateSegment(edit, segAtPos.id))}>
+              ⧉ Dupliquer le segment
+            </button>
+            <label className="kl-field">
+              Déplacer à (s)
+              <input className="kl-input sm" value={moveTarget} placeholder={fmtTime(0)} aria-label="Nouvelle position du segment en secondes" onChange={(e) => setMoveTarget(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { const v = parseTimeInput(moveTarget); if (v !== null && segAtPos) applyEdit(moveSegmentTo(edit, segAtPos.id, v)) } }} />
+            </label>
+          </>
+        )}
+        <button type="button" className="kl-btn" onClick={() => takeRef.current?.click()} disabled={readOnly}>
+          ＋ Insérer une prise…
+        </button>
+        <input
+          ref={takeRef}
+          type="file"
+          accept="audio/*,.wav,.mp3,.flac,.m4a,.ogg,.opus,.aac"
+          className="kl-hidden"
+          aria-label="Insérer une seconde prise audio"
+          onChange={(e) => {
+            const f = e.target.files?.[0]
+            if (f) void onTakeFile(f)
+            e.target.value = ''
+          }}
+        />
+      </div>
+      {segAtPos && (
+        <div className="kl-fxbar">
+          <span className="kl-sel-info">Segment courant ({fmtTime(segAtPos.duration)} s)</span>
+          <label className="kl-field">
+            Gain (dB)
+            <input
+              className="kl-input sm"
+              type="number"
+              step="0.5"
+              defaultValue={segAtPos.gainDb ?? 0}
+              aria-label="Gain du segment en dB"
+              onBlur={(e) => {
+                const v = parseFloat(e.target.value)
+                if (Number.isFinite(v)) applyEdit(setSegmentFx(edit, segAtPos.id, { gainDb: clamp(v, -60, 24) }))
+              }}
+            />
+          </label>
+          <label className="kl-field">
+            Fondu in (s)
+            <input
+              className="kl-input sm"
+              type="number"
+              step="0.1"
+              min="0"
+              defaultValue={segAtPos.fadeIn ?? 0}
+              aria-label="Durée du fondu d’entrée en secondes"
+              onBlur={(e) => {
+                const v = parseFloat(e.target.value)
+                if (Number.isFinite(v)) applyEdit(setSegmentFx(edit, segAtPos.id, { fadeIn: clamp(v, 0, segAtPos.duration) }))
+              }}
+            />
+          </label>
+          <label className="kl-field">
+            Fondu out (s)
+            <input
+              className="kl-input sm"
+              type="number"
+              step="0.1"
+              min="0"
+              defaultValue={segAtPos.fadeOut ?? 0}
+              aria-label="Durée du fondu de sortie en secondes"
+              onBlur={(e) => {
+                const v = parseFloat(e.target.value)
+                if (Number.isFinite(v)) applyEdit(setSegmentFx(edit, segAtPos.id, { fadeOut: clamp(v, 0, segAtPos.duration) }))
+              }}
+            />
+          </label>
+        </div>
+      )}
+      <div className="kl-markerbar">
+        <input
+          className="kl-input sm"
+          value={markerLabel}
+          placeholder="Libellé du marqueur…"
+          aria-label="Libellé du nouveau marqueur"
+          onChange={(e) => setMarkerLabel(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault()
+              if (!readOnly) {
+                applyEdit(addMarker(edit, pos, markerLabel || 'Marque'))
+                setMarkerLabel('')
+              }
+            }
+          }}
+        />
+        <button type="button" className="kl-btn" disabled={readOnly} onClick={() => { applyEdit(addMarker(edit, pos, markerLabel || 'Marque')); setMarkerLabel('') }}>
+          🚩 Marque à {fmtTime(pos)}
+        </button>
+        {edit.markers.length > 0 && (
+          <ul className="kl-markerlist">
+            {edit.markers.map((m) => (
+              <li key={m.id}>
+                <button type="button" className="kl-mini" onClick={() => seek(m.t)}>
+                  🚩 {m.label} — {fmtTime(m.t)}
+                </button>
+                {!readOnly && (
+                  <>
+                    <input
+                      className="kl-input xs"
+                      defaultValue={m.label}
+                      aria-label={`Renommer le marqueur ${m.label}`}
+                      onBlur={(e) => {
+                        if (e.target.value.trim() && e.target.value !== m.label) applyEdit(updateMarker(edit, m.id, { label: e.target.value.trim() }))
+                      }}
+                    />
+                    <button type="button" className="kl-mini" aria-label={`Supprimer le marqueur ${m.label}`} onClick={() => applyEdit(removeMarker(edit, m.id))}>
+                      ×
+                    </button>
+                  </>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
       {readOnly && <p className="kl-readonly">Projet ouvert en lecture seule — un autre onglet l’édite déjà.</p>}
-      <p className="kl-hint">Espace : lecture/pause · glisser sur la forme d’onde : sélectionner · clic : déplacer la tête de lecture.</p>
+      <p className="kl-hint">
+        Espace : lecture/pause · Ctrl+Z / Ctrl+Maj+Z : annuler/rétablir · glisser : sélectionner (poignées ajustables) · clic : tête de lecture.
+      </p>
+      {exportOpen && (
+        <ExportDialog
+          projectName={project.name}
+          edit={edit}
+          sources={srcs}
+          sampleRate={project.sampleRate}
+          channels={project.channels}
+          sel={sel}
+          mp3Ok={mp3Ok}
+          saveState={saveState}
+          onClose={() => setExportOpen(false)}
+        />
+      )}
     </section>
   )
 }

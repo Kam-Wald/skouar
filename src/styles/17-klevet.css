@@ -405,3 +405,128 @@
     width: 100%;
   }
 }
+
+/* --- KL2 : édition, sélection, marqueurs, export --- */
+
+.kl-selbar,
+.kl-editbar,
+.kl-fxbar,
+.kl-markerbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  border: 1px solid var(--border, #d4d4d8);
+  border-radius: 10px;
+  padding: 8px 10px;
+  background: var(--panel, #fff);
+}
+
+.kl-field {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8rem;
+  opacity: 0.9;
+}
+
+.kl-input.sm {
+  width: 90px;
+}
+
+.kl-input.xs {
+  width: 110px;
+  padding: 4px 8px;
+  font-size: 0.8rem;
+}
+
+.kl-sat {
+  color: #dc2626;
+  font-weight: 600;
+}
+
+.kl-markerlist {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+}
+
+.kl-markerlist li {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.kl-modal-back {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 60;
+  padding: 16px;
+}
+
+.kl-modal {
+  background: var(--panel, #fff);
+  color: inherit;
+  border-radius: 14px;
+  padding: 20px 22px;
+  max-width: 640px;
+  width: 100%;
+  max-height: 85vh;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.kl-modal-title {
+  margin: 0;
+}
+
+.kl-exp-block {
+  border-top: 1px solid var(--border, #d4d4d8);
+  padding-top: 10px;
+}
+
+.kl-exp-block h4 {
+  margin: 0 0 6px;
+}
+
+.kl-exp-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.kl-exp-list {
+  list-style: none;
+  margin: 0 0 10px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.kl-exp-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.kl-exp-row .kl-input {
+  flex: 1;
+}
+
+@media (max-width: 640px) {
+  .kl-selbar .kl-btn,
+  .kl-editbar .kl-btn {
+    flex: 1 1 45%;
+  }
+}
