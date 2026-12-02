@@ -95,7 +95,7 @@ describe('launcherBg', () => {
     expect(loadLauncherBgId()).toBe('encre')
     const encreDark = launcherBgCss(loadLauncherBgId(), 'dark')
     expect(encreDark).toContain('var(--launcher-scrim)')
-    expect(encreDark).toContain('#0b0f19')
+    expect(encreDark).toContain('#171819')
     saveLauncherBgId('aube')
     expect(launcherBgCss(loadLauncherBgId(), 'light')).toContain('linear-gradient(135deg, #c3d0fb, #f9d3e7)')
     saveLauncherBgId('points')

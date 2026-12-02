@@ -79,11 +79,11 @@ describe('Launcher (smoke jsdom)', () => {
     expect(margeTile.classList.contains('wip')).toBe(false)
     expect(margeTile.classList.contains('soon')).toBe(false)
     expect(margeTile.getAttribute('href')).toBe('/app/marge')
-    const text = div.textContent ?? ''
-    for (const tag of ['notes & bdd', 'écriture', 'pdf', 'photos', 'éditeur de code', 'productivité & focus', 'tableur', 'dessin & moodboard', 'conversion & compression', 'audio', 'unités & calcul', 'fiches & notation', 'santé & humeur', 'santé animale']) {
-      expect(text).toContain(tag)
-    }
-    expect(div.querySelectorAll('.app-tile-tag').length).toBe(14)
+    expect(div.querySelectorAll('.app-tile-desc').length).toBe(14)
+    expect(div.querySelectorAll('.app-tile-tag').length).toBe(0)
+    expect(div.querySelectorAll('input[type="search"]').length).toBe(1)
+    expect(div.querySelector('.launcher-header .launcher-mark')).toBeTruthy()
+    expect(div.querySelector('.launcher-footer')?.textContent).toContain('Local-first')
     root.unmount()
   })
 
@@ -173,7 +173,7 @@ describe('Launcher — vue tuiles/liste + anti-PiP + placeholder', () => {
     expect(localStorage.getItem('skouar:launcher:view')).toBe('list')
     expect(div.querySelectorAll('.launcher-list .app-tile.row').length).toBe(14)
     expect(div.querySelector('.app-tile.row .app-tile-desc')).toBeTruthy()
-    expect(div.querySelector('.app-tile.row .app-tile-tag')).toBeTruthy()
+    expect(div.querySelectorAll('.app-tile.row .app-tile-desc').length).toBe(14)
     const tilesBtn = Array.from(div.querySelectorAll('.view-btn')).find((b) => b.getAttribute('aria-label') === 'Vue en tuiles') as HTMLButtonElement
     await React.act(async () => {
       tilesBtn.click()

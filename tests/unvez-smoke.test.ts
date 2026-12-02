@@ -44,7 +44,7 @@ describe('Unvez — squelette (smoke jsdom)', () => {
     const u = apps.find((a) => a.id === 'unvez')
     expect(u?.component).toBeTruthy()
     expect(u?.tag).toBe('unités & calcul')
-    expect(u?.description).toContain('mémos enregistrés')
+    expect(u?.description).toContain('garde tes mémos')
   })
 
   it('rend le shell AppShell : sidebar « Calculer » (Calculatrice/Conversion) + « Mémos enregistrés » (Sans dossier), navigation entre vues', async () => {
