@@ -80,6 +80,7 @@ import { csvFileName, csvToSheet, diffWorkbooks, parseWorkbookFile, safeFileName
 import { snapshotBeforeImport } from '../../shared/backup'
 import Grid, { gridOffsets } from './parts/Grid'
 import ChartView from './parts/ChartView'
+import MonthlyPanel from './parts/MonthlyPanel'
 import FormatBar from './parts/FormatBar'
 import FormulaBar from './parts/FormulaBar'
 import StatusBar, { type StatusMode } from './parts/StatusBar'
@@ -137,6 +138,7 @@ export default function TaolApp(): JSX.Element {
   const [valText, setValText] = useState('')
   const [search, setSearch] = useState<{ q: string; rep: string; idx: number; showRep: boolean; scope: 'feuille' | 'classeur'; matches: { sheetId: string; col: number; row: number }[] } | null>(null)
   const [chartOpen, setChartOpen] = useState(false)
+  const [monthlyOpen, setMonthlyOpen] = useState(false)
   const [chartDraft, setChartDraft] = useState<{ type: ChartType; title: string; header: boolean; firstColLabels: boolean; seriesInRows: boolean }>({ type: 'line', title: '', header: true, firstColLabels: true, seriesInRows: false })
   const chartDrag = useRef<{ id: string; dx: number; dy: number } | null>(null)
   const [wbsOpen, setWbsOpen] = useState(false)
@@ -1168,6 +1170,9 @@ export default function TaolApp(): JSX.Element {
               <button type="button" className="db-btn" aria-label="Graphique sur la sélection" disabled={!canChart} onClick={openChart}>
                 📈 Graphique
               </button>
+              <button type="button" className={`db-btn${monthlyOpen ? ' active' : ''}`} aria-label="Totaux mensuels (graphique)" aria-pressed={monthlyOpen} onClick={() => setMonthlyOpen((v) => !v)}>
+                📊 Mensuel
+              </button>
             </div>
           )}
           {ribbonTab === 'donnees' && (
@@ -1341,6 +1346,7 @@ export default function TaolApp(): JSX.Element {
       ) : (
         <p className="tl-muted">Aucun classeur.</p>
       )}
+      {monthlyOpen && sheet && <MonthlyPanel sheet={sheet} onClose={() => setMonthlyOpen(false)} />}
       {quickOpen && (
         <div className="kd-pop tl-pop tl-menu" data-pop="taolquick" role="menu" aria-label="Styles rapides">
           <p className="tl-menu-label">Styles rapides (un clic) :</p>
