@@ -77,7 +77,7 @@ describe('Fichorama — fiches CRUD + détail + re-notation (smoke jsdom, vrais 
     expect(card?.textContent).toContain('Dune')
     expect(card?.textContent).toContain('9/10')
     await React.act(async () => {
-      ;(div.querySelector('.fi-sheet-card') as HTMLElement).click()
+      ;(div.querySelector('.fi-sheet-card .fi-sheet-main') as HTMLElement).click()
     })
     await flush(React, 30)
     expect(div.querySelector('.fi-sheet h2')?.textContent).toContain('Dune')

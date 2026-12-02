@@ -11,7 +11,7 @@ import SheetView, { SheetCard } from './SheetView'
 import { countSheetsOf, deleteCategory, saveCategory, withCatDefaults } from './categories'
 import { defaultCatStyle } from './catStyle'
 import { IconView } from '../../shared/IconPicker'
-import { addNote, avgNote, deleteSheet, fmtAvg, makeSheet, querySheets, saveSheet, searchSheets, type SheetFilter, type SortKey } from './sheets'
+import { addNote, avgNote, deleteSheet, fmtAvg, makeSheet, querySheets, saveSheet, searchSheets, statusLabels, statusOf, type SheetFilter, type SortKey } from './sheets'
 import { categoryStats, listCategories, listSheets, seedDefaultCategories, type Category, type Sheet, type SheetValues } from './store'
 import { backupFileName, exportData } from './io'
 import type { AppCommands } from '../../shared/cmdbar'
@@ -20,7 +20,7 @@ const app = apps.find((a) => a.id === 'fichorama')!
 
 type View = { kind: 'home' } | { kind: 'all' } | { kind: 'cat'; id: string } | { kind: 'sheet'; id: string }
 
-const NO_FILTER: SheetFilter = { q: '', favOnly: false, minNote: null, maxNote: null }
+const NO_FILTER: SheetFilter = { q: '', favOnly: false, minNote: null, maxNote: null, status: 'all' }
 
 export default function FichoramaApp() {
   const [categories, setCategories] = useState<Category[]>([])
@@ -36,6 +36,7 @@ export default function FichoramaApp() {
   const [minNote, setMinNote] = useState('')
   const [maxNote, setMaxNote] = useState('')
   const [homeQ, setHomeQ] = useState('')
+  const [statusF, setStatusF] = useState<'all' | 'todo' | 'done'>('all')
 
   const reload = async (): Promise<void> => {
     const [c, s] = await Promise.all([listCategories(), listSheets()])
@@ -82,7 +83,9 @@ export default function FichoramaApp() {
       color: d.color ?? defaultCatStyle(d.id ?? uid()).color,
       fields: d.fields,
       removedFields: d.removedFields,
-      createdAt: d.createdAt ?? now
+      createdAt: d.createdAt ?? now,
+      todoLabel: d.todoLabel,
+      doneLabel: d.doneLabel
     }
     await saveCategory(cat)
     await reload()
@@ -100,12 +103,12 @@ export default function FichoramaApp() {
     notify(moveTo ? 'Catégorie supprimée — fiches déplacées' : 'Catégorie et fiches supprimées')
   }
 
-  const saveSheetDraft = async (d: { title: string; note: number; fav: boolean; comment: string; image: Blob | null; values: SheetValues }): Promise<void> => {
+  const saveSheetDraft = async (d: { title: string; note: number; fav: boolean; comment: string; image: Blob | null; values: SheetValues; status: 'todo' | 'done' }): Promise<void> => {
     if (!sheetModal) return
     const existing = sheetModal.sheet
     const s: Sheet = existing
-      ? { ...existing, title: d.title.trim(), note: d.note, fav: d.fav, comment: d.comment, image: d.image, values: d.values, updatedAt: Date.now() }
-      : makeSheet(sheetModal.categoryId, d.title, d.note, d.values, d.comment, d.fav, d.image)
+      ? { ...existing, title: d.title.trim(), note: d.status === 'todo' ? 0 : d.note, notes: d.status === 'todo' ? [] : existing.notes.length ? existing.notes : [{ value: d.note, date: Date.now() }], fav: d.fav, comment: d.comment, image: d.image, values: d.values, status: d.status, updatedAt: Date.now() }
+      : makeSheet(sheetModal.categoryId, d.title, d.note, d.values, d.comment, d.fav, d.image, d.status)
     await saveSheet(s)
     await reload()
     setSheetModal(null)
@@ -126,6 +129,14 @@ export default function FichoramaApp() {
     notify(`Nouvelle note : ${String(value).replace('.', ',')}/10`)
   }
 
+  const onToggleStatus = async (s: Sheet): Promise<void> => {
+    const cat = categories.find((c) => c.id === s.categoryId)
+    const labels = cat ? statusLabels(cat) : { todo: 'À faire', done: 'Fait' }
+    await saveSheet(s)
+    await reload()
+    notify(statusOf(s) === 'done' ? `« ${s.title} » marqué comme ${labels.done.toLowerCase()}` : `« ${s.title} » remis en ${labels.todo.toLowerCase()}`)
+  }
+
   const selectedCat = view.kind === 'cat' || view.kind === 'sheet' ? categories.find((c) => c.id === (view.kind === 'cat' ? view.id : sheets.find((s) => s.id === view.id)?.categoryId ?? '')) ?? null : null
   const sheet = view.kind === 'sheet' ? sheets.find((s) => s.id === view.id) ?? null : null
   const sheetCat = sheet ? categories.find((c) => c.id === sheet.categoryId) ?? null : null
@@ -136,11 +147,10 @@ export default function FichoramaApp() {
     const n = Number(t)
     return isFinite(n) ? n : null
   }
-  const filter: SheetFilter = { q, favOnly, minNote: parseNote(minNote), maxNote: parseNote(maxNote) }
+  const filter: SheetFilter = { q, favOnly, minNote: parseNote(minNote), maxNote: parseNote(maxNote), status: statusF }
 
   const sidebar = (
     <>
-      <p className="fi-side-label">Fichorama</p>
       <button type="button" className={`fi-side-btn${view.kind === 'home' ? ' active' : ''}`} onClick={() => setView({ kind: 'home' })}>
         Accueil
       </button>
@@ -160,12 +170,9 @@ export default function FichoramaApp() {
           {c.name}
         </button>
       ))}
-      <p className="fi-side-label">
-        Catégories
-        <button type="button" className="fi-side-add" aria-label="Nouvelle catégorie" title="Nouvelle catégorie" onClick={() => setCatModal({})}>
-          +
-        </button>
-      </p>
+      <button type="button" className="fi-side-btn fi-side-addfull" aria-label="Nouvelle catégorie" onClick={() => setCatModal({})}>
+        ＋ Ajouter une catégorie
+      </button>
     </>
   )
 
@@ -182,6 +189,11 @@ export default function FichoramaApp() {
         <input type="checkbox" aria-label="Favoris uniquement" checked={favOnly} onChange={(e) => setFavOnly(e.target.checked)} />
         ★ Favoris
       </label>
+      <select aria-label="Filtrer par statut" value={statusF} onChange={(e) => setStatusF(e.target.value as 'all' | 'todo' | 'done')}>
+        <option value="all">Tous les statuts</option>
+        <option value="todo">À faire</option>
+        <option value="done">Fait</option>
+      </select>
       <span className="fi-toolbar-note">
         Note
         <input aria-label="Note minimale" type="number" min={0} max={10} step={0.5} value={minNote} onChange={(e) => setMinNote(e.target.value)} />
@@ -203,7 +215,13 @@ export default function FichoramaApp() {
         </p>
         <div className="fi-sheet-grid">
           {shown.map((s) => (
-            <SheetCard key={s.id} s={s} onOpen={() => setView({ kind: 'sheet', id: s.id })} />
+            <SheetCard
+              key={s.id}
+              s={s}
+              cat={categories.find((c) => c.id === s.categoryId) ?? categories.find((c) => c.id === catId) ?? ({ id: '', name: '', icon: 'star', color: '', fields: [], removedFields: [], createdAt: 0 } as Category)}
+              onOpen={() => setView({ kind: 'sheet', id: s.id })}
+              onToggleStatus={(ns) => void onToggleStatus(ns)}
+            />
           ))}
           {shown.length === 0 && <p className="fi-empty">{list.length === 0 ? 'Aucune fiche ici.' : 'Aucune fiche ne correspond.'}</p>}
           {catId && (
@@ -285,6 +303,7 @@ export default function FichoramaApp() {
             await saveSheet({ ...sheet, fav: !sheet.fav })
             await reload()
           }}
+          onToggleStatus={(ns) => void onToggleStatus(ns)}
         />
       ) : view.kind === 'home' ? (
         <section className="fi-view">
@@ -325,6 +344,7 @@ export default function FichoramaApp() {
                         <strong>{c.name}</strong>
                         <span>
                           {st.count} fiche{st.count > 1 ? 's' : ''}
+                          {st.todo > 0 ? ` — ${st.todo} ${statusLabels(c).todo.toLowerCase()}` : ''}
                           {st.avg !== null ? ` — moy. ${fmtAvg(st.avg)}/10` : ''}
                         </span>
                       </span>

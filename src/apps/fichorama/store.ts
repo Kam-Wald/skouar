@@ -25,6 +25,9 @@ export interface Category {
   fields: FieldDef[]
   removedFields: FieldDef[]
   createdAt: number
+  /** libellés du statut « à faire » (ex. « À voir ») / « fait » (ex. « Vu ») */
+  todoLabel?: string
+  doneLabel?: string
 }
 
 export type SheetValues = Record<string, unknown>
@@ -33,6 +36,8 @@ export interface NoteEntry {
   value: number
   date: number
 }
+
+export type SheetStatus = 'todo' | 'done'
 
 export interface Sheet {
   id: string
@@ -46,11 +51,15 @@ export interface Sheet {
   values: SheetValues
   createdAt: number
   updatedAt: number
+  /** « à faire » (à voir/lire/tester…) ou « fait » — absent = fait (rétrocompatibilité) */
+  status?: SheetStatus
 }
 
 interface CategorySeed {
   name: string
   fields: { label: string; type: FieldType; options?: string[] }[]
+  todoLabel?: string
+  doneLabel?: string
 }
 
 const GENRES = ['Action', 'Aventure', 'Comédie', 'Drame', 'Fantastique', 'Horreur', 'Romance', 'Science-fiction', 'Thriller', 'Documentaire']
@@ -61,15 +70,15 @@ const ARTS = ['Peinture', 'Sculpture', 'Photo', 'Installation', 'Art contemporai
 const PLATEFORMES = ['PC', 'PlayStation', 'Xbox', 'Switch', 'Mobile', 'Autre']
 
 export const DEFAULT_CATEGORY_SEEDS: CategorySeed[] = [
-  { name: 'Films', fields: [{ label: 'Réalisateur', type: 'texte' }, { label: 'Année', type: 'nombre' }, { label: 'Genre', type: 'liste', options: GENRES }, { label: 'Durée (min)', type: 'nombre' }] },
-  { name: 'Livres', fields: [{ label: 'Auteur', type: 'texte' }, { label: 'Année', type: 'nombre' }, { label: 'Genre', type: 'liste', options: GENRES }, { label: 'Lu le', type: 'date' }] },
-  { name: 'Albums', fields: [{ label: 'Artiste', type: 'texte' }, { label: 'Année', type: 'nombre' }, { label: 'Genre', type: 'liste', options: ['Rock', 'Pop', 'Jazz', 'Électro', 'Hip-hop', 'Classique', 'Autre'] }] },
-  { name: 'Mangas/BD', fields: [{ label: 'Auteur', type: 'texte' }, { label: 'Tome', type: 'nombre' }, { label: 'Année', type: 'nombre' }] },
-  { name: 'Jeux vidéo', fields: [{ label: 'Studio', type: 'texte' }, { label: 'Plateforme', type: 'liste', options: PLATEFORMES }, { label: 'Année', type: 'nombre' }] },
-  { name: 'Restaurants', fields: [{ label: 'Adresse', type: 'texte' }, { label: 'Prix moyen (€)', type: 'nombre' }, { label: 'Spécialités', type: 'liste', options: [] }] },
-  { name: 'Bars', fields: [{ label: 'Adresse', type: 'texte' }, { label: 'Ambiance', type: 'liste', options: AMBIANCES }] },
-  { name: 'Musées/Expos', fields: [{ label: 'Ville', type: 'texte' }, { label: 'Date de visite', type: 'date' }, { label: "Type d'art", type: 'liste', options: ARTS }] },
-  { name: 'Recettes', fields: [{ label: 'Type de plat', type: 'liste', options: PLATS }, { label: 'Difficulté', type: 'liste', options: DIFF }, { label: 'Temps (min)', type: 'nombre' }] }
+  { name: 'Films', todoLabel: 'À voir', doneLabel: 'Vu', fields: [{ label: 'Réalisateur', type: 'texte' }, { label: 'Année', type: 'nombre' }, { label: 'Genre', type: 'liste', options: GENRES }, { label: 'Durée (min)', type: 'nombre' }] },
+  { name: 'Livres', todoLabel: 'À lire', doneLabel: 'Lu', fields: [{ label: 'Auteur', type: 'texte' }, { label: 'Année', type: 'nombre' }, { label: 'Genre', type: 'liste', options: GENRES }, { label: 'Lu le', type: 'date' }] },
+  { name: 'Albums', todoLabel: 'À écouter', doneLabel: 'Écouté', fields: [{ label: 'Artiste', type: 'texte' }, { label: 'Année', type: 'nombre' }, { label: 'Genre', type: 'liste', options: ['Rock', 'Pop', 'Jazz', 'Électro', 'Hip-hop', 'Classique', 'Autre'] }] },
+  { name: 'Mangas/BD', todoLabel: 'À lire', doneLabel: 'Lu', fields: [{ label: 'Auteur', type: 'texte' }, { label: 'Tome', type: 'nombre' }, { label: 'Année', type: 'nombre' }] },
+  { name: 'Jeux vidéo', todoLabel: 'À jouer', doneLabel: 'Joué', fields: [{ label: 'Studio', type: 'texte' }, { label: 'Plateforme', type: 'liste', options: PLATEFORMES }, { label: 'Année', type: 'nombre' }] },
+  { name: 'Restaurants', todoLabel: 'À tester', doneLabel: 'Testé', fields: [{ label: 'Adresse', type: 'texte' }, { label: 'Prix moyen (€)', type: 'nombre' }, { label: 'Spécialités', type: 'liste', options: [] }] },
+  { name: 'Bars', todoLabel: 'À tester', doneLabel: 'Testé', fields: [{ label: 'Adresse', type: 'texte' }, { label: 'Ambiance', type: 'liste', options: AMBIANCES }] },
+  { name: 'Musées/Expos', todoLabel: 'À visiter', doneLabel: 'Visité', fields: [{ label: 'Ville', type: 'texte' }, { label: 'Date de visite', type: 'date' }, { label: "Type d'art", type: 'liste', options: ARTS }] },
+  { name: 'Recettes', todoLabel: 'À tester', doneLabel: 'Testée', fields: [{ label: 'Type de plat', type: 'liste', options: PLATS }, { label: 'Difficulté', type: 'liste', options: DIFF }, { label: 'Temps (min)', type: 'nombre' }] }
 ]
 
 export async function seedDefaultCategories(): Promise<void> {
@@ -88,6 +97,8 @@ export async function seedDefaultCategories(): Promise<void> {
       name: c.name,
       icon: style.icon,
       color: style.color,
+      todoLabel: c.todoLabel,
+      doneLabel: c.doneLabel,
       fields: c.fields.map((f) => ({ id: uid(), label: f.label, type: f.type, options: f.options ? [...f.options] : undefined })),
       removedFields: [],
       createdAt: now + i
@@ -110,11 +121,12 @@ export function sheetAvgNote(s: Sheet): number {
   return s.note
 }
 
-export function categoryStats(sheets: Sheet[], categoryId: string): { count: number; avg: number | null } {
+export function categoryStats(sheets: Sheet[], categoryId: string): { count: number; avg: number | null; todo: number } {
   const inCat = sheets.filter((s) => s.categoryId === categoryId)
   const count = inCat.length
-  const avg = count === 0 ? null : inCat.reduce((a, s) => a + s.note, 0) / count
-  return { count, avg }
+  const done = inCat.filter((s) => (s.status ?? 'done') === 'done')
+  const avg = done.length === 0 ? null : done.reduce((a, s) => a + s.note, 0) / done.length
+  return { count, avg, todo: count - done.length }
 }
 
 export function dbName(): string {

@@ -23,6 +23,8 @@ export interface CategoryDraft {
   fields: FieldDef[]
   removedFields: FieldDef[]
   createdAt?: number
+  todoLabel?: string
+  doneLabel?: string
 }
 
 export default function CategoryModal({
@@ -42,6 +44,8 @@ export default function CategoryModal({
   const [newLabel, setNewLabel] = useState('')
   const [newType, setNewType] = useState<FieldType>('texte')
   const [newOptions, setNewOptions] = useState('')
+  const [todoLabel, setTodoLabel] = useState(initial?.todoLabel ?? '')
+  const [doneLabel, setDoneLabel] = useState(initial?.doneLabel ?? '')
   useDismiss('fi-cat', true, onClose)
 
   const addField = (): void => {
@@ -77,17 +81,24 @@ export default function CategoryModal({
             ✕
           </button>
         </div>
-        <label className="settings-field">
-          <span>Nom</span>
+        <div className="fi-field">
+          <span className="fi-field-label">Nom</span>
           <input aria-label="Nom de la catégorie" value={name} onChange={(e) => setName(e.target.value)} autoFocus />
-        </label>
-        <div className="settings-field">
-          <span>Picto</span>
+        </div>
+        <div className="fi-field">
+          <span className="fi-field-label">Picto</span>
           <IconPicker value={icon} onChange={setIcon} />
         </div>
-        <div className="settings-field">
-          <span>Couleur</span>
+        <div className="fi-field">
+          <span className="fi-field-label">Couleur</span>
           <ColorSwatches value={color} onChange={setColor} title="Couleur de la catégorie" />
+        </div>
+        <div className="fi-field">
+          <span className="fi-field-label">Libellés du statut (laisser vide = « À faire » / « Fait »)</span>
+          <div className="fi-label-pair">
+            <input aria-label="Libellé du statut à faire" placeholder="ex. À voir" value={todoLabel} onChange={(e) => setTodoLabel(e.target.value)} />
+            <input aria-label="Libellé du statut fait" placeholder="ex. Vu" value={doneLabel} onChange={(e) => setDoneLabel(e.target.value)} />
+          </div>
         </div>
         <div className="settings-field">
           <span>Champs affichés (dans l'ordre)</span>
@@ -152,7 +163,7 @@ export default function CategoryModal({
             className="db-btn primary"
             aria-label="Enregistrer la catégorie"
             disabled={!valid}
-            onClick={() => onSave({ id: initial?.id, name: name.trim(), icon, color, fields, removedFields, createdAt: initial?.createdAt })}
+            onClick={() => onSave({ id: initial?.id, name: name.trim(), icon, color, fields, removedFields, createdAt: initial?.createdAt, todoLabel: todoLabel.trim() || undefined, doneLabel: doneLabel.trim() || undefined })}
           >
             Enregistrer
           </button>

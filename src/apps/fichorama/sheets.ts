@@ -1,5 +1,16 @@
 import { uid } from '../../shared/db'
-import { db, type Category, type Sheet, type SheetValues } from './store'
+import { db, type Category, type Sheet, type SheetStatus, type SheetValues } from './store'
+
+export const statusOf = (s: Sheet): SheetStatus => s.status ?? 'done'
+
+export function statusLabels(cat: Category): { todo: string; done: string } {
+  return { todo: cat.todoLabel || 'À faire', done: cat.doneLabel || 'Fait' }
+}
+
+export function toggleSheetStatus(s: Sheet): Sheet {
+  const next: SheetStatus = statusOf(s) === 'todo' ? 'done' : 'todo'
+  return { ...s, status: next, updatedAt: Date.now() }
+}
 
 export type SortKey = 'note' | 'date' | 'titre' | 'fav'
 
@@ -23,21 +34,24 @@ export function makeSheet(
   values: SheetValues,
   comment: string,
   fav: boolean,
-  image: Blob | null
+  image: Blob | null,
+  status: SheetStatus = 'done'
 ): Sheet {
   const now = Date.now()
+  const todo = status === 'todo'
   return {
     id: uid(),
     categoryId: catId,
     title: title.trim(),
-    note,
-    notes: [{ value: note, date: now }],
+    note: todo ? 0 : note,
+    notes: todo ? [] : [{ value: note, date: now }],
     fav,
     comment,
     image,
     values,
     createdAt: now,
-    updatedAt: now
+    updatedAt: now,
+    status
   }
 }
 
@@ -128,11 +142,14 @@ export interface SheetFilter {
   favOnly: boolean
   minNote: number | null
   maxNote: number | null
+  status: 'all' | SheetStatus
 }
 
 export function filterSheets(sheets: Sheet[], f: SheetFilter): Sheet[] {
   let arr = searchSheets(sheets, f.q)
   if (f.favOnly) arr = arr.filter((s) => s.fav)
+  if (f.status === 'todo') arr = arr.filter((s) => statusOf(s) === 'todo')
+  else if (f.status === 'done') arr = arr.filter((s) => statusOf(s) === 'done')
   const min = f.minNote
   const max = f.maxNote
   if (min !== null && isFinite(min)) arr = arr.filter((s) => s.note >= min)
@@ -145,7 +162,9 @@ export function querySheets(sheets: Sheet[], f: SheetFilter, sort: SortKey): She
 }
 
 export function avgNote(sheets: Sheet[]): number | null {
-  return sheets.length === 0 ? null : sheets.reduce((a, s) => a + s.note, 0) / sheets.length
+  const done = sheets.filter((s) => statusOf(s) === 'done')
+  if (done.length === 0) return null
+  return done.reduce((a, s) => a + s.note, 0) / done.length
 }
 
 export function fmtAvg(n: number): string {

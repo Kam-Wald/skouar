@@ -98,6 +98,8 @@ export async function parseBackup(json: string): Promise<FichoramaBackup> {
     if (!isStr(o.id) || !isStr(o.name) || !Array.isArray(o.fields) || !Array.isArray(o.removedFields) || !isNum(o.createdAt)) {
       throw new Error('Sauvegarde invalide : catégorie mal formée')
     }
+    if (o.todoLabel !== undefined && typeof o.todoLabel !== 'string') throw new Error('Sauvegarde invalide : libellé « à faire » (catégorie)')
+    if (o.doneLabel !== undefined && typeof o.doneLabel !== 'string') throw new Error('Sauvegarde invalide : libellé « fait » (catégorie)')
     for (const f of o.fields) checkField(f, `catégorie ${o.name}`)
     for (const f of o.removedFields) checkField(f, `catégorie ${o.name} (champs retirés)`)
   }
@@ -110,6 +112,7 @@ export async function parseBackup(json: string): Promise<FichoramaBackup> {
       throw new Error('Sauvegarde invalide : historique de notes')
     }
     if (!isBool(o.fav) || typeof o.comment !== 'string' || !isNum(o.createdAt) || !isNum(o.updatedAt)) throw new Error('Sauvegarde invalide : fiche mal formée (fav/commentaire/dates)')
+    if (o.status !== undefined && o.status !== 'todo' && o.status !== 'done') throw new Error('Sauvegarde invalide : statut de fiche inconnu')
     if (!o.values || typeof o.values !== 'object' || Array.isArray(o.values)) throw new Error('Sauvegarde invalide : valeurs de champs')
     if (o.image !== null && o.image !== undefined && (typeof o.image !== 'object' || (o.image as { __blob?: unknown }).__blob !== true)) {
       throw new Error('Sauvegarde invalide : image mal formée')

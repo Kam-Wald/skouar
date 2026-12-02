@@ -1,13 +1,13 @@
 import { useState } from 'react'
 import { notify } from '../../shared/notify'
 import { useDismiss } from '../../shared/useDismiss'
-import { imageUrl, quotaWarning, resizeImage, validateSheet } from './sheets'
-import type { Category, Sheet, SheetValues } from './store'
+import { imageUrl, quotaWarning, resizeImage, statusLabels, statusOf, validateSheet } from './sheets'
+import type { Category, Sheet, SheetStatus, SheetValues } from './store'
 
 interface Props {
   category: Category
   sheet?: Sheet
-  onSave: (s: { title: string; note: number; fav: boolean; comment: string; image: Blob | null; values: SheetValues }) => void
+  onSave: (s: { title: string; note: number; fav: boolean; comment: string; image: Blob | null; values: SheetValues; status: SheetStatus }) => void
   onClose: () => void
 }
 
@@ -18,7 +18,9 @@ export default function SheetModal({ category, sheet, onSave, onClose }: Props):
   const [comment, setComment] = useState(sheet?.comment ?? '')
   const [image, setImage] = useState<Blob | null>(sheet?.image ?? null)
   const [values, setValues] = useState<SheetValues>(sheet?.values ?? {})
+  const [status, setStatus] = useState<SheetStatus>(sheet ? statusOf(sheet) : 'done')
   useDismiss('fi-sheet', true, onClose)
+  const labels = statusLabels(category)
 
   const setVal = (fid: string, v: unknown): void => setValues((prev) => ({ ...prev, [fid]: v }))
 
@@ -29,7 +31,7 @@ export default function SheetModal({ category, sheet, onSave, onClose }: Props):
       notify(err)
       return
     }
-    onSave({ title, note: n, fav, comment, image, values })
+    onSave({ title, note: status === 'todo' ? 0 : n, fav, comment, image, values, status })
   }
 
   const onImage = async (e: React.ChangeEvent<HTMLInputElement>): Promise<void> => {
@@ -52,25 +54,36 @@ export default function SheetModal({ category, sheet, onSave, onClose }: Props):
             ✕
           </button>
         </div>
-        <label className="settings-field">
-          <span>Titre *</span>
+        <div className="fi-field">
+          <span className="fi-field-label">Titre *</span>
           <input aria-label="Titre" value={title} onChange={(e) => setTitle(e.target.value)} autoFocus />
-        </label>
-        <label className="settings-field">
-          <span>Note sur 10</span>
-          <input aria-label="Note sur 10" type="number" min={0} max={10} step={0.5} value={note} onChange={(e) => setNote(e.target.value)} />
-        </label>
+        </div>
+        <fieldset className="fi-field fi-status-pick">
+          <legend className="fi-field-label">Statut</legend>
+          <label className="settings-check">
+            <input type="radio" name="fi-status" aria-label={labels.done} checked={status === 'done'} onChange={() => setStatus('done')} />
+            <span>{labels.done} (noté)</span>
+          </label>
+          <label className="settings-check">
+            <input type="radio" name="fi-status" aria-label={labels.todo} checked={status === 'todo'} onChange={() => setStatus('todo')} />
+            <span>{labels.todo} (pas encore noté)</span>
+          </label>
+        </fieldset>
+        <div className="fi-field">
+          <span className="fi-field-label">Note sur 10{status === 'todo' ? ' (non applicable tant que « ' + labels.todo + ' »)' : ''}</span>
+          <input aria-label="Note sur 10" type="number" min={0} max={10} step={0.5} value={note} disabled={status === 'todo'} onChange={(e) => setNote(e.target.value)} />
+        </div>
         <label className="settings-check">
           <input type="checkbox" aria-label="Favori" checked={fav} onChange={(e) => setFav(e.target.checked)} />
           <span>Favori ★</span>
         </label>
-        <label className="settings-field">
-          <span>Image (redimensionnée à ~400 px max)</span>
+        <div className="fi-field">
+          <span className="fi-field-label">Image (redimensionnée à ~400 px max)</span>
           <input type="file" accept="image/*" aria-label="Image de la fiche" onChange={(e) => void onImage(e)} />
           {img && <img className="fi-sheet-img-preview" src={img} alt="Aperçu" />}
-        </label>
+        </div>
         {category.fields.map((f) => (
-          <label key={f.id} className="settings-field">
+          <label key={f.id} className="fi-field">
             <span>
               {f.label}
               {f.required ? ' *' : ''}
@@ -100,8 +113,8 @@ export default function SheetModal({ category, sheet, onSave, onClose }: Props):
             )}
           </label>
         ))}
-        <label className="settings-field">
-          <span>Commentaire</span>
+        <label className="fi-field">
+          <span className="fi-field-label">Commentaire</span>
           <textarea aria-label="Commentaire" rows={4} value={comment} onChange={(e) => setComment(e.target.value)} />
         </label>
         <div className="modal-actions">
