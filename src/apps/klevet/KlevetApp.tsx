@@ -26,12 +26,15 @@ import {
 } from './store'
 import EditorView from './EditorView'
 import RecorderView from './RecorderView'
+import { buildProjectPackage, importProjectPackage, PackageError } from './package'
+import type { SourceRow } from './store'
 
 const app = apps.find((a) => a.id === 'klevet')!
 
 interface OpenState {
   project: ProjectRow
   sources: Map<string, Float32Array[]>
+  sourceRows: SourceRow[]
   markers: Marker[]
 }
 
@@ -116,7 +119,7 @@ export default function KlevetApp() {
       if (l.granted) lockRef.current = l
       setReadOnly(!l.granted)
       if (!l.granted) notify('Projet déjà ouvert en édition dans un autre onglet — lecture seule ici')
-      setOpen({ project: p, sources, markers })
+      setOpen({ project: p, sources, sourceRows: rows, markers })
       setView('editor')
     } catch (e) {
       notify(e instanceof Error ? e.message : 'Ouverture impossible')
@@ -228,6 +231,18 @@ export default function KlevetApp() {
     [reload]
   )
 
+  const importRefPkg = useRef<HTMLInputElement>(null)
+
+  const importPackage = useCallback(async (file: File): Promise<void> => {
+    try {
+      const p = await importProjectPackage(file)
+      notify(`Projet « ${p.name} » importé en nouveau projet`)
+      void reload()
+    } catch (e) {
+      notify(e instanceof PackageError ? `Paquet refusé : ${e.message}` : 'Import impossible — aucun projet créé')
+    }
+  }, [reload])
+
   const onDrop = useCallback(
     (e: React.DragEvent): void => {
       e.preventDefault()
@@ -246,6 +261,7 @@ export default function KlevetApp() {
     exports: open
       ? [
           { id: 'panel', label: `Ouvrir les exports de « ${open.project.name} »`, hint: 'WAV, MP3, extraits marqueurs (ZIP)', run: () => dispatchCmd('klevet', { type: 'open-export' }) },
+          { id: 'pkg', label: `Exporter le projet éditable (.klevet.zip)`, hint: 'manifeste versionné + sources', run: () => dispatchCmd('klevet', { type: 'export-package' }) },
           { id: 'wav', label: `Exporter la source « ${open.project.name} » en WAV`, hint: 'fichier d’origine, PCM 16 bits', run: exportWav }
         ]
       : [{ id: 'none', label: 'Aucun audio à exporter pour l’instant', run: () => notify('Ouvre un projet ou enregistre une prise pour exporter') }],
@@ -322,6 +338,23 @@ export default function KlevetApp() {
             </button>
           </div>
           <p className="kl-hint">Tu peux aussi déposer un fichier audio n’importe où sur cette page.</p>
+          <div>
+            <button type="button" className="kl-mini" onClick={() => importRefPkg.current?.click()}>
+              📥 Importer un projet (.klevet.zip)
+            </button>
+            <input
+              ref={importRefPkg}
+              type="file"
+              accept=".zip,application/zip"
+              className="kl-hidden"
+              aria-label="Importer un projet Klevet"
+              onChange={(e) => {
+                const f = e.target.files?.[0]
+                if (f) void importPackage(f)
+                e.target.value = ''
+              }}
+            />
+          </div>
           <h3 className="kl-home-sub">Projets récents</h3>
           {!visible.length && <p className="kl-empty">{projects.length ? 'Aucun projet ne correspond à la recherche.' : 'Aucun projet pour l’instant — ouvre un audio ou enregistre une prise.'}</p>}
           <ul className="kl-list">
@@ -346,6 +379,7 @@ export default function KlevetApp() {
         <EditorView
           project={open.project}
           sources={open.sources}
+          sourceRows={open.sourceRows}
           markers={open.markers}
           readOnly={readOnly}
           saveState={saveState}

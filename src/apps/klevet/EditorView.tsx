@@ -24,16 +24,19 @@ import {
 import { pcmToBuffer } from './audioBuffer'
 import { matchGainDb } from './silences'
 import SilencePanel from './SilencePanel'
+import SeparatePanel from './SeparatePanel'
 import { decodeAudio } from '../tassou/audio'
 import { notify } from '../../shared/notify'
 import { onCmd } from '../../shared/cmdbar'
-import { saveSource, type ProjectRow } from './store'
+import { saveSource, type ProjectRow, type SourceRow } from './store'
 import { uid } from '../../shared/db'
 import ExportDialog from './ExportDialog'
+import { buildProjectPackage } from './package'
 
 interface EditorViewProps {
   project: ProjectRow
   sources: Map<string, Float32Array[]>
+  sourceRows: SourceRow[]
   markers: Marker[]
   readOnly: boolean
   saveState: SaveState
@@ -43,7 +46,7 @@ interface EditorViewProps {
   onClose: () => void
 }
 
-export default function EditorView({ project, sources, markers, readOnly, saveState, mp3Ok, onRename, onEdit, onClose }: EditorViewProps) {
+export default function EditorView({ project, sources, sourceRows, markers, readOnly, saveState, mp3Ok, onRename, onEdit, onClose }: EditorViewProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const wrapRef = useRef<HTMLDivElement>(null)
   const playerRef = useRef<AudioPlayer | null>(null)
@@ -184,7 +187,8 @@ export default function EditorView({ project, sources, markers, readOnly, saveSt
   }, [draw])
 
   const applyEdit = useCallback(
-    (next: EditState): void => {
+    (next: EditState, added?: Map<string, Float32Array[]>): void => {
+      if (added && added.size) setSrcs((m) => new Map([...m, ...added]))
       setPast((p) => [...p.slice(-49), edit])
       setFuture([])
       setEdit(next)
@@ -238,8 +242,26 @@ export default function EditorView({ project, sources, markers, readOnly, saveSt
   useEffect(() => {
     return onCmd<{ type: string }>('klevet', (d) => {
       if (d.type === 'open-export') setExportOpen(true)
+      if (d.type === 'export-package') {
+        void (async () => {
+          try {
+            const blob = await buildProjectPackage({ ...project, segments: edit.segments as EditSegment[] }, edit.markers, sourceRows)
+            const url = URL.createObjectURL(blob)
+            const a = document.createElement('a')
+            a.href = url
+            a.download = `${project.name.replace(/[\\/:*?"<>|]/g, '_').trim() || 'projet'}.klevet.zip`
+            document.body.appendChild(a)
+            a.click()
+            a.remove()
+            setTimeout(() => URL.revokeObjectURL(url), 5000)
+            notify('Projet éditable exporté (.klevet.zip)')
+          } catch (e) {
+            notify(e instanceof Error ? e.message : 'Export du projet impossible')
+          }
+        })()
+      }
     })
-  }, [])
+  }, [edit, project, sourceRows])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
@@ -607,6 +629,26 @@ export default function EditorView({ project, sources, markers, readOnly, saveSt
         sampleRate={project.sampleRate}
         readOnly={readOnly}
         onApply={(segments, markers) => applyEdit({ segments, markers })}
+        onPreview={(channels, label) => {
+          setPreview(channels ? { channels, label } : null)
+          setAb(channels ? 'proc' : 'orig')
+        }}
+        onPlayAt={(t) => {
+          seek(t)
+          const p = playerRef.current
+          if (p) {
+            p.play(t, null)
+            setPlaying(true)
+          }
+        }}
+      />
+      <SeparatePanel
+        projectId={project.id}
+        edit={edit}
+        srcs={srcs}
+        sampleRate={project.sampleRate}
+        readOnly={readOnly}
+        onApply={(segments, markers, added) => applyEdit({ segments, markers }, added)}
         onPreview={(channels, label) => {
           setPreview(channels ? { channels, label } : null)
           setAb(channels ? 'proc' : 'orig')
