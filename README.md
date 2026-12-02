@@ -24,7 +24,7 @@ Tes données restent sur ton appareil (IndexedDB + localStorage).
 | Salveto 🩺 | · santé & humeur (desktop-only) | en reconstruction |
 | Tres ✏️ | · dessin & moodboard | en place — croquis immédiat (crayon à pression, formes, texte, calques, undo/redo), planches d'inspiration, pistes + calques d'étude, exports PNG/SVG/PDF et paquet projet `.tres.zip` ; hors ligne |
 | Tassou 🗜️ | · conversion & compression | en place — images (JPEG/PNG/WebP/BMP/GIF/SVG/HEIC/AVIF), audio (WAV/MP3), TXT/MD/HTML/CSV/JSON, PDF→images, ZIP/TAR/GZ ; hors ligne |
-| Klevet 🎤 | · audio & montage | en place — KL1 : ouvrir un audio (WAV/MP3/FLAC/M4A/OGG), enregistrer au micro avec marqueurs, forme d’onde multi-niveaux, lecture/zoom/boucle de sélection, export WAV ; hors ligne |
+| Klevet 🎤 | · audio & montage | en place — ouvrir/enregistrer (micro + marqueurs), montage non destructif (couper/scinder/dupliquer/déplacer/insérer, gain, fondus, undo/redo), silences raccourcis avec aperçu A/B, séparation voix stéréo, exports WAV/MP3/extraits ZIP, paquet projet .klevet.zip ; base skouar-klevet dans la sauvegarde globale ; hors ligne |
 
 Chaque app est reconstruite une par une, précédée de son propre CDC (voir
 [`docs/cdc-global.md`](docs/cdc-global.md)).
