@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import AppShell, { AppSkeleton } from '../../shared/AppShell'
 import { snapshotBeforeImport } from '../../shared/backup'
 import { getHome, setHome, pruneTrash, newPage, migrateLegacy, openWorkspace, selectPage, type LegacyWorkspace } from './store'
@@ -74,6 +75,7 @@ export default function KarnetoApp() {
   const [replacement, setReplacement] = useState('')
   const [matchAt, setMatchAt] = useState(0)
   const { queue, flush, status, savedAt } = usePageSave()
+  const [params, setParams] = useSearchParams()
 
   useEffect(() => {
     let alive = true
@@ -178,6 +180,17 @@ export default function KarnetoApp() {
       setError('Impossible de mémoriser la page sélectionnée.')
     }
   }
+
+  // Lien profond de la recherche globale (?page=<id>) : ouvre la page concernée
+  const deepLinked = useRef(false)
+  useEffect(() => {
+    const pid = params.get('page')
+    if (!pid || deepLinked.current || !workspace) return
+    deepLinked.current = true
+    setParams({}, { replace: true })
+    if (workspace.pages.some((p) => p.id === pid && !p.deletedAt)) void choose(pid)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [params, workspace])
 
   const create = async (template?: TemplateSpec, imported?: Page, parentId?: string) => {
     if (!canEdit || !(await flush())) return
