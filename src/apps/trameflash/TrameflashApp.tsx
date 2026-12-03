@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Play, Pause, Scissors, Trash2, Plus, Download, Film, Music, Type, Image as ImageIcon } from 'lucide-react'
+import { Play, Pause, Scissors, Trash2, Plus, Download, Film, Music, Type, Image as ImageIcon, Mic } from 'lucide-react'
 import AppShell from '../../shared/AppShell'
 import { notify } from '../../shared/notify'
 import { apps } from '../registry'
@@ -11,6 +11,7 @@ import {
 import { delProject, getProject, listMedia, listProjects, mediaUsage, putMedia, putProject, delMedia, type MediaRow, uid } from './store'
 import { exportCaps, renderProject, type RenderProgress } from './render'
 import { estimatePackageBytes, exportProjectPackage, importProjectPackage } from './package'
+import RecorderPanel from './RecorderPanel'
 import '../../styles/18-trameflash.css'
 
 const app = apps.find((a) => a.id === 'trameflash')!
@@ -69,6 +70,7 @@ export default function TrameflashApp(): JSX.Element {
   const [zoom, setZoom] = useState(40) // px par seconde
   const [exporting, setExporting] = useState<RenderProgress | null>(null)
   const [homeQuery, setHomeQuery] = useState('')
+  const [voiceOpen, setVoiceOpen] = useState(false)
   const abortRef = useRef<AbortController | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
   const fileRef2 = useRef<HTMLInputElement>(null)
@@ -228,6 +230,11 @@ export default function TrameflashApp(): JSX.Element {
           </div>
         </section>
       )}
+      {view === 'editor' && project && voiceOpen && (
+        <RecorderPanel project={project} projectId={project.id} playhead={playhead}
+          onDone={async (p, row) => { await putMedia(row); await save(p); setMedia(await listMedia(p.id)) }}
+          onClose={() => setVoiceOpen(false)} />
+      )}
       {view === 'editor' && project && (
         <section className="tf-editor">
           <header className="tf-editor-head">
@@ -237,6 +244,7 @@ export default function TrameflashApp(): JSX.Element {
               {Object.entries(FORMAT_SIZE).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
             </select>
             <span className="tf-muted">{fmtTime(total)}</span>
+            <button type="button" className="db-btn" onClick={() => setVoiceOpen(true)} title="Enregistrer une voix off depuis la tête de lecture"><Mic size={15} aria-hidden /> Voix off</button>
             <button type="button" className="db-btn" onClick={() => setPlaying((p) => !p)} aria-label={playing ? 'Pause' : 'Lecture'}>
               {playing ? <Pause size={15} aria-hidden /> : <Play size={15} aria-hidden />}
             </button>
