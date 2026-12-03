@@ -81,6 +81,17 @@ export interface CkReminder {
   done: boolean
 }
 
+export interface CkEvent {
+  id: string
+  title: string
+  start: string // ISO
+  end: string | null // ISO
+  allDay: boolean
+  note: string
+  reminderMin: number | null
+  createdAt: number
+}
+
 export const db = createAppDb('skouar-cockpit', [
   {
     version: 1,
@@ -101,6 +112,12 @@ export const db = createAppDb('skouar-cockpit', [
       goals: 'id, weekStart',
       reminders: 'id, at, done'
     }
+  },
+  {
+    version: 3,
+    stores: {
+      events: 'id, start, allDay'
+    }
   }
 ])
 
@@ -113,6 +130,7 @@ export const dayItemsT = db.table<CkDayItem, string>('dayItems')
 export const shutdownsT = db.table<CkShutdown, string>('shutdowns')
 export const goalsT = db.table<CkGoal, string>('goals')
 export const remindersT = db.table<CkReminder, string>('reminders')
+export const eventsT = db.table<CkEvent, string>('events')
 
 const kv = kvOf(db)
 export const loadKV = kv.loadKV
@@ -171,6 +189,12 @@ export const putReminder = (r: CkReminder): Promise<string> => remindersT.put(r)
 export const delReminder = (id: string): Promise<void> => remindersT.delete(id)
 export const dueReminders = (now: number): Promise<CkReminder[]> =>
   remindersT.orderBy('at').toArray().then((rs) => rs.filter((r) => !r.done && r.at <= now))
+export const listEvents = (): Promise<CkEvent[]> => eventsT.orderBy('start').toArray()
+export const putEvent = (e: CkEvent): Promise<string> => eventsT.put(e).then(() => e.id)
+export const delEvent = (id: string): Promise<void> => eventsT.delete(id)
+/** ids d'événements déjà notifiés (msg 'event:<id>') */
+export const remindedEventIds = (): Promise<Set<string>> =>
+  remindersT.toArray().then((rs) => new Set(rs.filter((r) => r.msg.startsWith('event:')).map((r) => r.msg.slice(6))))
 
 export interface CkExport {
   app: string
@@ -184,10 +208,11 @@ export interface CkExport {
   shutdowns: CkShutdown[]
   goals: CkGoal[]
   reminders: CkReminder[]
+  events: CkEvent[]
 }
 
 export async function exportAll(): Promise<CkExport> {
-  const [sessions, tasks, subtasks, routines, dayChecks, dayItems, shutdowns, goals, reminders] = await Promise.all([
+  const [sessions, tasks, subtasks, routines, dayChecks, dayItems, shutdowns, goals, reminders, events] = await Promise.all([
     sessionsT.toArray(),
     tasksT.toArray(),
     subtasksT.toArray(),
@@ -196,15 +221,16 @@ export async function exportAll(): Promise<CkExport> {
     dayItemsT.toArray(),
     shutdownsT.toArray(),
     goalsT.toArray(),
-    remindersT.toArray()
+    remindersT.toArray(),
+    eventsT.toArray()
   ])
-  return { app: 'skouar-cockpit', at: Date.now(), sessions, tasks, subtasks, routines, dayChecks, dayItems, shutdowns, goals, reminders }
+  return { app: 'skouar-cockpit', at: Date.now(), sessions, tasks, subtasks, routines, dayChecks, dayItems, shutdowns, goals, reminders, events }
 }
 
 export async function importAll(data: CkExport): Promise<void> {
   await Promise.all([
     sessionsT.clear(), tasksT.clear(), subtasksT.clear(), routinesT.clear(),
-    dayChecksT.clear(), dayItemsT.clear(), shutdownsT.clear(), goalsT.clear(), remindersT.clear()
+    dayChecksT.clear(), dayItemsT.clear(), shutdownsT.clear(), goalsT.clear(), remindersT.clear(), eventsT.clear()
   ])
   await Promise.all([
     sessionsT.bulkPut(data.sessions ?? []),
@@ -215,12 +241,13 @@ export async function importAll(data: CkExport): Promise<void> {
     dayItemsT.bulkPut(data.dayItems ?? []),
     shutdownsT.bulkPut(data.shutdowns ?? []),
     goalsT.bulkPut(data.goals ?? []),
-    remindersT.bulkPut(data.reminders ?? [])
+    remindersT.bulkPut(data.reminders ?? []),
+    eventsT.bulkPut(data.events ?? [])
   ])
 }
 
 
-const CK_TABLES = ['sessions', 'tasks', 'subtasks', 'routines', 'dayChecks', 'dayItems', 'shutdowns', 'goals', 'reminders'] as const
+const CK_TABLES = ['sessions', 'tasks', 'subtasks', 'routines', 'dayChecks', 'dayItems', 'shutdowns', 'goals', 'reminders', 'events'] as const
 
 export function parseCkExport(text: string): CkExport {
   let data: unknown
@@ -264,7 +291,8 @@ export function parseCkExport(text: string): CkExport {
       return v as CkShutdown[]
     })(),
     goals: arr(rec.goals, 'objectifs') as unknown as CkGoal[],
-    reminders: arr(rec.reminders, 'rappels') as unknown as CkReminder[]
+    reminders: arr(rec.reminders, 'rappels') as unknown as CkReminder[],
+    events: arr(rec.events, 'événements') as unknown as CkEvent[]
   }
 }
 

@@ -27,6 +27,10 @@ import {
   listDayItems,
   listGoals,
   listReminders,
+  listEvents,
+  putEvent,
+  delEvent,
+  remindedEventIds,
   listSessions,
   listShutdowns,
   listSubtasks,
@@ -53,15 +57,18 @@ import {
   type CkSession,
   type CkShutdown,
   type CkSubtask,
-  type CkTask
+  type CkTask,
+  type CkEvent
 } from './store'
 import TodayView from './views/TodayView'
 import KanbanView from './views/KanbanView'
 import MatrixView from './views/MatrixView'
 import ReviewView from './views/ReviewView'
 import AdviceView from './views/AdviceView'
+import AgendaView from './views/AgendaView'
+import { eventRemindersDue } from './agendaLogic'
 
-export type ViewId = 'today' | 'kanban' | 'matrix' | 'review' | 'advice'
+export type ViewId = 'today' | 'kanban' | 'matrix' | 'review' | 'advice' | 'agenda'
 
 export interface CkCtx {
   sessions: CkSession[]
@@ -75,6 +82,9 @@ export interface CkCtx {
   shutdownDays: string[]
   goals: CkGoal[]
   reminders: CkReminder[]
+  events: CkEvent[]
+  saveEvent: (e: CkEvent) => Promise<void>
+  delEvent: (id: string) => Promise<void>
   todayTask: string
   today: string
   days: string[]
@@ -114,6 +124,14 @@ const VIEWS: { id: ViewId; label: string; icon: string; sub: string; emptyTitle:
     label: 'Aujourd’hui',
     icon: '⏱️',
     sub: 'Minuteurs, grenouille du jour 🐸 et rituels de la journée.',
+    emptyTitle: '',
+    empty: ''
+  },
+  {
+    id: 'agenda',
+    label: 'Agenda',
+    icon: '📅',
+    sub: 'Échéances des tâches et événements ponctuels, vue mois ou semaine.',
     emptyTitle: '',
     empty: ''
   },
@@ -172,6 +190,7 @@ export default function CockpitApp(): JSX.Element {
   const [shutdownDays, setShutdownDays] = useState<string[]>([])
   const [goals, setGoals] = useState<CkGoal[]>([])
   const [reminders, setReminders] = useState<CkReminder[]>([])
+  const [events, setEvents] = useState<CkEvent[]>([])
   const [todayTask, setTodayTaskState] = useState('')
   const [today, setToday] = useState(dayKey(new Date()))
   const [showQuick, setShowQuick] = useState(false)
@@ -203,7 +222,7 @@ export default function CockpitApp(): JSX.Element {
     const t = dayKey(new Date())
     const y = new Date()
     y.setDate(y.getDate() - 1)
-    const [s, ta, st, r, c, di, sh, shs, gl, rm, tt, ysh] = await Promise.all([
+    const [s, ta, st, r, c, di, sh, shs, gl, rm, ev, tt, ysh] = await Promise.all([
       listSessions(),
       listTasks(),
       listSubtasks(),
@@ -214,6 +233,7 @@ export default function CockpitApp(): JSX.Element {
       listShutdowns(),
       listGoals(),
       listReminders(),
+      listEvents(),
       loadKV<string>('todayTask'),
       getShutdown(dayKey(y))
     ])
@@ -231,6 +251,7 @@ export default function CockpitApp(): JSX.Element {
     setShutdownDays(shs.filter((x) => x.done).map((x) => x.day))
     setGoals(gl)
     setReminders(rm)
+    setEvents(ev)
     setTodayTaskState(tt ?? '')
     setToday(t)
     setLoading(false)
@@ -265,23 +286,37 @@ export default function CockpitApp(): JSX.Element {
         setPalOpen(true)
         return
       }
-      if (e.key !== 'n' || e.ctrlKey || e.metaKey || e.altKey) return
       const el = e.target as HTMLElement | null
       const tag = el?.tagName ?? ''
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el?.isContentEditable) return
-      e.preventDefault()
-      setShowQuick(true)
+      if ((e.key === 'n' || e.key === 'N') && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        e.preventDefault()
+        setShowQuick(true)
+        return
+      }
+      if ((e.key === 'a' || e.key === 'A') && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        e.preventDefault()
+        setView('agenda')
+      }
     }
     document.addEventListener('keydown', onKey)
     const ivDay = setInterval(() => {
       if (dayKey(new Date()) !== todayRef.current) void reload()
     }, 30000)
     const ivRem = setInterval(async () => {
-      const due = await dueReminders(Date.now())
+      const nowMs = Date.now()
+      const due = await dueReminders(nowMs)
       for (const r of due) {
         notify(`🔔 ${r.msg}`)
         notifyOS(`🔔 ${r.msg}`)
         await putReminder({ ...r, done: true })
+      }
+      const evs = await listEvents()
+      const reminded = await remindedEventIds()
+      for (const e of eventRemindersDue(evs, reminded, nowMs)) {
+        notify(`📅 ${e.title}`)
+        notifyOS(`📅 ${e.title}`)
+        await putReminder({ id: uid(), at: new Date(e.start).getTime(), msg: `event:${e.id}`, done: true })
       }
       if (due.length) void reload()
     }, 15000)
@@ -547,6 +582,14 @@ export default function CockpitApp(): JSX.Element {
     await delGoal(id)
     setGoals((prev) => prev.filter((g) => g.id !== id))
   }, [])
+  const saveEvent = useCallback(async (e: CkEvent) => {
+    await putEvent(e)
+    await reload()
+  }, [reload])
+  const delEventCb = useCallback(async (id: string) => {
+    await delEvent(id)
+    await reload()
+  }, [reload])
   const addReminder = useCallback(async (at: number, msg: string) => {
     const r: CkReminder = { id: uid(), at, msg, done: false }
     await putReminder(r)
@@ -584,6 +627,9 @@ export default function CockpitApp(): JSX.Element {
     shutdownDays,
     goals,
     reminders,
+    events,
+    saveEvent,
+    delEvent: delEventCb,
     todayTask,
     today,
     days,
@@ -744,6 +790,8 @@ export default function CockpitApp(): JSX.Element {
           <ReviewView ctx={ctx} />
         ) : view === 'advice' ? (
           <AdviceView ctx={ctx} />
+        ) : view === 'agenda' ? (
+          <AgendaView ctx={ctx} />
         ) : (
           <section className="ck-empty" aria-label={`Vue ${current.label}`}>
             <div className="ck-empty-icon" aria-hidden>
