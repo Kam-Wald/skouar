@@ -63,9 +63,9 @@ export default function App() {
     let active: Element | null = null
     const show = (next: Element | null = null) => {
       if (next === active) return
-      active?.classList.remove('skouar-drop-active')
+      active?.removeAttribute('data-drop-active')
       active = next
-      active?.classList.add('skouar-drop-active')
+      active?.setAttribute('data-drop-active', '')
     }
     const dragOver = (event: DragEvent) => {
       const target = event.target instanceof Element ? event.target.closest('[data-drop-target]') : null

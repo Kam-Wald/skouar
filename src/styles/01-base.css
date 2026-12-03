@@ -118,7 +118,7 @@ input[type="file"]:disabled::file-selector-button {
   outline-offset: -3px;
 }
 
-[data-drop-target].skouar-drop-active {
+[data-drop-target][data-drop-active] {
   outline: 2px dashed var(--accent);
   outline-offset: -3px;
 }
