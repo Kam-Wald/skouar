@@ -74,7 +74,7 @@ export default function CategoryModal({
 
   return (
     <div className="modal-overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="modal" role="dialog" aria-label={initial ? 'Paramètres de la catégorie' : 'Nouvelle catégorie'}>
+      <div className="modal skouar-form-dialog" role="dialog" aria-label={initial ? 'Paramètres de la catégorie' : 'Nouvelle catégorie'}>
         <div className="modal-head">
           <strong>{initial ? 'Paramètres de la catégorie' : 'Nouvelle catégorie'}</strong>
           <button type="button" className="db-btn" aria-label="Fermer" onClick={onClose}>
@@ -128,13 +128,13 @@ export default function CategoryModal({
                 />
                 req
               </label>
-              <button type="button" className="unvez-btn" aria-label={`Monter le champ ${i + 1}`} onClick={() => setFields(moveField({ ...(initial ?? { id: '', name: '', icon, color, fields, removedFields, createdAt: 0 }), fields, removedFields }, f.id, -1).fields)}>
+              <button type="button" className="db-btn" aria-label={`Monter le champ ${i + 1}`} onClick={() => setFields(moveField({ ...(initial ?? { id: '', name: '', icon, color, fields, removedFields, createdAt: 0 }), fields, removedFields }, f.id, -1).fields)}>
                 ↑
               </button>
-              <button type="button" className="unvez-btn" aria-label={`Descendre le champ ${i + 1}`} onClick={() => setFields(moveField({ ...(initial ?? { id: '', name: '', icon, color, fields, removedFields, createdAt: 0 }), fields, removedFields }, f.id, 1).fields)}>
+              <button type="button" className="db-btn" aria-label={`Descendre le champ ${i + 1}`} onClick={() => setFields(moveField({ ...(initial ?? { id: '', name: '', icon, color, fields, removedFields, createdAt: 0 }), fields, removedFields }, f.id, 1).fields)}>
                 ↓
               </button>
-              <button type="button" className="unvez-btn" aria-label={`Retirer le champ ${i + 1}`} onClick={() => removeField(f.id)}>
+              <button type="button" className="db-btn" aria-label={`Retirer le champ ${i + 1}`} onClick={() => removeField(f.id)}>
                 ✕
               </button>
             </div>
@@ -149,7 +149,7 @@ export default function CategoryModal({
             {newType === 'liste' && (
               <input aria-label="Options du nouveau champ" placeholder="Options séparées par des virgules" value={newOptions} onChange={(e) => setNewOptions(e.target.value)} />
             )}
-            <button type="button" className="unvez-btn" onClick={addField} disabled={!newLabel.trim()}>
+            <button type="button" className="db-btn" onClick={addField} disabled={!newLabel.trim()}>
               Ajouter le champ
             </button>
           </div>
@@ -191,7 +191,7 @@ export function DeleteCategoryModal({
   useDismiss('fi-del', true, onClose)
   return (
     <div className="modal-overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="modal" role="dialog" aria-label="Supprimer la catégorie">
+      <div className="modal skouar-form-dialog" role="dialog" aria-label="Supprimer la catégorie">
         <div className="modal-head">
           <strong>Supprimer « {category.name} » ?</strong>
           <button type="button" className="db-btn" aria-label="Fermer" onClick={onClose}>

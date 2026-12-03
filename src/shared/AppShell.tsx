@@ -36,6 +36,8 @@ interface AppShellProps extends Omit<HTMLAttributes<HTMLDivElement>, 'children'>
   appName: string
   logo: string
   onLeave?: () => Promise<boolean>
+  contextTitle?: string
+  status?: ReactNode
   sidebar?: ReactNode
   footExtra?: ReactNode
   beforeSidebar?: ReactNode
@@ -57,6 +59,8 @@ export default function AppShell({
   logo,
   onLeave,
   sidebar,
+  contextTitle,
+  status,
   footExtra,
   beforeSidebar,
   sidebarClass = '',
@@ -181,7 +185,7 @@ export default function AppShell({
     : ({ '--side-w': `${sideW}px`, ...style } as CSSProperties)
   return (
     <div
-      className={`blocs-app${className ? ` ${className}` : ''}`}
+      className={['blocs-app', !hideChrome && 'blocs-app-chrome', className].filter(Boolean).join(' ')}
       style={accentStyle}
       {...rest}
     >
@@ -365,34 +369,33 @@ export default function AppShell({
               }}
             />
           )}
+          <header className="blocs-app-header">
+              <Link to="/" onClick={leave} className="blocs-app-brand" title="Retour au launcher Skouar">
+                <img className="blocs-app-logo" src={appMeta?.logo ?? logo} alt="" />
+                <span className="blocs-app-name">{appName}</span>
+              </Link>
+            {contextTitle && <span className="blocs-context-title">{contextTitle}</span>}
           <div className="blocs-topright">
             {sidebar && <button type="button" className="blocs-io blocs-mobile-sidebar" data-pop="app-sidebar"
               ref={sidebarTrigger} aria-expanded={sidebarOpen} aria-controls="app-sidebar" aria-label="Menu de l’application"
               onClick={() => setSidebarOpen((open) => !open)}>
               <PanelLeft size={18} aria-hidden />
             </button>}
-            <ThemeButton />
+            <ThemeButton iconOnly />
           </div>
+          </header>
           {beforeSidebar}
           <aside id="app-sidebar" data-pop="app-sidebar" className={`blocs-sidebar${sidebarClass ? ` ${sidebarClass}` : ''}${sidebarOpen ? ' sidebar-open' : ''}`}>
-            <div className="blocs-app-head">
-              <Link to="/" onClick={leave} className="blocs-app-brand" title="Retour au launcher Skouar">
-                <img className="blocs-app-logo" src={appMeta?.logo ?? logo} alt="" />
-                <span className="blocs-app-name">{appName}</span>
-              </Link>
-              <Link to="/" onClick={leave} className="blocs-back" title="Retour au launcher">
-                ←
-              </Link>
-            </div>
             {sidebar}
             <div className="blocs-sidebar-foot">{footExtra}</div>
           </aside>
           <SidebarResizer sideW={sideW} onChange={setSideW} />
         </>
       )}
-      <main className={mainClass} ref={mainRef}>
+      <main className={mainClass + ' blocs-work-area'} ref={mainRef}>
         {children}
       </main>
+      {!hideChrome && status && <footer className="blocs-status">{status}</footer>}
     </div>
   )
 }

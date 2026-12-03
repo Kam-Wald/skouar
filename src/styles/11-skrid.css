@@ -423,7 +423,6 @@
   background: #f4f2ee;
   border-radius: 8px;
   padding: 10px 14px;
-  overflow-x: auto;
   font-size: 0.85em;
   white-space: pre-wrap;
 }
@@ -1338,4 +1337,39 @@
 }
 .skrid-graph-node:hover circle{
   fill: color-mix(in srgb, var(--accent) 18%, var(--card));
+}
+
+.skrid-ribbon-tabs { flex-wrap: wrap; }
+.skrid-doc { width: 100%; }
+.skrid-ribbon-group { max-width: 100%; flex-wrap: wrap; }
+.skrid-palette-trigger { display: inline-flex; gap: 3px; position: relative; }
+.skrid-palette {
+  position: absolute;
+  inset-block-start: calc(100% + 6px);
+  inset-inline-end: 0;
+  z-index: 20;
+  width: min(212px, 70vw);
+  padding: 8px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: var(--shadow);
+}
+.skrid-sheet-row { width: min(100%, 820px); min-width: 0; }
+.skrid-sheet { flex: 1; min-width: 0; padding: clamp(12px, 6vw, 96px); }
+.skrid-ruler-h { width: min(calc(100% - 26px), 794px); margin-inline-start: 26px; }
+.skrid-editor pre { overflow-wrap: anywhere; }
+.skrid-statusbar {
+  flex: none;
+  width: 100%;
+  margin: 0;
+  padding: 7px 12px;
+  flex-wrap: wrap;
+  background: var(--panel);
+  border-top: 1px solid var(--border);
+}
+@media (max-width: 640px) {
+  .skrid-sheet-col { padding-inline: 8px; }
+  .skrid-ribbon-tab { padding-inline: 8px; }
+  .skrid-palette { inset-inline-end: auto; inset-inline-start: 0; }
 }

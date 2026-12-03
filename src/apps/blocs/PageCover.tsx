@@ -1,5 +1,13 @@
+import { IconView } from '../../shared/IconPicker'
 import { COVER_COLORS, COVER_PATTERNS, coverStyle } from './covers'
 import type { Page } from './types'
+
+export function PageIcon({ page }: { page: Pick<Page, 'icon' | 'iconColor'> }) {
+  if (!page.icon) return null
+  return <span className="kn-page-icon" style={{ color: page.iconColor ?? undefined }} aria-hidden>
+    {page.icon.startsWith('lucide:') ? <IconView name={page.icon.slice(7)} size={18} /> : page.icon}
+  </span>
+}
 
 export function PageCover({ cover }: Pick<Page, 'cover'>) {
   if (!cover) return null
@@ -26,7 +34,7 @@ export function PageCoverOptions({ page, apply, fail }: {
   const selected = page.cover?.kind === 'color' || page.cover?.kind === 'pattern'
     ? `${page.cover.kind}:${page.cover.value.split('|')[0]}` : ''
   return <>
-    <label>Couverture <select value={selected} onChange={(event) => {
+    <label>Couverture <select aria-label="Couverture" value={selected} onChange={(event) => {
       const [kind, value] = event.target.value.split(':')
       apply({ cover: kind === 'color' || kind === 'pattern' ? { kind, value } : null })
     }}>
@@ -47,6 +55,12 @@ export function PageCoverOptions({ page, apply, fail }: {
       reader.onload = () => apply({ cover: { kind: 'file', value: String(reader.result) } })
       reader.readAsDataURL(file)
     }}/></label>
-    <label>Icône <input value={page.icon ?? ''} onChange={(event) => apply({ icon: event.target.value })}/></label>
+    <label>Picto <select aria-label="Picto" value={page.icon?.startsWith('lucide:') ? page.icon : ''} onChange={(event) => apply({ icon: event.target.value || null })}>
+      <option value="">Aucun picto du catalogue</option>
+      {Object.entries({ book: 'Livre', star: 'Étoile', leaf: 'Feuille', camera: 'Photo', briefcase: 'Projet', bulb: 'Idée', heart: 'Favori', music: 'Musique' }).map(([id, label]) =>
+        <option key={id} value={'lucide:' + id}>{label}</option>)}
+    </select></label>
+    <label>Émoji personnalisé <input value={page.icon?.startsWith('lucide:') ? '' : page.icon ?? ''} maxLength={24} onChange={(event) => apply({ icon: event.target.value || null })}/></label>
+    <label>Couleur du picto <input type="color" value={page.iconColor || '#238083'} onChange={(event) => apply({ iconColor: event.target.value })}/></label>
   </>
 }

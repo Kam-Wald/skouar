@@ -1,5 +1,7 @@
+import { ChevronRight, FileText } from 'lucide-react'
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import AppShell, { AppSkeleton } from '../../shared/AppShell'
+import { useDismiss } from '../../shared/useDismiss'
 import { snapshotBeforeImport } from '../../shared/backup'
 import { getHome, setHome, pruneTrash, newPage, migrateLegacy, openWorkspace, selectPage, type LegacyWorkspace } from './store'
 import BlockList from './BlockList'
@@ -10,7 +12,7 @@ import { QuickPalette, TemplatePicker } from './WorkspacePanels'
 import { instantiateTemplate, tasksDue, workspaceGraph, workspaceSearch } from './workspaceLogic'
 import { listVersions, restoreVersion, stepHistory, type PageVersion } from './versions'
 import { descendantsOf, flattenBlocks } from './tree'
-import { PageCover, PageCoverOptions } from './PageCover'
+import { PageCover, PageCoverOptions, PageIcon } from './PageCover'
 import { revealBlock } from './pageNavigation'
 import { plainText } from './blockEditing'
 import type { TemplateSpec } from './templates'
@@ -23,25 +25,33 @@ type Workspace = Awaited<ReturnType<typeof openWorkspace>>
 const LOGO = `${import.meta.env.BASE_URL}app-icons/calepin.svg`
 const HELP = [{ title: 'Pages', items: [{ keys: 'Tab', label: 'Parcourir les commandes' }, { keys: 'Entrée', label: 'Ajouter un bloc depuis un paragraphe' }] }]
 
-function pageRows(pages: Page[]) {
+function orderedPages(pages: Page[]): Page[] {
+  return pages.map((page, index) => ({ page, order: page.treeOrder ?? index }))
+    .sort((a, b) => a.order - b.order).map(({ page }) => page)
+}
+
+function pageRows(pages: Page[], collapsed: ReadonlySet<string>) {
   const byParent = new Map<string | null, Page[]>()
   const ids = new Set(pages.map((page) => page.id))
-  for (const page of pages) {
+  for (const page of orderedPages(pages)) {
     const parent = page.parentId && ids.has(page.parentId) ? page.parentId : null
     const siblings = byParent.get(parent) ?? []
     siblings.push(page)
     byParent.set(parent, siblings)
   }
   const seen = new Set<string>()
+  const hidden = new Set<string>()
   const rows: { page: Page; depth: number }[] = []
   const visit = (page: Page, depth: number) => {
     if (seen.has(page.id)) return
     seen.add(page.id)
     rows.push({ page, depth })
-    for (const child of byParent.get(page.id) ?? []) visit(child, depth + 1)
+    if (collapsed.has(page.id)) {
+      for (const descendant of descendantsOf(pages, page.id)) hidden.add(descendant.id)
+    } else for (const child of byParent.get(page.id) ?? []) visit(child, depth + 1)
   }
   for (const page of byParent.get(null) ?? []) visit(page, 0)
-  for (const page of pages) visit(page, 0)
+  for (const page of orderedPages(pages)) if (!hidden.has(page.id)) visit(page, 0)
   return rows
 }
 
@@ -57,6 +67,10 @@ export default function KarnetoApp() {
   const [scope, setScope] = useState<'page' | 'workspace'>('workspace')
   const [view, setView] = useState<'page' | 'today' | 'graph' | 'trash' | 'dashboard'>('page')
   const [templateOpen, setTemplateOpen] = useState(false)
+  const [pageOptions, setPageOptions] = useState(false)
+  useDismiss('karneto-appearance', pageOptions, () => setPageOptions(false))
+  const [collapsedPages, setCollapsedPages] = useState<Set<string>>(new Set())
+  const [dropPage, setDropPage] = useState<{ id: string; place: 'before' | 'inside' | 'after' } | null>(null)
   const [paletteOpen, setPaletteOpen] = useState(false)
   const [focus, setFocus] = useState(false)
   const [target, setTarget] = useState<string | null>(null)
@@ -170,6 +184,7 @@ export default function KarnetoApp() {
         setPosition(next.length - 1)
       }
       setView('page')
+      setPageOptions(false)
       setTarget(blockId)
       setPaletteOpen(false)
       setVersionRows(null)
@@ -212,6 +227,29 @@ export default function KarnetoApp() {
   const movePage = (page: Page, parentId: string | null) => {
     if (parentId === page.id || descendantsOf(live, page.id).some((item) => item.id === parentId)) return
     update({ ...page, parentId })
+  }
+
+  const placePage = (page: Page, target: Page, place: 'before' | 'inside' | 'after') => {
+    if (page.id === target.id || descendantsOf(live, page.id).some((item) => item.id === target.id)) return
+    const parentId = place === 'inside' ? target.id : target.parentId ?? null
+    const siblings = orderedPages(live).filter((item) => item.id !== page.id && (item.parentId ?? null) === parentId)
+    const targetIndex = siblings.findIndex((item) => item.id === target.id)
+    const position = place === 'inside' ? siblings.length : targetIndex + (place === 'after' ? 1 : 0)
+    const rank = (item: Page) => item.treeOrder ?? live.indexOf(item)
+    const before = siblings[position - 1]
+    const after = siblings[position]
+    const low = before ? rank(before) : after ? rank(after) - 2 : 0
+    const high = after ? rank(after) : low + 2
+    if (low >= high || (low + high) / 2 === low || (low + high) / 2 === high) {
+      siblings.splice(position, 0, page)
+      for (const [index, item] of siblings.entries()) update({ ...item, parentId, treeOrder: index })
+    } else update({ ...page, parentId, treeOrder: (low + high) / 2 })
+    void flush()
+    if (place === 'inside') setCollapsedPages((previous) => {
+      const next = new Set(previous)
+      next.delete(target.id)
+      return next
+    })
   }
 
   const trashPage = (page: Page) => {
@@ -277,6 +315,8 @@ export default function KarnetoApp() {
       onLeave={flush}
       hideChrome={focus}
       mainClass="blocs-main kn-main"
+      contextTitle={current?.title}
+      status={live.length + (live.length === 1 ? ' page' : ' pages')}
       settingsPanel={<Suspense fallback={<p role="status">Chargement…</p>}>
         <BackupPanel flush={flush} reopened={async () => {
           setWorkspace(await openWorkspace())
@@ -301,8 +341,11 @@ export default function KarnetoApp() {
       }}
       sidebar={
         <nav className="kn-pages" aria-label="Pages de Karneto">
+          <button type="button" className="db-btn" onClick={() => setView('today')}>Accueil</button>
+          <hr className="app-side-divider" />
           <button type="button" className="db-btn" data-pop="karneto-templates" aria-expanded={templateOpen} disabled={!canEdit} onClick={() => setTemplateOpen(!templateOpen)}>Nouvelle page</button>
-          <button type="button" className="db-btn" onClick={() => setView('today')}>Aujourd’hui</button>
+          <button type="button" className="db-btn" disabled={!canEdit} onClick={() => void flush()}>Enregistrer les pages</button>
+          <hr className="app-side-divider" />
           <button type="button" className="db-btn" onClick={() => setView('graph')}>Graphe</button>
           <button type="button" className="db-btn" onClick={() => setView('trash')}>Corbeille</button>
           <button type="button" className="db-btn" onClick={() => setPaletteOpen(true)}>Accès rapide</button>
@@ -325,21 +368,46 @@ export default function KarnetoApp() {
           {live.some((page) => page.pinned) && <div><strong>Épingles</strong>{live.filter((page) => page.pinned).map((page) => <button key={page.id} className="db-btn" type="button" onClick={() => void choose(page.id)}>{page.title}</button>)}</div>}
           {!!live.length && <div><strong>Récents</strong>{[...live].sort((a, b) => (b.lastOpened ?? b.updatedAt) - (a.lastOpened ?? a.updatedAt)).slice(0, 4).map((page) =>
             <button key={page.id} className="db-btn" type="button" onClick={() => void choose(page.id)}>{page.title}</button>)}</div>}
-          {pageRows(live).filter(({ page }) => !tagFilter || page.tags?.includes(tagFilter)).map(({ page, depth }) => (
-            <button type="button" key={page.id} className="db-btn"
-              aria-current={page.id === current?.id ? 'page' : undefined}
-              style={{ marginInlineStart: Math.min(depth, 8) * 12 }}
-              draggable onDragStart={(event) => event.dataTransfer.setData('application/x-karneto-page', page.id)}
-              data-drop-target=""
-              onDragOver={(event) => { if (event.dataTransfer.types.includes('application/x-karneto-page')) event.preventDefault() }}
-              onDrop={(event) => {
-                const child = live.find((item) => item.id === event.dataTransfer.getData('application/x-karneto-page'))
-                if (child) { event.preventDefault(); movePage(child, page.id) }
-              }}
-              onClick={() => void choose(page.id)}>
-              {page.icon && <span aria-hidden>{page.icon} </span>}{page.title.trim() || 'Sans titre'}
-            </button>
-          ))}
+          <hr className="app-side-divider" />
+          <div className="kn-page-tree" aria-label="Arborescence des pages">
+            {pageRows(live, tagFilter ? new Set() : collapsedPages).filter(({ page }) => !tagFilter || page.tags?.includes(tagFilter)).map(({ page, depth }) => {
+              const hasChildren = live.some((entry) => entry.parentId === page.id)
+              const expanded = !collapsedPages.has(page.id)
+              return <div key={page.id} className="kn-tree-row" data-drop-place={dropPage?.id === page.id ? dropPage.place : undefined}
+                style={{ paddingInlineStart: Math.min(depth, 7) * 11 }} data-drop-target=""
+                onDragOver={(event) => {
+                  if (!canEdit || !event.dataTransfer.types.includes('application/x-karneto-page')) return
+                  event.preventDefault()
+                  const box = event.currentTarget.getBoundingClientRect()
+                  const ratio = (event.clientY - box.top) / box.height
+                  const place = ratio < .26 ? 'before' : ratio > .74 ? 'after' : 'inside'
+                  setDropPage((previous) => previous?.id === page.id && previous.place === place ? previous : { id: page.id, place })
+                }}
+                onDrop={(event) => {
+                  const child = live.find((item) => item.id === event.dataTransfer.getData('application/x-karneto-page'))
+                  setDropPage(null)
+                  if (!canEdit || !child) return
+                  event.preventDefault()
+                  event.stopPropagation()
+                  placePage(child, page, dropPage?.id === page.id ? dropPage.place : 'inside')
+                }}>
+                {hasChildren ? <button type="button" className="kn-tree-toggle" aria-expanded={expanded}
+                  aria-label={(expanded ? 'Replier ' : 'Déplier ') + page.title} onClick={() => setCollapsedPages((previous) => {
+                    const next = new Set(previous)
+                    if (next.has(page.id)) next.delete(page.id)
+                    else next.add(page.id)
+                    return next
+                  })}><ChevronRight size={14} aria-hidden /></button> : <span className="kn-tree-spacer" aria-hidden />}
+                <button type="button" className="kn-tree-page" aria-current={page.id === current?.id ? 'page' : undefined}
+                  draggable={Boolean(canEdit)} onDragEnd={() => setDropPage(null)}
+                  onDragStart={(event) => event.dataTransfer.setData('application/x-karneto-page', page.id)}
+                  onClick={() => void choose(page.id)}>
+                  {page.icon ? <PageIcon page={page} /> : <FileText size={15} aria-hidden />}
+                  <span>{page.title.trim() || 'Sans titre'}</span>
+                </button>
+              </div>
+            })}
+          </div>
         </nav>
       }
     >
@@ -444,10 +512,6 @@ export default function KarnetoApp() {
             </select></label>
             <label>Tags <input key={current.id + (current.tags ?? []).join(',')} defaultValue={(current.tags ?? []).join(', ')} onBlur={(event) =>
               update({ ...current, tags: [...new Set(event.target.value.split(',').map((tag) => tag.trim()).filter(Boolean))] })}/></label>
-            <PageCoverOptions page={current} fail={setError} apply={(patch) => {
-              const page = workspaceRef.current?.pages.find((entry) => entry.id === current.id)
-              if (page) update({ ...page, ...patch })
-            }}/>
             <button className="db-btn" type="button" onClick={async () => {
               if (await flush()) setVersionRows(await listVersions(current.id))
             }}>Historique des versions</button>
@@ -485,6 +549,16 @@ export default function KarnetoApp() {
           <button type="button" className="db-btn" onClick={() => { setVersionRows(null); setConfirmVersion(null) }}>Fermer l’historique</button>
         </section>}
         <PageCover cover={current.cover}/>
+        <div className="kn-page-appearance" data-pop="karneto-appearance">
+          {current.icon && <PageIcon page={current} />}
+          <button type="button" className="db-btn" aria-expanded={pageOptions} onClick={() => setPageOptions(!pageOptions)}>Picto et couverture</button>
+          {pageOptions && <div className="kn-page-options">
+            <PageCoverOptions page={current} fail={setError} apply={(patch) => {
+              const page = workspaceRef.current?.pages.find((entry) => entry.id === current.id)
+              if (page) update({ ...page, ...patch })
+            }}/>
+          </div>}
+        </div>
         <input className="kn-title" aria-label="Titre de la page" value={current.title} onChange={(event) => update({ ...current, title: event.target.value })} />
         <BlockList blocks={current.blocks} pages={live} activeBlock={target} open={(id) => void choose(id)}
           change={(blocks) => update({ ...current, blocks })}

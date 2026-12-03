@@ -56,6 +56,7 @@ export interface Sheet {
 }
 
 interface CategorySeed {
+  icon: string
   name: string
   fields: { label: string; type: FieldType; options?: string[] }[]
   todoLabel?: string
@@ -70,15 +71,15 @@ const ARTS = ['Peinture', 'Sculpture', 'Photo', 'Installation', 'Art contemporai
 const PLATEFORMES = ['PC', 'PlayStation', 'Xbox', 'Switch', 'Mobile', 'Autre']
 
 export const DEFAULT_CATEGORY_SEEDS: CategorySeed[] = [
-  { name: 'Films', todoLabel: 'À voir', doneLabel: 'Vu', fields: [{ label: 'Réalisateur', type: 'texte' }, { label: 'Année', type: 'nombre' }, { label: 'Genre', type: 'liste', options: GENRES }, { label: 'Durée (min)', type: 'nombre' }] },
-  { name: 'Livres', todoLabel: 'À lire', doneLabel: 'Lu', fields: [{ label: 'Auteur', type: 'texte' }, { label: 'Année', type: 'nombre' }, { label: 'Genre', type: 'liste', options: GENRES }, { label: 'Lu le', type: 'date' }] },
-  { name: 'Albums', todoLabel: 'À écouter', doneLabel: 'Écouté', fields: [{ label: 'Artiste', type: 'texte' }, { label: 'Année', type: 'nombre' }, { label: 'Genre', type: 'liste', options: ['Rock', 'Pop', 'Jazz', 'Électro', 'Hip-hop', 'Classique', 'Autre'] }] },
-  { name: 'Mangas/BD', todoLabel: 'À lire', doneLabel: 'Lu', fields: [{ label: 'Auteur', type: 'texte' }, { label: 'Tome', type: 'nombre' }, { label: 'Année', type: 'nombre' }] },
-  { name: 'Jeux vidéo', todoLabel: 'À jouer', doneLabel: 'Joué', fields: [{ label: 'Studio', type: 'texte' }, { label: 'Plateforme', type: 'liste', options: PLATEFORMES }, { label: 'Année', type: 'nombre' }] },
-  { name: 'Restaurants', todoLabel: 'À tester', doneLabel: 'Testé', fields: [{ label: 'Adresse', type: 'texte' }, { label: 'Prix moyen (€)', type: 'nombre' }, { label: 'Spécialités', type: 'liste', options: [] }] },
-  { name: 'Bars', todoLabel: 'À tester', doneLabel: 'Testé', fields: [{ label: 'Adresse', type: 'texte' }, { label: 'Ambiance', type: 'liste', options: AMBIANCES }] },
-  { name: 'Musées/Expos', todoLabel: 'À visiter', doneLabel: 'Visité', fields: [{ label: 'Ville', type: 'texte' }, { label: 'Date de visite', type: 'date' }, { label: "Type d'art", type: 'liste', options: ARTS }] },
-  { name: 'Recettes', todoLabel: 'À tester', doneLabel: 'Testée', fields: [{ label: 'Type de plat', type: 'liste', options: PLATS }, { label: 'Difficulté', type: 'liste', options: DIFF }, { label: 'Temps (min)', type: 'nombre' }] }
+  { name: 'Films', icon: 'film', todoLabel: 'À voir', doneLabel: 'Vu', fields: [{ label: 'Réalisateur', type: 'texte' }, { label: 'Année', type: 'nombre' }, { label: 'Genre', type: 'liste', options: GENRES }, { label: 'Durée (min)', type: 'nombre' }] },
+  { name: 'Livres', icon: 'book', todoLabel: 'À lire', doneLabel: 'Lu', fields: [{ label: 'Auteur', type: 'texte' }, { label: 'Année', type: 'nombre' }, { label: 'Genre', type: 'liste', options: GENRES }, { label: 'Lu le', type: 'date' }] },
+  { name: 'Albums', icon: 'music', todoLabel: 'À écouter', doneLabel: 'Écouté', fields: [{ label: 'Artiste', type: 'texte' }, { label: 'Année', type: 'nombre' }, { label: 'Genre', type: 'liste', options: ['Rock', 'Pop', 'Jazz', 'Électro', 'Hip-hop', 'Classique', 'Autre'] }] },
+  { name: 'Mangas/BD', icon: 'book', todoLabel: 'À lire', doneLabel: 'Lu', fields: [{ label: 'Auteur', type: 'texte' }, { label: 'Tome', type: 'nombre' }, { label: 'Année', type: 'nombre' }] },
+  { name: 'Jeux vidéo', icon: 'gamepad', todoLabel: 'À jouer', doneLabel: 'Joué', fields: [{ label: 'Studio', type: 'texte' }, { label: 'Plateforme', type: 'liste', options: PLATEFORMES }, { label: 'Année', type: 'nombre' }] },
+  { name: 'Restaurants', icon: 'utensils', todoLabel: 'À tester', doneLabel: 'Testé', fields: [{ label: 'Adresse', type: 'texte' }, { label: 'Prix moyen (€)', type: 'nombre' }, { label: 'Spécialités', type: 'liste', options: [] }] },
+  { name: 'Bars', icon: 'cup', todoLabel: 'À tester', doneLabel: 'Testé', fields: [{ label: 'Adresse', type: 'texte' }, { label: 'Ambiance', type: 'liste', options: AMBIANCES }] },
+  { name: 'Musées/Expos', icon: 'palette', todoLabel: 'À visiter', doneLabel: 'Visité', fields: [{ label: 'Ville', type: 'texte' }, { label: 'Date de visite', type: 'date' }, { label: "Type d'art", type: 'liste', options: ARTS }] },
+  { name: 'Recettes', icon: 'cake', todoLabel: 'À tester', doneLabel: 'Testée', fields: [{ label: 'Type de plat', type: 'liste', options: PLATS }, { label: 'Difficulté', type: 'liste', options: DIFF }, { label: 'Temps (min)', type: 'nombre' }] }
 ]
 
 export async function seedDefaultCategories(): Promise<void> {
@@ -95,7 +96,7 @@ export async function seedDefaultCategories(): Promise<void> {
     return {
       id,
       name: c.name,
-      icon: style.icon,
+      icon: c.icon,
       color: style.color,
       todoLabel: c.todoLabel,
       doneLabel: c.doneLabel,

@@ -500,3 +500,9 @@
 .fi-cat-ic svg { stroke-width: 2.4; }
 .fi-cat-body > span { font-family: inherit; }
 .fi-cat-arrow { margin-inline-start: auto; flex: none; color: var(--muted); }
+
+.skouar-form-dialog .fi-field { min-width: 0; gap: 6px; margin-block: 0 14px; }
+.skouar-form-dialog .fi-field-label { font-weight: 650; color: var(--text); }
+.skouar-form-dialog :is(input, select, textarea) { min-width: 0; max-width: 100%; }
+.skouar-form-dialog :is(.modal-head, .modal-actions, .fi-field-row, .fi-label-pair) { flex-wrap: wrap; }
+.skouar-form-dialog .modal-actions { border-top: 1px solid var(--border); padding-top: 12px; }

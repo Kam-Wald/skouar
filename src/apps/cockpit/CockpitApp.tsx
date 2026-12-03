@@ -721,6 +721,8 @@ export default function CockpitApp(): JSX.Element {
       appId="cockpit"
       appName="Cockpit"
       logo={`${import.meta.env.BASE_URL}app-icons/cockpit.svg`}
+      contextTitle={current.label}
+      status={Math.round(todayMin) + ' min de focus aujourd’hui'}
       sidebar={sidebar}
       mainClass="blocs-main ck-main"
       commands={commands}

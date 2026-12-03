@@ -263,9 +263,8 @@
 .sk-preset-row{
   display: inline-flex;
   gap: 4px;
-  overflow-x: auto;
-  max-width: 46vw;
-  scrollbar-width: thin;
+  flex-wrap: wrap;
+  max-width: 100%;
   padding-bottom: 2px;
 }
 .sk-preset{

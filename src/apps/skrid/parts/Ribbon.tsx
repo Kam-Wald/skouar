@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import {
   AlignCenter,
+  Highlighter,
+  Paintbrush,
   AlignJustify,
   AlignLeft,
   AlignRight,
@@ -55,6 +57,8 @@ const TABS: { id: Tab; label: string }[] = [
 ]
 
 export default function Ribbon({ api, collapsed, onToggleCollapse }: { api: EditorApi; collapsed: boolean; onToggleCollapse: () => void }): JSX.Element {
+  const [palette, setPalette] = useState<'text' | 'highlight' | null>(null)
+  useDismiss('skrid-palette', palette !== null, () => setPalette(null))
   const [tab, setTab] = useState<Tab>('accueil')
   const [linkPop, setLinkPop] = useState(false)
   const [linkUrl, setLinkUrl] = useState('')
@@ -159,18 +163,21 @@ export default function Ribbon({ api, collapsed, onToggleCollapse }: { api: Edit
                 {tool('Italique (Ctrl+I)', () => api.fmt('italic'), <Italic size={15} />)}
                 {tool('Souligné (Ctrl+U)', () => api.fmt('underline'), <Underline size={15} />)}
                 {tool('Barré', () => api.fmt('strikeThrough'), <Strikethrough size={15} />)}
-                <label className="skrid-tool skrid-color-tool" title="Couleur du texte">
-                  <span aria-hidden className="skrid-color-a">
-                    A
-                  </span>
-                  <ColorSwatches value="#1c1c1c" title="Couleur du texte" onChange={(c) => api.fmt('foreColor', c)} />
-                </label>
-                <label className="skrid-tool skrid-color-tool" title="Surlignage (fond)">
-                  <span aria-hidden className="skrid-color-a skrid-hl">
-                    A
-                  </span>
-                  <ColorSwatches value="#ffd54a" title="Surlignage" onChange={(c) => api.fmt('backColor', c)} />
-                </label>
+                <span className="skrid-palette-trigger" data-pop="skrid-palette">
+                  <button type="button" className="skrid-tool" title="Couleur du texte" aria-label="Couleur du texte"
+                    aria-expanded={palette === 'text'} onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => setPalette(palette === 'text' ? null : 'text')}><Paintbrush size={15} aria-hidden /></button>
+                  <button type="button" className="skrid-tool" title="Surlignage" aria-label="Surlignage"
+                    aria-expanded={palette === 'highlight'} onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => setPalette(palette === 'highlight' ? null : 'highlight')}><Highlighter size={15} aria-hidden /></button>
+                  {palette && <span className="skrid-palette" onMouseDown={(e) => e.preventDefault()}>
+                    <ColorSwatches value={palette === 'text' ? '#1c1c1c' : '#ffd54a'}
+                      title={palette === 'text' ? 'Palette du texte' : 'Palette de surlignage'} onChange={(color) => {
+                        api.fmt(palette === 'text' ? 'foreColor' : 'backColor', color)
+                        setPalette(null)
+                      }} />
+                  </span>}
+                </span>
               </div>
               <div className="skrid-ribbon-group">
                 {tool('Aligner à gauche', () => api.fmt('justifyLeft'), <AlignLeft size={15} />)}
