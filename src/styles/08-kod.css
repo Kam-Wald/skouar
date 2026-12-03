@@ -424,7 +424,7 @@ select[aria-label='Projet actif']:focus-visible{
   border-bottom: 0;
   border-radius: 8px 8px 0 0;
   background: var(--panel-2);
-  overflow-x: auto;
+  flex-wrap: wrap;
 }
 .kd-tab{
   display: flex;
@@ -647,7 +647,8 @@ select[aria-label='Projet actif']:focus-visible{
   background: var(--panel-2);
   padding: 8px;
   border-radius: 6px;
-  overflow-x: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 .kd-sidepanel{
   flex: 0 0 180px;

@@ -106,6 +106,7 @@ export default function TodayView({ ctx }: { ctx: CkCtx }): JSX.Element {
   todayTaskRef.current = ctx.todayTask
   const hydrated = useRef(false)
   const startChronoAtRef = useRef(0)
+  const savingChrono = useRef(false)
   const expiredKeyRef = useRef('')
   useDismiss('ck-shutdown', showShutdown, () => setShowShutdown(false))
 
@@ -143,8 +144,8 @@ export default function TodayView({ ctx }: { ctx: CkCtx }): JSX.Element {
     return () => clearTimeout(id)
   }, [t, taskId])
 
-  const saveSession = async (kind: CkSession['kind'], label: string, plannedSec: number, actualSec: number): Promise<CkSession> => {
-    const linked = kind === 'focus' ? taskIdRef.current || todayTaskRef.current : null
+  const saveSession = async (kind: CkSession['kind'], label: string, plannedSec: number, actualSec: number, trackTask = kind === 'focus'): Promise<CkSession> => {
+    const linked = trackTask ? taskIdRef.current || todayTaskRef.current : null
     const s: CkSession = { id: uid(), taskId: linked || null, label, kind, plannedSec, actualSec, at: Date.now(), energy: null }
     await ctx.addSess(s)
     if (s.taskId) {
@@ -217,10 +218,19 @@ export default function TodayView({ ctx }: { ctx: CkCtx }): JSX.Element {
   }
   const stopTimer = async (): Promise<void> => {
     const cur = tRef.current
+    if (!cur.running || savingChrono.current) return
     if (cur.mode === 'chrono') {
-      const elapsed = Math.round((Date.now() - startChronoAtRef.current) / 1000)
-      if (elapsed >= 1) await saveSession('custom', 'Chrono libre', 0, elapsed)
-      notify('Chrono arrêté et enregistré')
+      savingChrono.current = true
+      try {
+        const elapsed = Math.round((Date.now() - startChronoAtRef.current) / 1000)
+        if (elapsed >= 1) await saveSession('custom', 'Chrono libre', 0, elapsed, true)
+        notify(elapsed >= 1 ? 'Chrono arrêté et enregistré' : 'Chrono arrêté')
+      } catch {
+        notify('Impossible d’enregistrer le chrono. Réessaie.')
+        return
+      } finally {
+        savingChrono.current = false
+      }
     }
     setT({ ...IDLE, mode: cur.mode, label: 'En pause' })
   }
@@ -315,6 +325,9 @@ export default function TodayView({ ctx }: { ctx: CkCtx }): JSX.Element {
     checkState(ctx.routines.find((r) => r.id === rid) ?? { target: 0 }, ctx.checks.find((c) => c.day === ctx.today && c.routineId === rid))
   const focusRunning = t.running && t.mode === 'pomodoro' && t.plan[t.segIdx]?.kind === 'focus'
   const upcoming = ctx.reminders.filter((r) => !r.done && r.at > Date.now()).slice(0, 6)
+  const todaySessions = ctx.sessions.filter((session) => dayKey(new Date(session.at)) === ctx.today)
+  const todayFocusSeconds = todaySessions.reduce((total, session) => total + (session.kind === 'focus' ? session.actualSec : 0), 0)
+  const todayChronoSeconds = todaySessions.reduce((total, session) => total + (session.kind === 'custom' && session.label === 'Chrono libre' ? session.actualSec : 0), 0)
   const todayInt = ctx.sessions.filter((s) => s.kind === 'interrupt' && dayKey(new Date(s.at)) === ctx.today).length
   const goalsWeek = goalProgress(ctx.goals, ctx.tasks, weekStartOf())
 
@@ -331,6 +344,7 @@ export default function TodayView({ ctx }: { ctx: CkCtx }): JSX.Element {
 
   return (
     <div className="ck-today">
+      <div className="ck-today-side ck-time-column">
       <section className="ck-card ck-timer-card">
         <div className="ck-modes" role="tablist" aria-label="Mode de minuteur">
           {([['pomodoro', '🍅 Pomodoro'], ['countdown', '⏳ Compte à rebours'], ['chrono', '▶️ Chrono'], ['breath', '🌬️ Respiration']] as [TimerMode, string][]).map(([m, label]) => (
@@ -541,98 +555,17 @@ export default function TodayView({ ctx }: { ctx: CkCtx }): JSX.Element {
         </p>
       </section>
 
+      <section className="ck-card ck-time-summary" aria-label="Suivi du temps">
+        <h3 className="ck-card-title">Suivi du temps aujourd’hui</h3>
+        <dl>
+          <div><dt>Focus</dt><dd>{fmt(todayFocusSeconds)}</dd></div>
+          <div><dt>Chrono libre</dt><dd>{fmt(todayChronoSeconds)}</dd></div>
+        </dl>
+        {!(t.running || resume) && <button type="button" className="ck-btn" onClick={() => { setMode('chrono'); doStartChrono() }}>Démarrer un chrono libre</button>}
+        {t.running && t.mode === 'chrono' && <button type="button" className="ck-btn" onClick={() => void stopTimer()}>Arrêter et enregistrer le chrono</button>}
+      </section>
+      </div>
       <div className="ck-today-side">
-        <section className="ck-card ck-mood">
-          <h3 className="ck-card-title">⚡ Énergie du jour</h3>
-          <div className="ck-mood-row" role="radiogroup" aria-label="Énergie du jour">
-            {MOODS.map((m) => (
-              <button
-                key={m.n}
-                type="button"
-                role="radio"
-                aria-checked={mood === m.n}
-                aria-label={`Énergie du jour ${m.n} sur 4 — ${m.label}`}
-                className={`ck-mood${mood === m.n ? ' active' : ''}`}
-                onClick={() => setMoodDay(mood === m.n ? null : m.n)}
-              >
-                {m.icon}
-              </button>
-            ))}
-          </div>
-          <p className="ck-hint">{mood ? `${MOODS.find((m) => m.n === mood)?.icon} ${MOODS.find((m) => m.n === mood)?.label}` : 'Coche ton niveau (gauche = fatigué, droite = en forme).'}</p>
-        </section>
-        {ctx.yesterdayShutdown?.done && ctx.yesterdayShutdown.note && (
-          <section className="ck-card ck-yesterday">
-            <h3 className="ck-card-title">🌙 Hier soir, tu avais noté</h3>
-            <p className="ck-yesterday-note">« {ctx.yesterdayShutdown.note} »</p>
-          </section>
-        )}
-        <section className="ck-card ck-today-task">
-          <h3 className="ck-card-title">🐸 Grenouille du jour</h3>
-          {todayTaskObj ? (
-            <>
-              <div className="ck-today-task-body">
-                <span className="ck-dot" style={{ background: todayTaskObj.color }} />
-                <strong>{todayTaskObj.title}</strong>
-                {todayTaskObj.estMin > 0 && <span className="ck-chip-mini">⏱ {todayTaskObj.estMin} min</span>}
-                {todayTaskObj.actualMin > 0 && <span className="ck-chip-mini">✓ {todayTaskObj.actualMin} min</span>}
-              </div>
-              <div className="ck-pop-actions">
-                <button
-                  type="button"
-                  className="ck-btn primary"
-                  aria-label="Focus grenouille — lancer un Pomodoro dessus"
-                  onClick={() => {
-                    setTaskId(todayTaskObj.id)
-                    startPomodoro()
-                  }}
-                >
-                  🐸 Focus grenouille
-                </button>
-                <button type="button" className="ck-btn ghost" aria-label="Retirer la grenouille du jour" onClick={() => void ctx.setTodayTask('')}>
-                  ✕ Retirer
-                </button>
-              </div>
-            </>
-          ) : (
-            <>
-              <select className="ck-input" aria-label="Choisir la grenouille du jour" value="" onChange={(e) => { if (e.target.value) void ctx.setTodayTask(e.target.value) }}>
-                <option value="">Choisir la tâche prioritaire du jour…</option>
-                {openTasks.map((x) => (
-                  <option key={x.id} value={x.id}>
-                    {x.title}
-                  </option>
-                ))}
-              </select>
-              {frog && (
-                <p className="ck-suggest">
-                  Suggestion : <strong>{frog.title}</strong>{' '}
-                  <button type="button" className="ck-mini" onClick={() => void ctx.setTodayTask(frog.id)}>
-                    choisir
-                  </button>
-                </p>
-              )}
-              {!frog && <p className="ck-hint">La tâche la plus importante de ta liste sera suggérée ici.</p>}
-            </>
-          )}
-        </section>
-
-        {dueToday.length > 0 && (
-          <section className="ck-card">
-            <h3 className="ck-card-title">📅 À faire aujourd’hui ou en retard</h3>
-            <ul className="ck-dues">
-              {dueToday.map((x) => (
-                <li key={x.id}>
-                  <button type="button" className="ck-due-row" aria-label={`Lier au minuteur : ${x.title}`} onClick={() => setTaskId(x.id)} title="Lier au minuteur">
-                    <span className={`ck-due-chip ${dueChip(x, ctx.today)}`}>{dueChip(x, ctx.today) === 'late' ? '⚠️ retard' : '📅 aujourd’hui'}</span>
-                    <span className="ck-due-title">{x.title}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
-
         <section className="ck-card">
           <div className="ck-card-head-row">
             <h3 className="ck-card-title">✅ Checklist du jour</h3>
@@ -642,7 +575,92 @@ export default function TodayView({ ctx }: { ctx: CkCtx }): JSX.Element {
           </div>
           <div className="ck-check-cols">
             <div>
-              <p className="ck-col-sub">🔄 Routines</p>
+              <p className="ck-col-sub">Tâches du jour</p>
+              <ul className="ck-checks">
+                {ctx.dayItems.map((it) => (
+                  <li key={it.id} className="ck-check-row">
+                    {editItemId === it.id ? (
+                      <input
+                        className="ck-input ck-edit-inline"
+                        aria-label={`Modifier l’item ${it.label}`}
+                        defaultValue={it.label}
+                        autoFocus
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' && e.currentTarget.value.trim()) {
+                            void ctx.editDayItem({ ...it, label: e.currentTarget.value.trim() })
+                            setEditItemId(null)
+                          }
+                        }}
+                      />
+                    ) : (
+                      <label>
+                        <input type="checkbox" checked={it.done} onChange={(e) => void ctx.toggleDayItem(it.id, e.target.checked)} />
+                        <span className={it.done ? 'ck-done' : ''}>{it.label}</span>
+                      </label>
+                    )}
+                    {editItemId !== it.id && (
+                      <>
+                        <button type="button" className="ck-mini" aria-label={`Modifier l’item ${it.label}`} onClick={() => setEditItemId(it.id)}>
+                          ✏️
+                        </button>
+                        <button type="button" className="ck-mini" aria-label={`Supprimer l’item ${it.label}`} onClick={() => void ctx.removeDayItem(it.id)}>
+                          ✕
+                        </button>
+                      </>
+                    )}
+                  </li>
+                ))}
+                {Array.from({ length: blanks }).map((_, i) => (
+                  <li key={`blank-${i}`} className="ck-check-row">
+                    <label>
+                      <input type="checkbox" disabled />
+                      <input
+                        className="ck-input ck-blank"
+                        aria-label="Nouvel item du jour"
+                        placeholder="…"
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' && e.currentTarget.value.trim()) {
+                            void ctx.addDayItem(e.currentTarget.value.trim())
+                            setBlanks((b) => Math.max(0, b - 1))
+                            e.currentTarget.value = ''
+                          }
+                        }}
+                      />
+                    </label>
+                  </li>
+                ))}
+              </ul>
+              <div className="ck-add-row">
+                <input
+                  className="ck-input"
+                  aria-label="Nouvel item du jour"
+                  placeholder="+ Item du jour…"
+                  value={newItem}
+                  onChange={(e) => setNewItem(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && newItem.trim()) {
+                      void ctx.addDayItem(newItem.trim())
+                      setNewItem('')
+                    }
+                  }}
+                />
+                <button
+                  type="button"
+                  className="ck-btn"
+                  aria-label="Ajouter l’item du jour"
+                  onClick={() => {
+                    if (newItem.trim()) {
+                      void ctx.addDayItem(newItem.trim())
+                      setNewItem('')
+                    }
+                  }}
+                >
+                  +
+                </button>
+              </div>
+            </div>
+            <div>
+              <p className="ck-col-sub">Routines</p>
               <ul className="ck-checks">
                 {ctx.routines.map((r) => {
                   const st = stateOf(r.id)
@@ -733,93 +751,99 @@ export default function TodayView({ ctx }: { ctx: CkCtx }): JSX.Element {
                 </button>
               </div>
             </div>
-            <div>
-              <p className="ck-col-sub">📌 Aujourd’hui</p>
-              <ul className="ck-checks">
-                {ctx.dayItems.map((it) => (
-                  <li key={it.id} className="ck-check-row">
-                    {editItemId === it.id ? (
-                      <input
-                        className="ck-input ck-edit-inline"
-                        aria-label={`Modifier l’item ${it.label}`}
-                        defaultValue={it.label}
-                        autoFocus
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter' && e.currentTarget.value.trim()) {
-                            void ctx.editDayItem({ ...it, label: e.currentTarget.value.trim() })
-                            setEditItemId(null)
-                          }
-                        }}
-                      />
-                    ) : (
-                      <label>
-                        <input type="checkbox" checked={it.done} onChange={(e) => void ctx.toggleDayItem(it.id, e.target.checked)} />
-                        <span className={it.done ? 'ck-done' : ''}>{it.label}</span>
-                      </label>
-                    )}
-                    {editItemId !== it.id && (
-                      <>
-                        <button type="button" className="ck-mini" aria-label={`Modifier l’item ${it.label}`} onClick={() => setEditItemId(it.id)}>
-                          ✏️
-                        </button>
-                        <button type="button" className="ck-mini" aria-label={`Supprimer l’item ${it.label}`} onClick={() => void ctx.removeDayItem(it.id)}>
-                          ✕
-                        </button>
-                      </>
-                    )}
-                  </li>
-                ))}
-                {Array.from({ length: blanks }).map((_, i) => (
-                  <li key={`blank-${i}`} className="ck-check-row">
-                    <label>
-                      <input type="checkbox" disabled />
-                      <input
-                        className="ck-input ck-blank"
-                        aria-label="Nouvel item du jour"
-                        placeholder="…"
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter' && e.currentTarget.value.trim()) {
-                            void ctx.addDayItem(e.currentTarget.value.trim())
-                            setBlanks((b) => Math.max(0, b - 1))
-                            e.currentTarget.value = ''
-                          }
-                        }}
-                      />
-                    </label>
-                  </li>
-                ))}
-              </ul>
-              <div className="ck-add-row">
-                <input
-                  className="ck-input"
-                  aria-label="Nouvel item du jour"
-                  placeholder="+ Item du jour…"
-                  value={newItem}
-                  onChange={(e) => setNewItem(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' && newItem.trim()) {
-                      void ctx.addDayItem(newItem.trim())
-                      setNewItem('')
-                    }
-                  }}
-                />
-                <button
-                  type="button"
-                  className="ck-btn"
-                  aria-label="Ajouter l’item du jour"
-                  onClick={() => {
-                    if (newItem.trim()) {
-                      void ctx.addDayItem(newItem.trim())
-                      setNewItem('')
-                    }
-                  }}
-                >
-                  +
-                </button>
-              </div>
-            </div>
           </div>
         </section>
+
+        <section className="ck-card ck-mood">
+          <h3 className="ck-card-title">⚡ Énergie du jour</h3>
+          <div className="ck-mood-row" role="radiogroup" aria-label="Énergie du jour">
+            {MOODS.map((m) => (
+              <button
+                key={m.n}
+                type="button"
+                role="radio"
+                aria-checked={mood === m.n}
+                aria-label={`Énergie du jour ${m.n} sur 4 — ${m.label}`}
+                className={`ck-mood${mood === m.n ? ' active' : ''}`}
+                onClick={() => setMoodDay(mood === m.n ? null : m.n)}
+              >
+                {m.icon}
+              </button>
+            ))}
+          </div>
+          <p className="ck-hint">{mood ? `${MOODS.find((m) => m.n === mood)?.icon} ${MOODS.find((m) => m.n === mood)?.label}` : 'Coche ton niveau (gauche = fatigué, droite = en forme).'}</p>
+        </section>
+        {ctx.yesterdayShutdown?.done && ctx.yesterdayShutdown.note && (
+          <section className="ck-card ck-yesterday">
+            <h3 className="ck-card-title">🌙 Hier soir, tu avais noté</h3>
+            <p className="ck-yesterday-note">« {ctx.yesterdayShutdown.note} »</p>
+          </section>
+        )}
+        <section className="ck-card ck-today-task">
+          <h3 className="ck-card-title">🐸 Grenouille du jour</h3>
+          {todayTaskObj ? (
+            <>
+              <div className="ck-today-task-body">
+                <span className="ck-dot" style={{ background: todayTaskObj.color }} />
+                <strong>{todayTaskObj.title}</strong>
+                {todayTaskObj.estMin > 0 && <span className="ck-chip-mini">⏱ {todayTaskObj.estMin} min</span>}
+                {todayTaskObj.actualMin > 0 && <span className="ck-chip-mini">✓ {todayTaskObj.actualMin} min</span>}
+              </div>
+              <div className="ck-pop-actions">
+                <button
+                  type="button"
+                  className="ck-btn primary"
+                  aria-label="Focus grenouille — lancer un Pomodoro dessus"
+                  onClick={() => {
+                    setTaskId(todayTaskObj.id)
+                    startPomodoro()
+                  }}
+                >
+                  🐸 Focus grenouille
+                </button>
+                <button type="button" className="ck-btn ghost" aria-label="Retirer la grenouille du jour" onClick={() => void ctx.setTodayTask('')}>
+                  ✕ Retirer
+                </button>
+              </div>
+            </>
+          ) : (
+            <>
+              <select className="ck-input" aria-label="Choisir la grenouille du jour" value="" onChange={(e) => { if (e.target.value) void ctx.setTodayTask(e.target.value) }}>
+                <option value="">Choisir la tâche prioritaire du jour…</option>
+                {openTasks.map((x) => (
+                  <option key={x.id} value={x.id}>
+                    {x.title}
+                  </option>
+                ))}
+              </select>
+              {frog && (
+                <p className="ck-suggest">
+                  Suggestion : <strong>{frog.title}</strong>{' '}
+                  <button type="button" className="ck-mini" onClick={() => void ctx.setTodayTask(frog.id)}>
+                    choisir
+                  </button>
+                </p>
+              )}
+              {!frog && <p className="ck-hint">La tâche la plus importante de ta liste sera suggérée ici.</p>}
+            </>
+          )}
+        </section>
+
+        {dueToday.length > 0 && (
+          <section className="ck-card">
+            <h3 className="ck-card-title">📅 À faire aujourd’hui ou en retard</h3>
+            <ul className="ck-dues">
+              {dueToday.map((x) => (
+                <li key={x.id}>
+                  <button type="button" className="ck-due-row" aria-label={`Lier au minuteur : ${x.title}`} onClick={() => setTaskId(x.id)} title="Lier au minuteur">
+                    <span className={`ck-due-chip ${dueChip(x, ctx.today)}`}>{dueChip(x, ctx.today) === 'late' ? '⚠️ retard' : '📅 aujourd’hui'}</span>
+                    <span className="ck-due-title">{x.title}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
         <section className="ck-card">
           <h3 className="ck-card-title">🎯 Objectifs de la semaine</h3>

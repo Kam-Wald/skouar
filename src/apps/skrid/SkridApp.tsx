@@ -3,6 +3,7 @@ import '../../styles/11-skrid.css'
 import AppShell, { AppSkeleton } from '../../shared/AppShell'
 import { SidebarResizer, useSidebarWidth } from '../../shared/useSidebarWidth'
 import { notify } from '../../shared/notify'
+import { importFile } from './import'
 import { todayKey, wordCount } from './extra'
 import {
   createDoc,
@@ -55,6 +56,7 @@ export default function SkridApp(): JSX.Element {
   const snappedRef = useRef<Map<string, string>>(new Map())
   const verTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const delBookTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const openFileRef = useRef<HTMLInputElement>(null)
   const [view, setView] = useState<View>('doc')
   const [savedAt, setSavedAt] = useState<number | null>(null)
   const [readError, setReadError] = useState(false)
@@ -516,7 +518,18 @@ export default function SkridApp(): JSX.Element {
   })()
 
   const sidebar = (
-    <div className="skrid-side" style={{ width: sideW }}>
+    <div className="skrid-side" style={{ width: sideW, maxWidth: '100%' }}>
+      <button type="button" className="skrid-view-btn" onClick={() => setView('ecrivain')}>Accueil</button>
+      <hr className="app-side-divider" />
+      <button type="button" className="skrid-view-btn" onClick={onNewBook}>Nouveau livre</button>
+      <button type="button" className="skrid-view-btn" onClick={() => openFileRef.current?.click()}>Ouvrir un fichier</button>
+      <button type="button" className="skrid-view-btn" onClick={() => void flushSave()}>Enregistrer le livre</button>
+      <input hidden ref={openFileRef} type="file" accept=".docx,.doc,.html,.htm" onChange={(event) => {
+        const file = event.target.files?.[0]
+        event.target.value = ''
+        if (file) void importFile(file).then(onImport, () => notify('Impossible d’ouvrir ce fichier.'))
+      }} />
+      <hr className="app-side-divider" />
       <div className="skrid-side-head">
         <input
           className="skrid-book-title"
@@ -536,9 +549,6 @@ export default function SkridApp(): JSX.Element {
               </option>
             ))}
           </select>
-          <button type="button" className="skrid-mini" aria-label="Nouveau livre" title="Nouveau livre" onClick={onNewBook}>
-            ＋
-          </button>
           <button type="button" className="skrid-mini" aria-label="Dupliquer le livre" title="Dupliquer le livre" onClick={onDupBook}>
             ⧉
           </button>
@@ -655,6 +665,7 @@ export default function SkridApp(): JSX.Element {
       appId="skrid"
       appName="Skrid"
       logo={`${import.meta.env.BASE_URL}app-icons/skrid.svg`}
+      contextTitle={st.bookTitle}
       sidebar={sidebar}
       sidebarClass="skrid-sidebar"
       mainClass="blocs-main skrid-main"

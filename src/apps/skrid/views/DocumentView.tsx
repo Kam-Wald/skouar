@@ -953,6 +953,17 @@ export default function DocumentView({ cmdSearch, state, current, updateDoc, bum
             />
           </div>
         </div>
+        {fnList.length > 0 && (
+          <div className="skrid-fn-zone">
+            <h4>Notes</h4>
+            {fnList.map((f) => (
+              <p key={f.cid}>
+                <sup>[{f.n}]</sup> {f.text}
+              </p>
+            ))}
+          </div>
+        )}
+      </div>
         <div className="skrid-statusbar">
           <span>{wc} mot{wc > 1 ? 's' : ''}</span>
           {current.wordTarget ? (
@@ -965,17 +976,6 @@ export default function DocumentView({ cmdSearch, state, current, updateDoc, bum
           </span>
           <span className="skrid-hint">Ctrl+molette : zoom {Math.round(zoom * 100)}%</span>
         </div>
-        {fnList.length > 0 && (
-          <div className="skrid-fn-zone">
-            <h4>Notes</h4>
-            {fnList.map((f) => (
-              <p key={f.cid}>
-                <sup>[{f.n}]</sup> {f.text}
-              </p>
-            ))}
-          </div>
-        )}
-      </div>
       {preview && (
         <PagePreview
           html={current.content}

@@ -84,6 +84,15 @@ export default function BlockList({ blocks, change, pages, open, onPatch, active
     change(moveBlocks(blocks, new Set([id]), blocks[index + (delta === 1 ? 2 : -1)]?.id ?? null))
   }
 
+  const renderMenu = () => menu && <BlockMenu close={closeMenu} dismiss={() => setMenu(null)} choose={(type) => {
+      const original = blocks.find((block) => block.id === menu.id)
+      if (menu.convert && original) {
+        patch(original.id, convertBlock(original, type))
+        focus(original.id)
+      } else insert(type, menu.id)
+      setMenu(null)
+    }}/>
+
   return <div className="kn-block-list" ref={root}>
     {selected.size > 0 && <div className="kn-format" role="group" aria-label="Actions sur la sélection">
       <button className="db-btn" type="button" onClick={() => change(moveBlocks(blocks, selected, blocks.find((b) => !selected.has(b.id))?.id ?? null))}>Placer en tête</button>
@@ -225,15 +234,9 @@ export default function BlockList({ blocks, change, pages, open, onPatch, active
           if (source && action) change([...blocks.slice(0, index + 1), ...Array.from({ length: Math.max(1, Math.min(20, Math.trunc(action.count))) }, () => cloneBlocks([source])[0]), ...blocks.slice(index + 1)])
         }}/>
       </Suspense>}
+      {menu?.id === block.id && <div className="kn-block-menu-anchor">{renderMenu()}</div>}
     </section>)}
     <button type="button" className="db-btn" onClick={(event) => showMenu(null, false, event.currentTarget)}>Ajouter un bloc</button>
-    {menu && <BlockMenu close={closeMenu} dismiss={() => setMenu(null)} choose={(type) => {
-      const original = blocks.find((block) => block.id === menu.id)
-      if (menu.convert && original) {
-        patch(original.id, convertBlock(original, type))
-        focus(original.id)
-      } else insert(type, menu.id)
-      setMenu(null)
-    }}/>}
+    {menu && menu.id === null && <div className="kn-block-menu-anchor">{renderMenu()}</div>}
   </div>
 }

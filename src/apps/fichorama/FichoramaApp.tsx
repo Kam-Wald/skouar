@@ -155,6 +155,7 @@ export default function FichoramaApp() {
       <button type="button" className={`fi-side-btn${view.kind === 'home' ? ' active' : ''}`} onClick={() => setView({ kind: 'home' })}>
         Accueil
       </button>
+      <hr className="app-side-divider" />
       <button type="button" className={`fi-side-btn${view.kind === 'all' ? ' active' : ''}`} onClick={() => setView({ kind: 'all' })}>
         Toutes les fiches
       </button>
@@ -171,6 +172,8 @@ export default function FichoramaApp() {
           {c.name}
         </button>
       ))}
+      <hr className="app-side-divider" />
+      {selectedCat && <button type="button" className="fi-side-btn" onClick={() => setSheetModal({ categoryId: selectedCat.id })}>Nouvelle fiche</button>}
       <button type="button" className="fi-side-btn fi-side-addfull" aria-label="Nouvelle catégorie" onClick={() => setCatModal({})}>
         ＋ Ajouter une catégorie
       </button>
@@ -288,6 +291,8 @@ export default function FichoramaApp() {
       appId="fichorama"
       appName="Fichorama"
       logo={app.logo!}
+      contextTitle={selectedCat?.name ?? 'Mes catégories'}
+      status={sheets.length + (sheets.length === 1 ? ' fiche' : ' fiches')}
       sidebar={sidebar}
       commands={commands}
       settingsPanel={<SettingsPanel categories={categories} sheets={sheets} onReload={reload} />}

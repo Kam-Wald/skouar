@@ -151,6 +151,7 @@ export interface Page {
   blocks: Block[]
   updatedAt: number
   parentId?: string | null
+  treeOrder?: number
   icon?: string | null
   iconColor?: string | null
   cover?: Cover | null
