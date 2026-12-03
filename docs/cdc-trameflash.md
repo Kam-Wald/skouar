@@ -41,3 +41,5 @@ exporter une vidéo locale → rouvrir le projet plus tard.
 
 Prototype complet import → aperçu → montage → export sur ordinateur + iPhone + Android ; mode avion ;
 thèmes jour/nuit ; tactile. Résultats consignés dans la PR du lot.
+
+**V1a réalisé** : paquet portable `.trameflash.zip` (project.json + médias, format `skouar-trameflash` v1, validation stricte à l'import, réimport avec nouveaux ids, taille estimée affichée), recherche de projets en accueil, « Exporter » (vidéo) vs « Sauvegarder (.zip) » distincts, messages d'erreur explicites (archive illisible, média manquant).
