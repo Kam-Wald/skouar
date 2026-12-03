@@ -1,3 +1,4 @@
+import { useDismiss } from '../shared/useDismiss'
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { Check, GripVertical, LayoutGrid, List, Search } from 'lucide-react'
@@ -29,6 +30,11 @@ export default function LauncherHome() {
   const [status, setStatus] = useState('')
   const [view, setView] = useState<'tiles' | 'list'>(() => (localStorage.getItem('skouar:launcher:view') === 'list' || (localStorage.getItem('skouar:launcher:view') !== 'tiles' && window.matchMedia?.('(max-width: 600px)').matches) ? 'list' : 'tiles'))
   const [bgOpen, setBgOpen] = useState(false)
+  const bgTrigger = useRef<HTMLButtonElement>(null)
+  useDismiss('launcher-bg', bgOpen, (reason) => {
+    setBgOpen(false)
+    if (reason === 'escape') bgTrigger.current?.focus()
+  })
   const [reading, setReading] = useState<{ id: string; title: string; lastPage: number; pages: number }[]>([])
   const statusTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const searchRef = useRef<HTMLInputElement>(null)
@@ -310,11 +316,11 @@ export default function LauncherHome() {
                 </button>
               ))}
             </div>
-            <button type="button" className="bg-open-btn" aria-expanded={bgOpen} aria-label="Choisir un fond" onClick={() => setBgOpen(!bgOpen)}>
+            <button type="button" className="bg-open-btn" ref={bgTrigger} data-pop="launcher-bg" aria-expanded={bgOpen} aria-label="Choisir un fond" onClick={() => setBgOpen(!bgOpen)}>
               Autres fonds
             </button>
             {bgOpen && (
-              <div className="launcher-bg-pop" role="radiogroup" aria-label="Fond du launcher">
+              <div className="launcher-bg-pop" data-pop="launcher-bg" role="radiogroup" aria-label="Fond du launcher">
                 {BG_PRESETS.map((item) => (
                   <button
                     key={item.id}
@@ -327,7 +333,6 @@ export default function LauncherHome() {
                     onClick={() => chooseBackground(item.id)}
                   >
                     <span className="bg-dot-name">{item.name}</span>
-                    {item.kind === 'lively' && <span className="bg-dot-play" aria-hidden="true">▶</span>}
                   </button>
                 ))}
               </div>

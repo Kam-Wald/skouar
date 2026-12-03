@@ -60,9 +60,9 @@ describe('launcher — presets de fond (logique)', () => {
     expect(livelyVeil(mk('light'), 'light')).toBe('')
   })
 
-  it('presetSwatch : aperçu par mode, lively = dégradé violet', () => {
+  it('presetSwatch : aperçu par mode, lively = vignette locale', () => {
     expect(presetSwatch('encre', 'dark')).toContain('#171819')
-    expect(presetSwatch('lively-02', 'dark')).toContain('linear-gradient')
+    expect(presetSwatch('lively-02', 'dark')).toContain('launcher-bg/previews/lively-02.webp')
   })
 
   it('chaque preset lively a sa vidéo WebM dans public/launcher-bg/lively/ (1–3 Mo)', () => {
@@ -71,6 +71,8 @@ describe('launcher — presets de fond (logique)', () => {
       if (p.kind !== 'lively') continue
       const f = pub + p.id + '.webm'
       expect(existsSync(f), f).toBe(true)
+      const preview = p.preview.split('/').at(-1)
+      expect(existsSync(process.cwd() + '/public/launcher-bg/previews/' + preview)).toBe(true)
       const size = statSync(f).size
       expect(size).toBeGreaterThanOrEqual(1024 * 1024)
       expect(size).toBeLessThanOrEqual(3 * 1024 * 1024)

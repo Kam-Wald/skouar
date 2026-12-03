@@ -328,7 +328,9 @@
   bottom: calc(100% + 8px);
   width: min(320px, calc(100vw - 54px));
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(68px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(72px, 1fr));
+  max-height: 65vh;
+  overflow: auto;
   gap: 6px;
   background: var(--panel);
   border: 1px solid var(--border);
@@ -338,7 +340,7 @@
 }
 .bg-dot { min-height: 44px; border: 1px solid var(--border); border-radius: 7px; color: #242424; display: grid; align-content: end; padding: 0; }
 .bg-dot.on { outline: 2px solid var(--text); outline-offset: 1px; }
-.bg-dot-name { padding: 2px; background: var(--panel); color: var(--text); font-size: .72rem; }
+.bg-dot-name { padding: 2px; background: var(--panel); color: var(--text); font-size: .72rem; white-space: nowrap; }
 
 @media (max-width: 580px) {
   .launcher-content { gap: 14px; }
@@ -393,5 +395,3 @@
 }
 .app-tile-reorder button:disabled { opacity: .4; cursor: default; }
 .editing .app-tile.row .app-tile-name { padding-inline-end: 27px; }
-.bg-dot.lively { position: relative; }
-.bg-dot-play { position: absolute; top: 2px; right: 4px; color: var(--text); background: var(--panel); border-radius: 3px; padding-inline: 3px; }

@@ -1,3 +1,4 @@
+import { useDismiss } from '../../shared/useDismiss'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import '../../styles/15-tres.css'
 import AppShell from '../../shared/AppShell'
@@ -26,6 +27,7 @@ interface OpenState {
 export default function TresApp() {
   const [view, setView] = useState<'home' | 'sketch' | 'board'>('home')
   const [tplOpen, setTplOpen] = useState(false)
+  useDismiss('tres-templates', tplOpen, () => setTplOpen(false))
   const importRef = useRef<HTMLInputElement>(null)
   const [open, setOpen] = useState<OpenState | null>(null)
   const [projects, setProjects] = useState<ProjectRow[]>([])
@@ -264,13 +266,13 @@ export default function TresApp() {
               ✏️ Nouveau croquis
               <span>une feuille s’ouvre, crayon actif — premier trait en un clic</span>
             </button>
-            <button type="button" className="tres-cta" onClick={() => setTplOpen(!tplOpen)}>
+            <button type="button" className="tres-cta" data-pop="tres-templates" aria-expanded={tplOpen} onClick={() => setTplOpen(!tplOpen)}>
             🗂️ Nouvelle planche
               <span>moodboard : déposer des références, composer</span>
             </button>
           </div>
           {tplOpen && (
-            <div className="tres-tpl" role="dialog" aria-label="Modèle de planche">
+            <div className="tres-tpl" data-pop="tres-templates" role="dialog" aria-label="Modèle de planche">
               {BOARD_TEMPLATES.map((t) => (
                 <button key={t.id} type="button" className="tres-cta tpl" onClick={() => void newBoardProject(t.id)}>
                   {t.name}

@@ -226,7 +226,7 @@ export default function BlockList({ blocks, change, pages, open, onPatch, active
       </Suspense>}
     </section>)}
     <button type="button" className="db-btn" onClick={(event) => showMenu(null, false, event.currentTarget)}>Ajouter un bloc</button>
-    {menu && <BlockMenu close={closeMenu} choose={(type) => {
+    {menu && <BlockMenu close={closeMenu} dismiss={() => setMenu(null)} choose={(type) => {
       const original = blocks.find((block) => block.id === menu.id)
       if (menu.convert && original) {
         patch(original.id, convertBlock(original, type))

@@ -1,3 +1,4 @@
+import { useDismiss } from '../useDismiss'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import '../../styles/16-diagnostic.css'
 import { notify } from '../notify'
@@ -19,6 +20,12 @@ export default function DiagnosticPanel(): JSX.Element {
   const [refreshing, setRefreshing] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
   const [activeTest, setActiveTest] = useState<string | null>(null)
+  useDismiss('diag-problem', menuOpen, (reason) => {
+    if (reason === 'outside') {
+      setMenuOpen(false)
+      setActiveTest(null)
+    }
+  })
   const [guided, setGuided] = useState<GuidedResult[]>([])
   const [exportOpen, setExportOpen] = useState(false)
   const [desc, setDesc] = useState('')
@@ -90,7 +97,7 @@ export default function DiagnosticPanel(): JSX.Element {
           <button type="button" className="db-btn" onClick={() => void refresh()} disabled={refreshing}>
             {refreshing ? 'Actualisation…' : '🔄 Actualiser'}
           </button>
-          <button type="button" className="db-btn" onClick={() => { setMenuOpen((v) => !v); setActiveTest(null) }} aria-expanded={menuOpen}>
+          <button type="button" className="db-btn" data-pop="diag-problem" onClick={() => { setMenuOpen((v) => !v); setActiveTest(null) }} aria-expanded={menuOpen}>
             🧭 Choisir un problème
           </button>
           <button type="button" className="db-btn" onClick={() => setExportOpen(true)} disabled={!categories}>
@@ -104,7 +111,13 @@ export default function DiagnosticPanel(): JSX.Element {
       </div>
 
       {menuOpen && (
-        <div className="diag-menu" role="dialog" aria-label="Choisir un problème">
+        <div className="diag-menu" data-pop="diag-problem" role="dialog" aria-label="Choisir un problème" onKeyDown={(event) => {
+          if (event.key === 'Escape') {
+            event.stopPropagation()
+            setMenuOpen(false)
+            setActiveTest(null)
+          }
+        }}>
           <h4>Quel est le symptôme ?</h4>
           <ul>
             {GUIDED_TESTS.map((t) => (

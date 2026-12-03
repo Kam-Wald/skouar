@@ -33,7 +33,7 @@ export default defineConfig({
         ]
       },
       workbox: {
-        globPatterns: ['**/*.{js,mjs,css,html,svg,png,bcmap,pfb,ttf,woff,woff2}'],
+        globPatterns: ['**/*.{js,mjs,css,html,svg,png,bcmap,pfb,ttf,woff,woff2}', 'launcher-bg/previews/*.webp'],
         // ressources OCR : servies à la demande (préparation hors ligne explicite), jamais dans le précache de base
         globIgnores: ['**/ocr/**'],
         runtimeCaching: [

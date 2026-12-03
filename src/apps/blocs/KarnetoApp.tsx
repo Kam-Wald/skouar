@@ -314,7 +314,7 @@ export default function KarnetoApp() {
       }}
       sidebar={
         <nav className="kn-pages" aria-label="Pages de Karneto">
-          <button type="button" className="db-btn" disabled={!canEdit} onClick={() => setTemplateOpen(true)}>Nouvelle page</button>
+          <button type="button" className="db-btn" data-pop="karneto-templates" aria-expanded={templateOpen} disabled={!canEdit} onClick={() => setTemplateOpen(!templateOpen)}>Nouvelle page</button>
           <button type="button" className="db-btn" onClick={() => setView('today')}>Aujourd’hui</button>
           <button type="button" className="db-btn" onClick={() => setView('graph')}>Graphe</button>
           <button type="button" className="db-btn" onClick={() => setView('trash')}>Corbeille</button>
