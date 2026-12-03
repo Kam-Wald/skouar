@@ -80,8 +80,8 @@ export default function FichoramaApp() {
     const cat: Category = {
       id: d.id ?? uid(),
       name: d.name,
-      icon: d.icon ?? defaultCatStyle(d.id ?? uid()).icon,
-      color: d.color ?? defaultCatStyle(d.id ?? uid()).color,
+      icon: d.icon ?? defaultCatStyle(d.name || d.id || uid()).icon,
+      color: d.color ?? defaultCatStyle(d.name || d.id || uid()).color,
       fields: d.fields,
       removedFields: d.removedFields,
       createdAt: d.createdAt ?? now,

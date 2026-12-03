@@ -885,3 +885,18 @@
   padding: clamp(14px, 3vw, 26px);
   border-radius: 14px;
 }
+
+/* Navigation de la barre latérale : de simples liens, pas des boutons */
+.blocs-sidebar .db-btn:not(.primary):not(.danger) {
+  background: transparent;
+  border-color: transparent;
+  border-radius: 6px;
+  text-align: start;
+  width: 100%;
+}
+.blocs-sidebar .db-btn:not(.primary):not(.danger):hover:not(:disabled) {
+  background: var(--panel-2);
+  border-color: transparent;
+  color: var(--accent);
+}
+.blocs-sidebar-foot .db-btn { width: auto; }

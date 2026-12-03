@@ -136,9 +136,6 @@
 .kn-code .tok-num { color: #d97706; }
 .kn-wide { max-width: none; }
 .kn-target { outline: 2px solid var(--accent); outline-offset: 3px; }
-.kn-page-actions { display: flex; flex-wrap: wrap; align-items: flex-start; gap: .4rem; }
-.kn-page-actions details[open] { background: var(--panel); padding: .5rem; border: 1px solid var(--border); }
-.kn-page-actions details label { display: block; margin-block: .3rem; }
 .kn-pages > div > button { display: block; }
 .kn-main .skrid-graph { width: 100%; color: var(--text); }
 .kn-main .skrid-graph-edge { stroke: var(--muted); }
@@ -146,7 +143,6 @@
 .kn-main .skrid-graph-node text, .kn-main .skrid-graph-label { fill: var(--text); font-size: .75rem; }
 .kn-unit { content-visibility: auto; contain-intrinsic-block-size: auto 4rem; }
 .kn-unit:focus-within { content-visibility: visible; }
-.kn-page-actions { position: sticky; top: 0; z-index: 1; background: var(--bg); padding-block: .35rem; }
 .kn-cover { display: block; width: 100%; height: clamp(140px, 28vh, 260px); object-fit: cover; border-radius: 0; }
 
 .kn-page-tree { display: grid; gap: 2px; min-width: 0; }
@@ -258,7 +254,8 @@
   gap: .5rem;
 }
 .kn-page-head .kn-icon-picker, .kn-page-head-tools .kn-cover-picker { position: absolute; inset-block-start: 100%; inset-inline-start: 0; margin-top: 4px; }
-.kn-icon-picker { max-height: min(420px, 60dvh); overflow-y: auto; }
+.kn-icon-picker { max-height: min(560px, 88dvh); overflow-y: auto; scrollbar-width: none; }
+.kn-icon-picker::-webkit-scrollbar { display: none; }
 .kn-icon-search { width: 100%; border: 1px solid var(--border); background: var(--bg); color: var(--text); border-radius: 6px; padding: 6px 9px; font: inherit; font-size: .88rem; }
 .kn-icon-tabs { display: flex; gap: 4px; }
 .kn-icon-tabs button {
@@ -266,7 +263,7 @@
   padding: 4px 10px; border-radius: 6px; font: inherit; font-size: .82rem; font-weight: 600;
 }
 .kn-icon-tabs button.active { background: var(--panel-2); color: var(--text); }
-.kn-icon-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 3px; max-height: 180px; overflow-y: auto; }
+.kn-icon-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(34px, 1fr)); gap: 3px; }
 .kn-icon-cell {
   display: grid; place-items: center; aspect-ratio: 1; border: 1px solid transparent;
   background: transparent; border-radius: 6px; cursor: pointer; font-size: 1.05rem; line-height: 1;
@@ -302,3 +299,112 @@
 }
 .kn-pal-item:hover, .kn-pal-item[aria-selected="true"] { background: var(--panel-2); }
 .kn-pal-ic { display: inline-flex; width: 22px; justify-content: center; flex: none; color: var(--muted); }
+
+/* Fil d'Ariane + menu options de page */
+.kn-crumbs {
+  display: flex;
+  align-items: center;
+  gap: .35rem;
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background: var(--bg);
+  padding-block: .35rem;
+  min-height: 2.2rem;
+}
+.kn-crumbs-nav { display: flex; gap: 2px; }
+.kn-crumb-btn {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 1rem;
+}
+.kn-crumb-btn:hover:not(:disabled) { background: var(--panel-2); color: var(--text); }
+.kn-crumb-btn:disabled { opacity: .35; cursor: default; }
+.kn-crumbs-list { display: flex; align-items: center; gap: 2px; flex: 1; min-width: 0; overflow: hidden; list-style: none; margin: 0; padding: 0; }
+.kn-crumbs-list li { display: flex; align-items: center; gap: 2px; min-width: 0; }
+.kn-crumbs-list li + li::before { content: '/'; color: var(--muted); font-size: .8rem; }
+.kn-crumb {
+  border: 0; background: transparent; color: var(--muted); cursor: pointer;
+  font: inherit; font-size: .86rem; padding: 3px 6px; border-radius: 6px;
+  max-width: 16rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.kn-crumb:hover { background: var(--panel-2); color: var(--text); }
+.kn-crumb-current { font-size: .86rem; font-weight: 600; color: var(--text); padding: 3px 6px; max-width: 16rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kn-crumbs-right { position: relative; display: flex; }
+.kn-page-menu {
+  position: absolute;
+  inset-inline-end: 0;
+  inset-block-start: 100%;
+  margin-top: 4px;
+  z-index: 40;
+  width: min(340px, 92vw);
+  max-height: min(480px, 70dvh);
+  overflow-y: auto;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: var(--shadow);
+  padding: .4rem;
+  display: grid;
+  gap: 2px;
+}
+.kn-page-menu .kn-menu-item { width: 100%; border: 0; cursor: pointer; font: inherit; color: var(--text); }
+.kn-page-menu .kn-menu-item:hover, .kn-page-menu .kn-menu-item:focus-visible { background: var(--panel-2); outline: none; }
+.kn-page-menu .kn-menu-item.danger .kn-menu-txt strong { color: #dc2626; }
+.kn-page-menu-sep { height: 1px; background: var(--border); margin-block: 4px; }
+.kn-page-menu-field { display: grid; gap: 3px; font-size: .78rem; color: var(--muted); padding: 6px 8px; }
+.kn-page-menu-field select, .kn-page-menu-field input {
+  font: inherit; font-size: .86rem; color: var(--text);
+  background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 5px 8px;
+}
+
+/* Sidebar : + et renommage */
+.kn-tree-add {
+  display: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  flex: none;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.kn-tree-row:hover .kn-tree-add, .kn-tree-add:focus-visible { display: grid; }
+.kn-tree-add:hover { background: var(--panel-2); color: var(--text); }
+.kn-tree-rename {
+  font: inherit;
+  font-size: .88rem;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--accent);
+  border-radius: 5px;
+  padding: 1px 5px;
+  min-width: 0;
+  flex: 1;
+}
+
+/* Poignée de déplacement par bloc (style Notion : visible au survol) */
+.kn-unit { position: relative; }
+.kn-unit .kn-unit-tools { opacity: 0; transition: opacity .12s; }
+.kn-unit:hover .kn-unit-tools, .kn-unit:focus-within .kn-unit-tools { opacity: 1; }
+.kn-block-grip {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--muted);
+  cursor: grab;
+}
+.kn-block-grip:hover { background: var(--panel-2); color: var(--text); }

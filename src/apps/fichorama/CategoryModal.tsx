@@ -1,7 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useDismiss } from '../../shared/useDismiss'
 import { moveField, removeFieldFromCategory, restoreEquivalentField } from './categories'
-import { defaultCatStyle } from './catStyle'
+import { defaultCatStyle, themeIconFor } from './catStyle'
 import IconPicker from '../../shared/IconPicker'
 import ColorSwatches from '../../shared/ColorSwatches'
 import type { Category, FieldDef, FieldType } from './store'
@@ -37,8 +37,16 @@ export default function CategoryModal({
   onClose: () => void
 }): JSX.Element {
   const [name, setName] = useState(initial?.name ?? '')
-  const [icon, setIcon] = useState(initial?.icon ?? defaultCatStyle(initial?.id ?? 'new').icon)
-  const [color, setColor] = useState(initial?.color ?? defaultCatStyle(initial?.id ?? 'new').color)
+  const iconTouched = useRef(Boolean(initial?.icon))
+  useEffect(() => {
+    // Catégorie neuve : le picto suit la thématique du nom tant qu'il n'est pas choisi à la main
+    if (!initial && !iconTouched.current) {
+      const themed = themeIconFor(name)
+      if (themed) setIcon(themed)
+    }
+  }, [name, initial])
+  const [icon, setIcon] = useState(initial?.icon ?? defaultCatStyle(initial?.name || 'nouvelle-categorie').icon)
+  const [color, setColor] = useState(initial?.color ?? defaultCatStyle(initial?.name || 'nouvelle-categorie').color)
   const [fields, setFields] = useState<FieldDef[]>(initial?.fields ?? [])
   const [removedFields, setRemovedFields] = useState<FieldDef[]>(initial?.removedFields ?? [])
   const [newLabel, setNewLabel] = useState('')
@@ -87,7 +95,7 @@ export default function CategoryModal({
         </div>
         <div className="fi-field">
           <span className="fi-field-label">Picto</span>
-          <IconPicker value={icon} onChange={setIcon} />
+          <IconPicker value={icon} onChange={(v) => { iconTouched.current = true; setIcon(v) }} />
         </div>
         <div className="fi-field">
           <span className="fi-field-label">Couleur</span>
