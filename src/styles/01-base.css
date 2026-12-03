@@ -79,3 +79,46 @@ a {
   text-decoration: none;
 }
 
+
+input[type="file"] {
+  max-width: 100%;
+  min-width: 0;
+  color: var(--muted);
+  font: inherit;
+}
+
+input[type="file"]::file-selector-button {
+  margin-inline-end: 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel-2);
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+input[type="file"]:hover::file-selector-button {
+  border-color: var(--accent);
+}
+
+input[type="file"]:disabled::file-selector-button {
+  cursor: default;
+  opacity: .6;
+}
+
+.skouar-drop-zone {
+  border: 1px dashed var(--muted);
+  border-radius: 10px;
+}
+
+.skouar-drop-zone:is(.over, .drag, :focus-visible) {
+  outline: 2px dashed var(--accent);
+  outline-offset: -3px;
+}
+
+[data-drop-target].skouar-drop-active {
+  outline: 2px dashed var(--accent);
+  outline-offset: -3px;
+}

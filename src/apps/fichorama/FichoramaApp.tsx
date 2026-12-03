@@ -1,3 +1,4 @@
+import { ArrowRight } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import '../../styles/05-fichorama.css'
 import AppShell from '../../shared/AppShell'
@@ -348,6 +349,7 @@ export default function FichoramaApp() {
                           {st.avg !== null ? ` — moy. ${fmtAvg(st.avg)}/10` : ''}
                         </span>
                       </span>
+                      <ArrowRight className="fi-cat-arrow" size={16} aria-hidden />
                     </button>
                   )
                 })}

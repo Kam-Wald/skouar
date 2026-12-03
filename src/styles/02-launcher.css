@@ -395,3 +395,20 @@
 }
 .app-tile-reorder button:disabled { opacity: .4; cursor: default; }
 .editing .app-tile.row .app-tile-name { padding-inline-end: 27px; }
+
+.app-tile.row {
+  grid-template-columns: 42px minmax(0, 1fr) auto;
+}
+
+.app-tile-arrow {
+  grid-column: 3;
+  grid-row: 1 / span 2;
+  align-self: center;
+  color: var(--muted);
+}
+
+.app-tile.row:hover .app-tile-arrow {
+  color: var(--text);
+}
+
+.editing .app-tile { border-style: dashed; }

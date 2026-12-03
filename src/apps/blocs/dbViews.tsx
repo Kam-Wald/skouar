@@ -69,6 +69,7 @@ export function BoardView({ db, rows, onUpdateCell }: ViewProps) {
         <div
           className="db-board-col"
           key={g}
+          data-drop-target=""
           onDragOver={(e: DragEvent) => e.preventDefault()}
           onDrop={(e: DragEvent) => {
             e.preventDefault()

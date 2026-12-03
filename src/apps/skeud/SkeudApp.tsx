@@ -407,8 +407,8 @@ export default function SkeudApp(): JSX.Element {
 
   const sidebar = (
     <div className="sk-side">
-      <button type="button" className="sk-btn primary sk-import" aria-label="Importer des images" onClick={() => impRef.current?.click()}>
-        + Importer des images
+      <button type="button" className="sk-btn sk-import skouar-drop-zone" aria-label="Importer des images" onClick={() => impRef.current?.click()}>
+        Déposer ou choisir des images
       </button>
       <input ref={impRef} type="file" multiple accept="image/*" aria-label="Fichiers images à importer" className="sk-file-hidden" onChange={onImportFiles} />
       <input ref={zipRef} type="file" accept=".zip,application/zip" aria-label="Fichier ZIP de bibliothèque à importer" className="sk-file-hidden" onChange={(e) => void onImportZip(e)} />
@@ -724,7 +724,7 @@ export default function SkeudApp(): JSX.Element {
             <p>Glisse ta première photo n’importe où dans la fenêtre, colle une capture (Ctrl+V), ou clique sur « Importer des images ».</p>
             <p className="sk-hint">100 % local — tes photos ne quittent jamais la machine. L’original de chaque image est toujours conservé.</p>
             <button type="button" className="sk-btn primary" aria-label="Importer des images" onClick={() => impRef.current?.click()}>
-              + Importer des images
+              Déposer ou choisir des images
             </button>
           </div>
         </div>

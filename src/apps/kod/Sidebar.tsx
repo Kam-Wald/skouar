@@ -102,6 +102,7 @@ export default function Sidebar(props: Props): JSX.Element {
             dragId.current = node.id
             e.dataTransfer?.setData?.('text/plain', node.id)
           }}
+          data-drop-target=""
           onDragOver={(e) => {
             if (node.kind === 'dir') e.preventDefault()
           }}
@@ -335,6 +336,7 @@ export default function Sidebar(props: Props): JSX.Element {
       ) : (
         <div
           className="kd-tree"
+          data-drop-target=""
           onDragOver={(e) => e.preventDefault()}
           onDrop={(e) => {
             e.preventDefault()

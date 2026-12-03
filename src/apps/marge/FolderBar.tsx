@@ -44,8 +44,9 @@ export default function FolderBar({ folders, docs, folderSel, dragDocId, onSelec
     <div className="marge-side">
       <div className="marge-side-label">Dossiers</div>
       <button
-        className={`marge-folder${folderSel === 'all' ? ' on' : ''}`}
+        className={`marge-folder${folderSel === 'all' ? ' on' : ''}${dragDocId ? ' skouar-drop-zone' : ''}`}
         onClick={() => onSelect('all')}
+        data-drop-target=""
         onDragOver={(e) => e.preventDefault()}
         onDrop={(e) => dropOn(e, null)}
       >
@@ -54,8 +55,9 @@ export default function FolderBar({ folders, docs, folderSel, dragDocId, onSelec
         <span className="marge-folder-count">{docs.length}</span>
       </button>
       <button
-        className={`marge-folder${folderSel === 'none' ? ' on' : ''}`}
+        className={`marge-folder${folderSel === 'none' ? ' on' : ''}${dragDocId ? ' skouar-drop-zone' : ''}`}
         onClick={() => onSelect('none')}
+        data-drop-target=""
         onDragOver={(e) => e.preventDefault()}
         onDrop={(e) => dropOn(e, null)}
       >
@@ -66,8 +68,9 @@ export default function FolderBar({ folders, docs, folderSel, dragDocId, onSelec
       {folders.map((f) => (
         <div
           key={f.id}
-          className={`marge-folder${folderSel === f.id ? ' on' : ''}`}
+          className={`marge-folder${folderSel === f.id ? ' on' : ''}${dragDocId ? ' skouar-drop-zone' : ''}`}
           onClick={() => onSelect(f.id)}
+          data-drop-target=""
           onDragOver={(e) => e.preventDefault()}
           onDrop={(e) => dropOn(e, f.id)}
         >

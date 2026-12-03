@@ -318,7 +318,8 @@ export default function KlevetApp() {
       />
       {view === 'home' && (
         <section
-          className={`kl-home${dragOver ? ' drag' : ''}`}
+          className={`kl-home skouar-drop-zone${dragOver ? ' drag' : ''}`}
+          data-drop-target=""
           onDragOver={(e) => {
             e.preventDefault()
             setDragOver(true)
@@ -337,7 +338,7 @@ export default function KlevetApp() {
               <span>une prise au micro, avec marqueurs, ouverte aussitôt dans l’éditeur</span>
             </button>
           </div>
-          <p className="kl-hint">Tu peux aussi déposer un fichier audio n’importe où sur cette page.</p>
+          <p className="kl-hint">Dépose un fichier audio dans cette zone.</p>
           <div>
             <button type="button" className="kl-mini" onClick={() => importRefPkg.current?.click()}>
               📥 Importer un projet (.klevet.zip)

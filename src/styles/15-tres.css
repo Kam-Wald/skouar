@@ -86,8 +86,6 @@
   .tres-cta{ transition:none; }
   .tres-cta:hover{ transform:none; }
 }
-<<<<<<< HEAD
-=======
 .tres-hidden{ display:none; }
 .tres-frame-edit{ display:flex; flex-direction:column; height:100%; min-height:0; }
 .tres-frame-edit-head{ display:flex; align-items:center; gap:10px; padding:6px 10px; border-bottom:1px solid var(--border); background:var(--panel); font-size:13px; }
@@ -99,7 +97,6 @@
 .tres-sel-info input[type='number']{ width:70px; background:var(--panel-2); border:1px solid var(--border); color:var(--text); border-radius:6px; padding:3px 6px; font-size:12px; }
 .tres-sel-info textarea{ width:100%; min-height:60px; background:var(--panel-2); border:1px solid var(--border); color:var(--text); border-radius:8px; padding:6px; font-size:12px; }
 .tres-sel-info input[type='text'], .tres-sel-info input:not([type]){ width:100%; background:var(--panel-2); border:1px solid var(--border); color:var(--text); border-radius:8px; padding:5px 8px; font-size:12px; }
->>>>>>> vibe/tres-tr2-27cd24
 
 .tres-swatch{ display:flex; flex-direction:column; gap:8px; margin-top:8px; }
 .tres-swatch-actions{ display:flex; flex-wrap:wrap; gap:6px; }

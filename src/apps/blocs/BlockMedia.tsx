@@ -63,13 +63,13 @@ export default function BlockMedia({ block, update }: { block: Block; update: (p
     } finally { setBusy(false) }
   }
 
-  return <div className="kn-media" onDragOver={(event) => event.preventDefault()} onDrop={(event) => {
+  return <div className="kn-media skouar-drop-zone" data-drop-target="" onDragOver={(event) => event.preventDefault()} onDrop={(event) => {
     event.preventDefault()
     const files = Array.from(event.dataTransfer.files)
     void importFiles(gallery ? files : files.slice(0, 1))
   }}>
     {sources.map((source, index) => <MediaPreview key={`${source}:${index}`} source={source} type={block.type} name={block.fileName || `Média ${index + 1}`} />)}
-    <label>Ajouter un média <input type="file" accept={accept} multiple={gallery} disabled={busy} onChange={(event) => {
+    <label>Déposer ou choisir un média <input type="file" accept={accept} multiple={gallery} disabled={busy} onChange={(event) => {
       const files = Array.from(event.target.files ?? [])
       event.target.value = ''
       void importFiles(files)

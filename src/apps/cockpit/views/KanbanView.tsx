@@ -135,8 +135,9 @@ export default function KanbanView({ ctx }: { ctx: CkCtx }): JSX.Element {
           return (
             <section
               key={c.id}
-              className={`ck-col${overCol === c.id ? ' over' : ''}`}
+              className={`ck-col${overCol === c.id ? ' over skouar-drop-zone' : ''}`}
               aria-label={`Colonne ${c.label}`}
+              data-drop-target=""
               onDragOver={(e) => {
                 e.preventDefault()
                 setOverCol(c.id)
@@ -158,12 +159,13 @@ export default function KanbanView({ ctx }: { ctx: CkCtx }): JSX.Element {
                   return (
                     <article
                       key={t.id}
-                      className={`ck-card-task${overCard === t.id ? ' over' : ''}`}
+                      className={`ck-card-task${overCard === t.id ? ' over skouar-drop-zone' : ''}`}
                       draggable
                       onDragStart={(e) => {
                         dragIdRef.current = t.id
                         if (e.dataTransfer) e.dataTransfer.setData('text/plain', t.id)
                       }}
+                      data-drop-target=""
                       onDragOver={(e) => {
                         e.preventDefault()
                         e.stopPropagation()

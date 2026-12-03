@@ -615,3 +615,49 @@
   letter-spacing: 0.06em;
   font-family: var(--font-mono);
 }
+
+.ra-onboard {
+  width: min(720px, 100%);
+  margin: 24px auto;
+  padding: clamp(14px, 4vw, 32px);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--panel);
+}
+.ra-onboard-list { grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr)); }
+.ra-onboard-item {
+  display: grid;
+  grid-template-columns: auto 34px minmax(0, 1fr);
+  align-items: center;
+  min-height: 52px;
+  gap: 8px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  cursor: pointer;
+}
+.ra-tracker-icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  color: #181a1b;
+  background: #92cbbf;
+}
+.ra-onboard-item:has(input:not(:checked)) .ra-tracker-icon { background: var(--panel-2); color: var(--muted); }
+.ra-onboard-actions { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; }
+.ra-onboard-actions a { display: inline-flex; gap: 6px; align-items: center; }
+
+.ra-quick-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+}
+.ra-quick-grid .ra-quick-btn {
+  display: flex;
+  align-items: center;
+  text-align: start;
+  gap: 8px;
+  padding: 8px;
+}
+.ra-quick-grid .ra-tracker-icon { flex: 0 0 34px; }
+.ra-quick-btn.crise .ra-tracker-icon { background: #eaa298; }

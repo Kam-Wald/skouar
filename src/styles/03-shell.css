@@ -750,3 +750,48 @@
   gap: 6px;
   font-family: inherit;
 }
+
+.cmd-btn {
+  background: var(--panel-2);
+  border-color: var(--border);
+}
+
+.cmd-btn:hover,
+.cmd-btn.active {
+  background: color-mix(in srgb, var(--panel-2) 85%, var(--accent));
+  border-color: var(--accent);
+}
+
+.cmdpanel-bottom {
+  top: auto;
+  bottom: 8px;
+}
+
+.settings-modal.settings-docked {
+  inset: auto auto 8px 60px;
+  margin: 0;
+  width: min(560px, calc(100vw - 76px));
+  height: min(650px, calc(100dvh - 16px));
+}
+
+@media (max-width: 640px) {
+  .cmdpanel-bottom,
+  .settings-modal.settings-docked {
+    position: fixed;
+    inset: auto 8px max(8px, env(safe-area-inset-bottom)) 8px;
+    width: auto;
+  }
+}
+
+.blocs-topright { display: flex; gap: 6px; }
+.blocs-io.blocs-mobile-sidebar { display: none; }
+@media (max-width: 640px) {
+  .blocs-io.blocs-mobile-sidebar { display: inline-flex; min-width: 40px; }
+  .blocs-sidebar { visibility: hidden; }
+  .blocs-sidebar.sidebar-open {
+    visibility: visible;
+    top: 52px;
+    transform: translateX(0);
+    z-index: 85;
+  }
+}

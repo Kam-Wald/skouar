@@ -95,6 +95,7 @@ export default function BlockList({ blocks, change, pages, open, onPatch, active
       }}>Supprimer la sélection</button>
     </div>}
     {blocks.map((block, index) => <section key={block.id} className={`kn-unit kn-${block.type}${block.id === activeBlock ? ' kn-target' : ''}`} data-kn-block={block.id}
+      data-drop-target=""
       onDragOver={(event) => { if (drag.current) event.preventDefault() }}
       onDrop={(event) => {
         if (!drag.current) return

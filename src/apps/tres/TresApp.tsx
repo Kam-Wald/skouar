@@ -37,15 +37,26 @@ export default function TresApp() {
   const [readOnly, setReadOnly] = useState(false)
   const lockRef = useRef<EditLock | null>(null)
 
-  useEffect(() => () => lockRef.current?.release(), [])
-
-  const takeLock = useCallback(async (projectId: string): Promise<boolean> => {
+  const lockGeneration = useRef(0)
+  const releaseLock = useCallback(() => {
+    lockGeneration.current++
     lockRef.current?.release()
     lockRef.current = null
-    const l = await acquireEditLock(projectId)
-    if (l.granted) lockRef.current = l
-    return l.granted
   }, [])
+
+  useEffect(() => releaseLock, [releaseLock])
+
+  const takeLock = useCallback(async (projectId: string): Promise<boolean | undefined> => {
+    releaseLock()
+    const generation = lockGeneration.current
+    const lock = await acquireEditLock(projectId)
+    if (generation !== lockGeneration.current) {
+      lock.release()
+      return
+    }
+    if (lock.granted) lockRef.current = lock
+    return lock.granted
+  }, [releaseLock])
 
   const reload = useCallback(async (): Promise<void> => {
     try {
@@ -99,8 +110,9 @@ export default function TresApp() {
       await saveProject(p)
       await saveDrawing(pid, d)
       await kv.saveKV('settings', { ...(settings ?? DEFAULT_SETTINGS), lastProjectId: pid })
-      void takeLock(pid)
-      setReadOnly(false)
+      const granted = await takeLock(pid)
+      if (granted === undefined) return
+      setReadOnly(!granted)
       setOpen({ projectId: pid, kind: 'sketch', drawingId: did, name: 'Croquis' })
       setView('sketch')
       void reload()
@@ -110,7 +122,12 @@ export default function TresApp() {
   }
 
   const openProject = async (p: ProjectRow): Promise<void> => {
+    if (!p.drawingIds[0]) {
+      notify('Le projet ne contient plus de planche ou de croquis.')
+      return
+    }
     const granted = await takeLock(p.id)
+    if (granted === undefined) return
     setReadOnly(!granted)
     if (!granted) notify('Projet déjà ouvert en édition dans un autre onglet — lecture seule ici')
     if (p.kind === 'board') {
@@ -118,7 +135,6 @@ export default function TresApp() {
       setView('board')
       return
     }
-    if (!p.drawingIds[0]) return
     setOpen({ projectId: p.id, kind: 'sketch', drawingId: p.drawingIds[0], name: p.name })
     setView('sketch')
   }
@@ -141,8 +157,9 @@ export default function TresApp() {
       await saveProject(p)
       await saveBoard(pid, board)
       setTplOpen(false)
-      void takeLock(pid)
-      setReadOnly(false)
+      const granted = await takeLock(pid)
+      if (granted === undefined) return
+      setReadOnly(!granted)
       setOpen({ projectId: pid, kind: 'board', boardId: bid, name: board.name })
       setView('board')
       void reload()
@@ -161,8 +178,6 @@ export default function TresApp() {
       for (const m of r.media) await saveMedia(r.projectId, m)
       if (r.board) await saveBoard(r.projectId, r.board)
       for (const p of r.pistes) await savePiste(r.projectId, p)
-      void takeLock(r.projectId)
-      setReadOnly(false)
       notify(`Projet « ${r.project.name} » importé en nouveau projet`)
       void reload()
     } catch (e) {
@@ -240,7 +255,7 @@ export default function TresApp() {
   const sidebar = (
     <>
       <p className="tres-side-label">Tres</p>
-      <button type="button" className="tres-side-btn" onClick={() => setView('home')}>
+      <button type="button" className="tres-side-btn" onClick={() => { releaseLock(); setView('home') }}>
         Accueil
       </button>
       <button type="button" className="tres-side-btn primary" onClick={() => void newSketch()}>

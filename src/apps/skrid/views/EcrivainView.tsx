@@ -176,7 +176,7 @@ export default function EccrivainView({ state, updateDoc, setState, openDoc }: P
   const renderRow = (d: SkridDoc, depth: number): JSX.Element => (
     <li key={d.id}>
       <div
-        className={`skrid-plan-row${overId === d.id ? ' over' : ''}`}
+        className={`skrid-plan-row${overId === d.id ? ' over skouar-drop-zone' : ''}`}
         style={{ paddingLeft: depth * 18 }}
         draggable
         onDragStart={(e) => {
@@ -184,6 +184,7 @@ export default function EccrivainView({ state, updateDoc, setState, openDoc }: P
           setDragId(d.id)
           if (e.dataTransfer) e.dataTransfer.setData('text/plain', d.id)
         }}
+        data-drop-target=""
         onDragOver={(e) => {
           e.preventDefault()
           setOverId(d.id)

@@ -194,11 +194,12 @@ export default function UnvezApp() {
       </p>
       <button
         type="button"
-        className={`unvez-side-btn${view === 'memos' && folderId === null ? ' active' : ''}`}
+        className={`unvez-side-btn${view === 'memos' && folderId === null ? ' active' : ''}${dragMemoId ? ' skouar-drop-zone' : ''}`}
         onClick={() => {
           setView('memos')
           setFolderId(null)
         }}
+        data-drop-target=""
         onDragOver={(e) => {
           if (dragMemoId) e.preventDefault()
         }}
@@ -216,11 +217,12 @@ export default function UnvezApp() {
         <button
           key={f.id}
           type="button"
-          className={`unvez-side-btn unvez-folder${view === 'memos' && folderId === f.id ? ' active' : ''}`}
+          className={`unvez-side-btn unvez-folder${view === 'memos' && folderId === f.id ? ' active' : ''}${dragMemoId ? ' skouar-drop-zone' : ''}`}
           onClick={() => {
             setView('memos')
             setFolderId(f.id)
           }}
+          data-drop-target=""
           onDragOver={(e) => {
             if (dragMemoId) e.preventDefault()
           }}

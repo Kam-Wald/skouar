@@ -111,16 +111,14 @@ export default function RacineApp() {
 
   if (!settings.onboarded) {
     return (
-      <>
-        <Onboarding
-          onDone={(trackers) => persist({ onboarded: true, trackers })}
-        />
+      <AppShell appId="racine" appName={app.name} logo={app.logo!}>
+        <Onboarding onDone={(trackers) => persist({ onboarded: true, trackers })} />
         {toast && (
           <div className="toast" role="status">
             {toast}
           </div>
         )}
-      </>
+      </AppShell>
     )
   }
 

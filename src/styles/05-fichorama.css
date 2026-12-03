@@ -479,3 +479,24 @@
   .fi-cat-card{ transition: none; }
   .fi-cat-card:hover{ transform: none; }
 }
+
+.fi-cat-card {
+  background: var(--panel);
+  border-color: var(--border);
+  transition: background-color .12s, border-color .12s;
+}
+.fi-cat-card:hover {
+  background: color-mix(in srgb, var(--panel) 94%, var(--cat-c));
+  border-color: var(--border);
+  border-inline-start-color: var(--cat-c);
+  box-shadow: inset 2px 0 var(--cat-c);
+  transform: none;
+}
+.fi-cat-card .fi-cat-ic {
+  border-radius: 9px;
+  color: #181a1b;
+  background: color-mix(in srgb, var(--cat-c, var(--accent)) 48%, #f5f2eb);
+}
+.fi-cat-ic svg { stroke-width: 2.4; }
+.fi-cat-body > span { font-family: inherit; }
+.fi-cat-arrow { margin-inline-start: auto; flex: none; color: var(--muted); }

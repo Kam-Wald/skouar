@@ -343,6 +343,7 @@ export default function KarnetoApp() {
               aria-current={page.id === current?.id ? 'page' : undefined}
               style={{ marginInlineStart: Math.min(depth, 8) * 12 }}
               draggable onDragStart={(event) => event.dataTransfer.setData('application/x-karneto-page', page.id)}
+              data-drop-target=""
               onDragOver={(event) => { if (event.dataTransfer.types.includes('application/x-karneto-page')) event.preventDefault() }}
               onDrop={(event) => {
                 const child = live.find((item) => item.id === event.dataTransfer.getData('application/x-karneto-page'))
