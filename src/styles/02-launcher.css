@@ -153,7 +153,8 @@
 }
 
 .launcher-mark {
-  width: clamp(31px, 5vw, 40px);
+  width: clamp(34px, 5vw, 44px);
+  flex: none;
   aspect-ratio: 1;
   object-fit: contain;
 }
@@ -164,11 +165,16 @@
 
 .launcher-title {
   margin: 0;
-  font-size: clamp(1.65rem, 4vw, 2.75rem);
-  font-weight: 800;
-  line-height: 1;
-  letter-spacing: -0.06em;
+  font-family: 'Fraunces', Georgia, serif;
+  font-size: clamp(1.85rem, 4vw, 3rem);
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.035em;
 }
+
+.launcher-title > span { color: #155b60; }
+
+:root[data-theme='dark'] .launcher-title > span { color: #70c4c6; }
 
 .launcher-theme {
   order: 2;

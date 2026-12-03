@@ -159,7 +159,7 @@ export default function LauncherHome() {
       <div className="launcher-content">
         <header className="launcher-header">
           <img className="launcher-mark" src={`${import.meta.env.BASE_URL}icons/icon-512.png`} alt="" />
-          <h1 className="launcher-title">Skouar.</h1>
+          <h1 className="launcher-title">Skouar<span>.</span></h1>
           <div className="launcher-theme">
             <ThemeButton iconOnly />
             <SettingsButton iconOnly />
