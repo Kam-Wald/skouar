@@ -8,6 +8,20 @@ export interface AgendaEventLike {
   allDay?: boolean
   note?: string
   reminderMin?: number | null
+  recurWeekly?: boolean // C7 fin : répétition chaque semaine le même jour
+}
+
+/** Occurrence concrète d'un événement (simple ou récurrent). */
+export interface EventOccurrence {
+  occId: string // `<id>` ou `<id>#<YYYY-MM-DD>`
+  eventId: string
+  title: string
+  start: string // ISO
+  end: string | null // ISO
+  allDay: boolean
+  note: string
+  reminderMin: number | null
+  recurWeekly: boolean
 }
 
 export interface TaskDueLike {
@@ -103,6 +117,125 @@ export function eventRemindersDue(events: AgendaEventLike[], remindedIds: Set<st
   })
 }
 
+/** Occurrences d'un jour donné (événement simple ou récurrent hebdomadaire). */
+export function occurrencesOn<T extends AgendaEventLike>(events: T[], key: string): EventOccurrence[] {
+  const out: EventOccurrence[] = []
+  const keyDate = parseDayKey(key)
+  for (const e of events) {
+    const start = new Date(e.start)
+    const startKey = dayKeyOf(start)
+    if (!e.recurWeekly) {
+      if (startKey === key || (e.end && key > startKey && key <= dayKeyOf(new Date(e.end)))) {
+        out.push({ occId: e.id, eventId: e.id, title: e.title, start: e.start, end: e.end ?? null, allDay: !!e.allDay, note: e.note ?? '', reminderMin: e.reminderMin ?? null, recurWeekly: false })
+      }
+      continue
+    }
+    // récurrent hebdo : même jour de semaine, à partir du jour de départ
+    if (key < startKey) continue
+    if (keyDate.getDay() !== start.getDay()) continue
+    const occStart = new Date(key + 'T00:00:00')
+    occStart.setHours(start.getHours(), start.getMinutes(), 0, 0)
+    let occEnd: Date | null = null
+    if (e.end) {
+      const end = new Date(e.end)
+      occEnd = new Date(key + 'T00:00:00')
+      occEnd.setHours(end.getHours(), end.getMinutes(), 0, 0)
+    } else if (!e.allDay) {
+      occEnd = new Date(occStart.getTime() + 3600_000)
+    }
+    out.push({ occId: `${e.id}#${key}`, eventId: e.id, title: e.title, start: occStart.toISOString(), end: occEnd ? occEnd.toISOString() : null, allDay: !!e.allDay, note: e.note ?? '', reminderMin: e.reminderMin ?? null, recurWeekly: true })
+  }
+  return out.sort((a, b) => a.start.localeCompare(b.start))
+}
+
+/** Rappels d'occurrences (simples ou récurrentes) : fenêtre [start - rappel, start[. */
+export function occurrenceRemindersDue(events: AgendaEventLike[], remindedKeys: Set<string>, now: number): EventOccurrence[] {
+  const today = dayKeyOf(new Date(now))
+  const windowDays = [addDays(today, -1), today, addDays(today, 1)]
+  const out: EventOccurrence[] = []
+  for (const day of windowDays) {
+    for (const occ of occurrencesOn(events, day)) {
+      const rm = occ.reminderMin ?? 0
+      if (!rm) continue
+      const start = new Date(occ.start).getTime()
+      if (!remindedKeys.has(`${occ.eventId}#${day}`) && !remindedKeys.has(occ.eventId) && now >= start - rm * 60_000 && now < start) {
+        out.push(occ)
+      }
+    }
+  }
+  return out
+}
+
+// --- Import .ics ---
+
+const unescapeIcs = (s: string): string => s
+  .replace(/\\n/g, '\n')
+  .replace(/\,/g, ',')
+  .replace(/\;/g, ';')
+  .replace(/\\\\/g, '\\')
+
+const parseIcsDate = (value: string, isDate: boolean): Date | null => {
+  const v = value.trim()
+  if (isDate || /^\d{8}$/.test(v)) {
+    const y = Number(v.slice(0, 4)); const m = Number(v.slice(4, 6)); const d = Number(v.slice(6, 8))
+    return new Date(y, m - 1, d, 0, 0, 0, 0)
+  }
+  const m = v.match(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})(Z?)$/)
+  if (!m) return null
+  const [, y, mo, d, h, mi, se, z] = m
+  if (z === 'Z') return new Date(Date.UTC(+y, +mo - 1, +d, +h, +mi, +se))
+  return new Date(+y, +mo - 1, +d, +h, +mi, +se, 0) // flottant = heure locale
+}
+
+export interface ParsedIcsEvent {
+  title: string
+  start: string // ISO
+  end: string | null
+  allDay: boolean
+  note: string
+}
+
+/** Parse minimal d'un fichier .ics (VEVENT : DTSTART/DTEND/SUMMARY/DESCRIPTION, DATE ou datetime). */
+export function parseIcs(text: string): ParsedIcsEvent[] {
+  const unfolded = text.replace(/\r?\n[ \t]/g, '')
+  const lines = unfolded.split(/\r?\n/)
+  const events: ParsedIcsEvent[] = []
+  let cur: Record<string, string> | null = null
+  for (const raw of lines) {
+    const line = raw.trimEnd()
+    if (!line) continue
+    if (line === 'BEGIN:VEVENT') { cur = {}; continue }
+    if (line === 'END:VEVENT') {
+      if (cur && cur.DTSTART) {
+        const isDate = (cur.DTSTART_PARAM ?? '').includes('VALUE=DATE')
+        const start = parseIcsDate(cur.DTSTART, isDate)
+        const endRaw = cur.DTEND ? parseIcsDate(cur.DTEND, (cur.DTEND_PARAM ?? '').includes('VALUE=DATE')) : null
+        if (start) {
+          events.push({
+            title: unescapeIcs(cur.SUMMARY ?? 'Événement'),
+            start: start.toISOString(),
+            end: endRaw ? endRaw.toISOString() : null,
+            allDay: isDate,
+            note: unescapeIcs(cur.DESCRIPTION ?? '')
+          })
+        }
+      }
+      cur = null
+      continue
+    }
+    if (!cur) continue
+    const colon = line.indexOf(':')
+    if (colon < 0) continue
+    const namePart = line.slice(0, colon)
+    const value = line.slice(colon + 1)
+    const name = namePart.split(';')[0].toUpperCase()
+    const params = namePart.slice(name.length)
+    cur[name] = value
+    if (params) cur[name + '_PARAM'] = params.toUpperCase()
+  }
+  return events
+}
+
 const pad = (n: number): string => String(n).padStart(2, '0')
 
 /** Format .ics (UTC) : AAAAMMJJTHHMMSSZ */
@@ -119,7 +252,8 @@ export function toIcs(events: AgendaEventLike[], tasks: TaskDueLike[], calendarN
     const start = new Date(e.start)
     const end = e.end ? new Date(e.end) : new Date(start.getTime() + (e.allDay ? 24 * 3600_000 : 3600_000))
     lines.push('BEGIN:VEVENT', `UID:${e.id}@skouar`, `DTSTART${e.allDay ? ';VALUE=DATE' : ''}:${e.allDay ? dayKeyOf(start).replaceAll('-', '') : icsDate(start)}`,
-      `DTEND${e.allDay ? ';VALUE=DATE' : ''}:${e.allDay ? dayKeyOf(end).replaceAll('-', '') : icsDate(end)}`, `SUMMARY:${icsEscape(e.title)}`, e.note ? `DESCRIPTION:${icsEscape(e.note)}` : 'DESCRIPTION:', 'END:VEVENT')
+      `DTEND${e.allDay ? ';VALUE=DATE' : ''}:${e.allDay ? dayKeyOf(end).replaceAll('-', '') : icsDate(end)}`, `SUMMARY:${icsEscape(e.title)}`, e.note ? `DESCRIPTION:${icsEscape(e.note)}` : 'DESCRIPTION:',
+      ...(e.recurWeekly ? ['RRULE:FREQ=WEEKLY'] : []), 'END:VEVENT')
   }
   for (const t of tasks) {
     if (!t.due) continue
