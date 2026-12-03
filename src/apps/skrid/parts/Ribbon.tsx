@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   AlignCenter,
   Highlighter,
@@ -45,6 +45,7 @@ import { EMBEDDED_FONTS, SYSTEM_FONTS } from '../../../shared/fonts'
 import { useDismiss } from '../../../shared/useDismiss'
 import { FONT_SIZES_PX } from '../editor'
 import type { EditorApi } from '../views/DocumentView'
+import { useSkridMode } from '../mode'
 
 type Tab = 'accueil' | 'insertion' | 'styles' | 'ecriture' | 'export'
 
@@ -57,9 +58,15 @@ const TABS: { id: Tab; label: string }[] = [
 ]
 
 export default function Ribbon({ api, collapsed, onToggleCollapse }: { api: EditorApi; collapsed: boolean; onToggleCollapse: () => void }): JSX.Element {
+  const [mode] = useSkridMode()
   const [palette, setPalette] = useState<'text' | 'highlight' | null>(null)
   useDismiss('skrid-palette', palette !== null, () => setPalette(null))
   const [tab, setTab] = useState<Tab>('accueil')
+  // Mode « doc » : on masque l'onglet Écriture (fonctions roman)
+  const tabs = mode === 'doc' ? TABS.filter((t) => t.id !== 'ecriture') : TABS
+  useEffect(() => {
+    if (mode === 'doc' && tab === 'ecriture') setTab('accueil')
+  }, [mode, tab])
   const [linkPop, setLinkPop] = useState(false)
   const [linkUrl, setLinkUrl] = useState('')
   const [tablePop, setTablePop] = useState(false)
@@ -85,7 +92,7 @@ export default function Ribbon({ api, collapsed, onToggleCollapse }: { api: Edit
   return (
     <div className="skrid-ribbon-wrap">
       <div className="skrid-ribbon-tabs" role="tablist" aria-label="Onglets du ruban">
-        {TABS.map((t) => (
+        {tabs.map((t) => (
           <button
             key={t.id}
             type="button"

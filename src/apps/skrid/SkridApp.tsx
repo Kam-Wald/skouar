@@ -29,6 +29,7 @@ import {
 } from './store'
 import type { ImportResult } from './import'
 import { closeTab, nextAfterClose, openTab, reopenTab, reorderTab, tabsOf, togglePinTab } from './tabs'
+import { setMode, useSkridMode } from './mode'
 import { exportBookPdf, pdfOptsFromState } from './pdf'
 import { dispatchCmd, type AppCommands } from '../../shared/cmdbar'
 import { SKRID_HELP } from './help'
@@ -58,6 +59,7 @@ export default function SkridApp(): JSX.Element {
   const delBookTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const openFileRef = useRef<HTMLInputElement>(null)
   const [view, setView] = useState<View>('doc')
+  const [mode, setModeState] = useSkridMode()
   const [savedAt, setSavedAt] = useState<number | null>(null)
   const [readError, setReadError] = useState(false)
   const [saveError, setSaveError] = useState(false)
@@ -81,6 +83,7 @@ export default function SkridApp(): JSX.Element {
     void (async () => {
       const b = await loadBooks()
       setBooks(b.books)
+      if (!localStorage.getItem('skouar:skrid:mode') && b.books.length > 0) setMode('roman')
       setBookId(b.currentBookId)
       const { state: s, ok } = await loadSkridSafe()
       loadFailedRef.current = !ok
@@ -97,6 +100,10 @@ export default function SkridApp(): JSX.Element {
   useEffect(() => {
     loadAll()
   }, [loadAll])
+
+  useEffect(() => {
+    if (mode === 'doc' && view !== 'doc') setView('doc')
+  }, [mode, view])
 
   const writeBook = useCallback((bid: string, state: SkridState): Promise<void> => {
     const isCurrent = !bid || bid === (bookIdRef.current ?? '')
@@ -519,9 +526,16 @@ export default function SkridApp(): JSX.Element {
 
   const sidebar = (
     <div className="skrid-side" style={{ width: sideW, maxWidth: '100%' }}>
-      <button type="button" className="skrid-view-btn" onClick={() => setView('ecrivain')}>Accueil</button>
+      <div className="skrid-mode-toggle" role="group" aria-label="Mode d’utilisation de Skrid">
+        <button type="button" className={mode === 'doc' ? 'active' : ''} aria-pressed={mode === 'doc'}
+          onClick={() => setModeState('doc')} title="Traitement de texte simple">Document</button>
+        <button type="button" className={mode === 'roman' ? 'active' : ''} aria-pressed={mode === 'roman'}
+          onClick={() => setModeState('roman')} title="Roman complet (fiches, graphe, stats)">Roman</button>
+      </div>
       <hr className="app-side-divider" />
-      <button type="button" className="skrid-view-btn" aria-label="Nouveau livre" onClick={onNewBook}>Nouveau livre</button>
+      {mode === 'roman' && <button type="button" className="skrid-view-btn" onClick={() => setView('ecrivain')}>Accueil</button>}
+      <hr className="app-side-divider" />
+      {mode === 'roman' && <button type="button" className="skrid-view-btn" aria-label="Nouveau livre" onClick={onNewBook}>Nouveau livre</button>}
       <button type="button" className="skrid-view-btn" onClick={() => openFileRef.current?.click()}>Ouvrir un fichier</button>
       <button type="button" className="skrid-view-btn" onClick={() => void flushSave()}>Enregistrer le livre</button>
       <input hidden ref={openFileRef} type="file" accept=".docx,.doc,.html,.htm" onChange={(event) => {
@@ -531,7 +545,7 @@ export default function SkridApp(): JSX.Element {
       }} />
       <hr className="app-side-divider" />
       <div className="skrid-side-head">
-        <input
+        {mode === 'roman' && <input
           className="skrid-book-title"
           aria-label="Titre du livre"
           value={titleDraft}
@@ -540,8 +554,8 @@ export default function SkridApp(): JSX.Element {
           onKeyDown={(e) => {
             if (e.key === 'Enter') renameBookCb()
           }}
-        />
-        <div className="skrid-book-row">
+        />}
+        {mode === 'roman' && <div className="skrid-book-row">
           <select className="skrid-select skrid-book-sel" aria-label="Livre courant" value={bookId ?? ''} onChange={(e) => onSwitchBook(e.target.value)}>
             {books.map((b) => (
               <option key={b.id} value={b.id}>
@@ -571,12 +585,12 @@ export default function SkridApp(): JSX.Element {
               ✕
             </button>
           )}
-        </div>
+        </div>}
         <button type="button" className="skrid-new-page" aria-label="Nouvelle page" onClick={addPage}>
           ＋ Nouvelle page
         </button>
         <nav className="skrid-views" aria-label="Vues de Skrid">
-          {VIEWS.map((v) => (
+          {VIEWS.filter((v) => mode === 'roman' || v.id === 'doc').map((v) => (
             <button
               key={v.id}
               type="button"

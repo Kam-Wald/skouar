@@ -97,3 +97,19 @@ describe('karneto — pickers', () => {
     expect(apply).toHaveBeenCalledWith({ cover: { kind: 'pattern', value: expect.stringMatching(/^[a-z-]+\|#[0-9a-f]{6}$/i) } })
   })
 })
+
+describe('skrid — mode Document simple', () => {
+  it('getMode/setMode persistés, défaut doc, événement de synchro', async () => {
+    localStorage.clear()
+    const { getMode, setMode } = await import('../src/apps/skrid/mode')
+    expect(getMode()).toBe('doc')
+    let heard: string | null = null
+    window.addEventListener('skouar:skrid-mode', (e) => { heard = (e as CustomEvent).detail })
+    setMode('roman')
+    expect(getMode()).toBe('roman')
+    expect(heard).toBe('roman')
+    setMode('doc')
+    expect(getMode()).toBe('doc')
+    localStorage.clear()
+  })
+})

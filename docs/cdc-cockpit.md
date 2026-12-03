@@ -155,3 +155,49 @@ Module de la suite Skouar : cockpit de productivité et de focus, 100 % local. L
 - **C5 — Revue + Conseils (réalisé #162)** : §9 + §10 (barres 7 j, énergie, interruptions, estVsActual, Pareto, weekTrend, reviewSummary + Markdown, goalProgress, sessions éditables, nav semaines ‹›, heatmap 12 mois, adviceFor).
 - **Retours utilisateur (réalisé #164)** : +4 conseils généraux (10 au total) ; checklist du jour en deux panneaux distincts (🔄 Routines / 📌 Aujourd’hui) ; encart **Énergie du jour** à 4 smileys cochable (😫→😄, persisté kv `ck:mood:<jour>`) ; le bouton « Tout effacer » devient **« 🌅 Nouvelle journée »** et efface aussi l’énergie du jour ; matrice : quadrants en panneaux teintés modernes avec pastille colorée (plus de bordure haute).
 - **C6 — Transverses (réalisé #163)** : §11.C palette Ctrl+K (recherche floue `fuzzyRank`, Entrée = exécute), §11.D bruits de couleurs WebAudio brun/rose/blanc (volume réglable, coupés avec le minuteur, silencieux par défaut, persistés kv `ck:noise`), notifications locales (bouton d’autorisation + rappels au tick), raccourcis « ? » complets (Espace, N, Ctrl K, Échap). **Cockpit est complet.**
+
+---
+
+# Lot C7 — Agenda (calendrier dans Cockpit)
+
+> Validé avec l'utilisateur : **pas d'appli dédiée** — l'agenda vit dans Cockpit, qui possède déjà
+> des tâches avec échéance (`due`) et des rappels (`dueReminders`). Le calendrier affiche ces
+> échéances + des événements ponctuels (RDV, anniversaires) qui n'appartiennent à aucun projet.
+
+## C7.1 Périmètre
+
+- **Nouvelle vue « 📅 Agenda »** dans la navigation sidebar de Cockpit (à côté de Aujourd'hui, Kanban, Matrice, Revue…).
+- **Deux granularités** : vue **mois** (grille 7 colonnes, pastilles par jour : nombre de tâches dues + événements) et vue **semaine** (colonnes jour, blocs horaires simples 08h–20h).
+- **Sources de données** :
+  - tâches existantes avec `due` non nulle (toutes vues confondues, couleur = projet) ;
+  - **événements ponctuels** (nouvelle table Dexie `events` : id, title, start ISO, end ISO optionnel, allDay, note, createdAt) — indépendants des projets.
+- Clic sur un jour → panneau latéral « ce jour-là » listant tâches dues + événements, avec actions rapides (ouvrir la tâche, créer un événement, cocher la tâche).
+
+## C7.2 Événements ponctuels (CRUD minimal)
+
+- Créer par clic sur un jour/slot ou bouton « + Événement » ; formulaire empilé : titre, date, début/fin (ou « toute la journée"), note.
+- Modifier/supprimer depuis le panneau du jour (menu ⋯ par événement).
+- Stockage : `skouar-cockpit` **v3** (ajout table `events`), migration transparente ; inclus automatiquement dans la sauvegarde globale (APP_DB_MAP inchangé).
+
+## C7.3 Rappels
+
+- Un événement peut avoir `reminderMin` (5/15/30/60 min avant) → réutilise le mécanisme `dueReminders`/notifications locales existant (notification PWA si appli ouverte, bip WebAudio maison).
+- Jamais d'alarme système hors appli ouverte (cohérent §15.3).
+
+## C7.4 Hors périmètre
+
+- Pas de récurrence complexe d'événements (les tâches récurrentes existent déjà via `spawnRecurring`) — juste « répéter chaque semaine » optionnel si trivial.
+- Pas de vue jour détaillée avec drag & drop horaire avancé (C7 v1 = lecture seule des horaires, création par formulaire).
+- Pas de synchro calendrier système (iCal import/export : **oui** en export .ics simple, import plus tard).
+- Pas de partage/collaboration, pas de réseau (§15.2/15.4).
+
+## C7.5 UX
+- Navigation mois ‹ › + bouton « Aujourd'hui » ; raccourci clavier `A` depuis n'importe quelle vue Cockpit.
+- Pastilles colorées : couleur du projet pour les tâches, accent neutre pour les événements.
+- Export .ics de la vue mois (bouton dans l'en-tête de la vue).
+
+## C7.6 Tests
+
+- Logique pure : `agendaLogic.ts` (groupByDay, monthGrid, remindersDue) — tests unitaires dates (fuseaux, minuit).
+- Store v3 + migration : test fake-indexeddb.
+- Smoke jsdom : créer un événement, le voir dans le mois, supprimer.
