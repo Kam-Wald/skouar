@@ -1,5 +1,5 @@
 // Moteur de rendu/export Trameflash V0 — 100 % local : canvas 2D + WebAudio + MediaRecorder.
-import { FORMAT_SIZE, clipAt, totalDuration, type MediaMeta, type Project } from './model'
+import { FORMAT_SIZE, clipAt, fxToCssFilter, totalDuration, type Clip, type MediaMeta, type Project } from './model'
 
 export interface ExportCaps {
   webmVp9: boolean
@@ -131,14 +131,37 @@ export async function renderProject(
     const c = clipAt(project, t)
     ctx.fillStyle = '#000'
     ctx.fillRect(0, 0, width, height)
-    if (c) {
-      const src = sources.get(c.mediaId)
+    const drawClipFrame = async (clip: Clip, local: number): Promise<void> => {
+      const src = sources.get(clip.mediaId)
+      ctx.filter = fxToCssFilter(clip.fx)
       if (src?.meta.kind === 'video') {
-        const v = videos.get(c.mediaId)
-        if (v) { await seekVideo(v, Math.min(c.in + c.local, (src.meta.duration ?? c.in + c.local + 1) - 0.05)); drawCover(ctx, v, width, height) }
+        const v = videos.get(clip.mediaId)
+        if (v) { await seekVideo(v, Math.min(clip.in + local, (src.meta.duration ?? clip.in + local + 1) - 0.05)); drawCover(ctx, v, width, height) }
       } else if (src?.meta.kind === 'image') {
-        const img = images.get(c.mediaId)
+        const img = images.get(clip.mediaId)
         if (img) drawCover(ctx, img, width, height)
+      }
+      ctx.filter = 'none'
+    }
+    if (c) {
+      const end = c.start + c.dur
+      const tr = c.transitionOut
+      const inTr = tr && tr.type !== 'cut' && tr.dur > 0 && t >= end - tr.dur
+      if (inTr) {
+        const k = (t - (end - tr.dur)) / tr.dur // 0..1
+        const next = project.clips.filter((x) => x.start >= end - 1e-6).sort((a, b) => a.start - b.start)[0]
+        await drawClipFrame(c, c.local)
+        if (tr.type === 'crossfade' && next) {
+          const nLocal = Math.max(0, t - next.start)
+          ctx.globalAlpha = Math.min(1, k)
+          await drawClipFrame(next, nLocal)
+          ctx.globalAlpha = 1
+        } else if (tr.type === 'fadeblack') {
+          ctx.fillStyle = `rgba(0,0,0,${Math.min(1, k)})`
+          ctx.fillRect(0, 0, width, height)
+        }
+      } else {
+        await drawClipFrame(c, c.local)
       }
     }
     // Titres incrustés
