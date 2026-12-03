@@ -1,15 +1,17 @@
-import { useMemo, useState } from 'react'
-import { Download, Plus } from 'lucide-react'
+import { useMemo, useRef, useState } from 'react'
+import { Download, Plus, Upload } from 'lucide-react'
 import type { CkCtx } from '../CockpitApp'
 import type { CkEvent } from '../store'
 import { uid } from '../store'
 import {
-  MONTH_LABELS, WEEK_LABELS, addDays, addMonths, dayKeyOf, eventsOn, groupByDay, monthGrid,
-  tasksDueOn, toIcs, weekOf, type TaskDueLike
+  MONTH_LABELS, WEEK_LABELS, addDays, addMonths, dayKeyOf, groupByDay, monthGrid,
+  occurrencesOn, parseIcs, tasksDueOn, toIcs, weekOf, type TaskDueLike
 } from '../agendaLogic'
 import { notify } from '../../../shared/notify'
 
-type Granularity = 'month' | 'week'
+type Granularity = 'month' | 'week' | 'day'
+const HOUR_H = 44
+const DAY_HOURS = Array.from({ length: 24 }, (_, i) => i)
 
 interface EventForm {
   id: string | null
@@ -20,10 +22,11 @@ interface EventForm {
   endTime: string
   note: string
   reminderMin: string
+  recurWeekly: boolean
 }
 
 const emptyForm = (date: string): EventForm => ({
-  id: null, title: '', date, allDay: true, startTime: '09:00', endTime: '10:00', note: '', reminderMin: '15'
+  id: null, title: '', date, allDay: true, startTime: '09:00', endTime: '10:00', note: '', reminderMin: '15', recurWeekly: false
 })
 
 export default function AgendaView({ ctx }: { ctx: CkCtx }): JSX.Element {
@@ -33,13 +36,16 @@ export default function AgendaView({ ctx }: { ctx: CkCtx }): JSX.Element {
   const [gran, setGran] = useState<Granularity>('month')
   const [selected, setSelected] = useState(today)
   const [form, setForm] = useState<EventForm | null>(null)
+  const importRef = useRef<HTMLInputElement>(null)
+  const dragRef = useRef<{ eventId: string; durationMin: number; startMin: number } | null>(null)
+  const dayGridRef = useRef<HTMLDivElement>(null)
 
   const events = ctx.events
-  const byDayEvents = useMemo(() => groupByDay<CkEvent>(events, (e) => e.start), [events])
+  const occOf = (key: string) => occurrencesOn(events, key)
   const byDayTasks = useMemo(() => groupByDay<TaskDueLike>(ctx.tasks, (t) => t.due), [ctx.tasks])
 
-  const cells = gran === 'month' ? monthGrid(cursor.y, cursor.m) : weekOf(selected)
-  const selEvents = eventsOn(events, selected).sort((a, b) => a.start.localeCompare(b.start))
+  const cells = gran === 'month' ? monthGrid(cursor.y, cursor.m) : gran === 'week' ? weekOf(selected) : [selected]
+  const selOcc = occOf(selected)
   const selTasks = tasksDueOn(ctx.tasks as TaskDueLike[], selected)
 
   const openNew = (date: string) => setForm(emptyForm(date))
@@ -54,7 +60,8 @@ export default function AgendaView({ ctx }: { ctx: CkCtx }): JSX.Element {
       startTime: `${String(start.getHours()).padStart(2, '0')}:${String(start.getMinutes()).padStart(2, '0')}`,
       endTime: end ? `${String(end.getHours()).padStart(2, '0')}:${String(end.getMinutes()).padStart(2, '0')}` : '10:00',
       note: e.note ?? '',
-      reminderMin: String(e.reminderMin ?? 15)
+      reminderMin: String(e.reminderMin ?? 15),
+      recurWeekly: !!e.recurWeekly
     })
   }
 
@@ -78,7 +85,8 @@ export default function AgendaView({ ctx }: { ctx: CkCtx }): JSX.Element {
       end: end ? end.toISOString() : null,
       allDay: form.allDay,
       note: form.note.trim(),
-      reminderMin: form.allDay ? Number(form.reminderMin) : Number(form.reminderMin),
+      reminderMin: Number(form.reminderMin),
+      recurWeekly: form.recurWeekly,
       createdAt: Date.now()
     }
     await ctx.saveEvent(ev)
@@ -98,10 +106,42 @@ export default function AgendaView({ ctx }: { ctx: CkCtx }): JSX.Element {
     notify('Export .ics téléchargé')
   }
 
+  const importIcs = async (file: File): Promise<void> => {
+    const text = await file.text()
+    let parsed
+    try { parsed = parseIcs(text) } catch { notify('Fichier .ics illisible'); return }
+    if (!parsed.length) { notify('Aucun événement trouvé dans ce .ics'); return }
+    for (const p of parsed) {
+      await ctx.saveEvent({ id: uid(), title: p.title, start: p.start, end: p.end, allDay: p.allDay, note: p.note, reminderMin: null, recurWeekly: false, createdAt: Date.now() })
+    }
+    notify(`${parsed.length} événement(s) importé(s)`)
+  }
+
+  // Drag & drop horaire (vue jour) : déplace le début de l'événement
+  const onDayDrop = async (event: React.DragEvent): Promise<void> => {
+    const drag = dragRef.current
+    if (!drag || !dayGridRef.current) return
+    event.preventDefault()
+    dragRef.current = null
+    const rect = dayGridRef.current.getBoundingClientRect()
+    const hour = Math.max(0, Math.min(23, Math.floor((event.clientY - rect.top) / HOUR_H)))
+    const base = ctx.events.find((e) => e.id === drag.eventId)
+    if (!base) return
+    const start = new Date(base.start)
+    const durMin = drag.durationMin
+    const newStart = new Date(selected + 'T00:00:00')
+    newStart.setHours(hour, 0, 0, 0)
+    const newEnd = new Date(newStart.getTime() + durMin * 60_000)
+    await ctx.saveEvent({ ...base, start: newStart.toISOString(), end: base.allDay ? null : newEnd.toISOString() })
+    notify(`Déplacé à ${String(hour).padStart(2, '0')}h00`)
+  }
+
   const nav = (dir: number): void => {
     if (gran === 'month') setCursor((c) => addMonths(c.y, c.m, dir))
-    else setSelected((s) => addDays(s, dir * 7))
+    else setSelected((s) => addDays(s, dir * (gran === 'week' ? 7 : 1)))
   }
+
+  const dayOcc = gran === 'day' ? selOcc.filter((o) => !o.allDay) : []
 
   return (
     <div className="ck-agenda">
@@ -112,59 +152,104 @@ export default function AgendaView({ ctx }: { ctx: CkCtx }): JSX.Element {
           <button type="button" className="ck-agenda-btn" onClick={() => { setCursor({ y: now.getFullYear(), m: now.getMonth() }); setSelected(today) }}>Aujourd’hui</button>
         </div>
         <h3 className="ck-agenda-title" aria-live="polite">
-          {gran === 'month' ? `${MONTH_LABELS[cursor.m]} ${cursor.y}` : `Semaine du ${selected}`}
+          {gran === 'month' ? `${MONTH_LABELS[cursor.m]} ${cursor.y}` : gran === 'week' ? `Semaine du ${selected}` : new Date(selected + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}
         </h3>
         <div className="ck-agenda-tools">
           <div className="ck-agenda-seg" role="group" aria-label="Granularité">
-            <button type="button" className={gran === 'month' ? 'active' : ''} aria-pressed={gran === 'month'} onClick={() => setGran('month')}>Mois</button>
-            <button type="button" className={gran === 'week' ? 'active' : ''} aria-pressed={gran === 'week'} onClick={() => setGran('week')}>Semaine</button>
+            {[['month', 'Mois'], ['week', 'Semaine'], ['day', 'Jour']].map(([g, label]) => (
+              <button key={g} type="button" className={gran === g ? 'active' : ''} aria-pressed={gran === g} onClick={() => setGran(g as Granularity)}>{label}</button>
+            ))}
           </div>
           <button type="button" className="ck-agenda-btn" onClick={() => openNew(selected)}><Plus size={14} aria-hidden /> Événement</button>
           <button type="button" className="ck-agenda-btn" onClick={exportIcs} title="Exporter au format .ics"><Download size={14} aria-hidden /> .ics</button>
+          <button type="button" className="ck-agenda-btn" onClick={() => importRef.current?.click()} title="Importer un fichier .ics"><Upload size={14} aria-hidden /> Importer</button>
+          <input hidden ref={importRef} type="file" accept=".ics,text/calendar" onChange={(e) => {
+            const f = e.target.files?.[0]
+            e.target.value = ''
+            if (f) void importIcs(f)
+          }} />
         </div>
       </div>
       {gran === 'month' && <div className="ck-agenda-weekdays">{WEEK_LABELS.map((w) => <span key={w}>{w}</span>)}</div>}
-      <div className={`ck-agenda-grid ck-agenda-${gran}`}>
-        {cells.map((key) => {
-          const inMonth = gran === 'week' || key.slice(0, 7) === `${cursor.y}-${String(cursor.m + 1).padStart(2, '0')}`
-          const evs = byDayEvents.get(key) ?? []
-          const tks = byDayTasks.get(key) ?? []
-          return (
-            <button key={key} type="button"
-              className={`ck-agenda-cell${key === today ? ' today' : ''}${key === selected ? ' selected' : ''}${inMonth ? '' : ' out'}`}
-              onClick={() => { setSelected(key); if (gran === 'month' && !inMonth) { const [y, m] = key.slice(0, 7).split('-').map(Number); setCursor({ y, m: m - 1 }) } }}>
-              <span className="ck-agenda-daynum">{Number(key.slice(8, 10))}</span>
-              <span className="ck-agenda-dots" aria-hidden>
-                {tks.slice(0, 3).map((t) => <i key={t.id} className="dot task" style={{ background: t.color || 'var(--accent)' }} />)}
-                {evs.slice(0, 3).map((e) => <i key={e.id} className="dot event" />)}
-                {(tks.length + evs.length) > 6 && <em>+{tks.length + evs.length - 6}</em>}
-              </span>
-              {gran === 'week' && <span className="ck-agenda-cell-items">
-                {evs.map((e) => <span key={e.id} className="ck-agenda-chip event">{e.allDay ? '' : new Date(e.start).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) + ' '}{e.title}</span>)}
-                {tks.map((t) => <span key={t.id} className="ck-agenda-chip task">Échéance : {t.title}</span>)}
-              </span>}
-            </button>
-          )
-        })}
-      </div>
+      {gran === 'day' ? (
+        <div className="ck-agenda-daygrid" ref={dayGridRef}
+          onDragOver={(e) => { if (dragRef.current) e.preventDefault() }}
+          onDrop={(e) => void onDayDrop(e)}>
+          {DAY_HOURS.map((h) => (
+            <div key={h} className="ck-agenda-hour" style={{ height: HOUR_H }}>
+              <span className="ck-agenda-hour-label">{String(h).padStart(2, '0')}h</span>
+            </div>
+          ))}
+          {dayOcc.map((o) => {
+            const s = new Date(o.start)
+            const e = o.end ? new Date(o.end) : new Date(s.getTime() + 3600_000)
+            const top = (s.getHours() + s.getMinutes() / 60) * HOUR_H
+            const height = Math.max(20, ((e.getTime() - s.getTime()) / 3600_000) * HOUR_H)
+            return (
+              <div key={o.occId} className="ck-agenda-block" draggable
+                style={{ top, height }}
+                title={`${o.title} — glisser pour déplacer`}
+                onDragStart={(ev) => {
+                  dragRef.current = { eventId: o.eventId, durationMin: Math.round((e.getTime() - s.getTime()) / 60_000), startMin: s.getHours() * 60 + s.getMinutes() }
+                  ev.dataTransfer.effectAllowed = 'move'
+                }}
+                onDragEnd={() => { dragRef.current = null }}
+                onClick={() => { const base = events.find((x) => x.id === o.eventId); if (base) openEdit(base) }}
+              >
+                <strong>{o.title}</strong>
+                <small>{s.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })} – {e.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</small>
+              </div>
+            )
+          })}
+          {selOcc.filter((o) => o.allDay).map((o) => (
+            <div key={o.occId} className="ck-agenda-block allday" style={{ top: 0, height: 22 }} onClick={() => { const base = events.find((x) => x.id === o.eventId); if (base) openEdit(base) }}>
+              <strong>{o.title}</strong>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className={`ck-agenda-grid ck-agenda-${gran}`}>
+          {cells.map((key) => {
+            const inMonth = gran === 'week' || key.slice(0, 7) === `${cursor.y}-${String(cursor.m + 1).padStart(2, '0')}`
+            const occs = occOf(key)
+            const tks = byDayTasks.get(key) ?? []
+            return (
+              <button key={key} type="button"
+                className={`ck-agenda-cell${key === today ? ' today' : ''}${key === selected ? ' selected' : ''}${inMonth ? '' : ' out'}`}
+                onClick={() => { setSelected(key); if (gran === 'month' && !inMonth) { const [y, m] = key.slice(0, 7).split('-').map(Number); setCursor({ y, m: m - 1 }) } }}>
+                <span className="ck-agenda-daynum">{Number(key.slice(8, 10))}</span>
+                <span className="ck-agenda-dots" aria-hidden>
+                  {tks.slice(0, 3).map((t: TaskDueLike) => <i key={t.id} className="dot task" style={{ background: t.color || 'var(--accent)' }} />)}
+                  {occs.slice(0, 3).map((o) => <i key={o.occId} className="dot event" />)}
+                  {(tks.length + occs.length) > 6 && <em>+{tks.length + occs.length - 6}</em>}
+                </span>
+                {gran === 'week' && <span className="ck-agenda-cell-items">
+                  {occs.map((o) => <span key={o.occId} className="ck-agenda-chip event">{o.allDay ? '' : new Date(o.start).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) + ' '}{o.title}{o.recurWeekly ? ' 🔁' : ''}</span>)}
+                  {tks.map((t: TaskDueLike) => <span key={t.id} className="ck-agenda-chip task">Échéance : {t.title}</span>)}
+                </span>}
+              </button>
+            )
+          })}
+        </div>
+      )}
       <aside className="ck-agenda-day" aria-label={`Détail du ${selected}`}>
         <div className="ck-agenda-day-head">
           <h4>{new Date(selected + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}</h4>
           <button type="button" className="ck-agenda-btn" onClick={() => openNew(selected)}><Plus size={13} aria-hidden /> Événement</button>
         </div>
-        {selEvents.length === 0 && selTasks.length === 0 && <p className="ck-agenda-empty">Rien ce jour-là.</p>}
+        {selOcc.length === 0 && selTasks.length === 0 && <p className="ck-agenda-empty">Rien ce jour-là.</p>}
         <ul className="ck-agenda-day-list">
-          {selEvents.map((e) => (
-            <li key={e.id} className="ck-agenda-day-item">
-              <span className="ck-agenda-chip event">{e.allDay ? 'Toute la journée' : new Date(e.start).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })} — {e.title}</span>
-              {e.note && <small>{e.note}</small>}
+          {selOcc.map((o) => (
+            <li key={o.occId} className="ck-agenda-day-item">
+              <span className="ck-agenda-chip event">{o.allDay ? 'Toute la journée' : new Date(o.start).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })} — {o.title}{o.recurWeekly ? ' 🔁' : ''}</span>
+              {o.note && <small>{o.note}</small>}
               <span className="ck-agenda-item-actions">
-                <button type="button" className="ck-mini" onClick={() => openEdit(e)} aria-label={`Modifier ${e.title}`}>✎</button>
-                <button type="button" className="ck-mini danger" onClick={async () => { await ctx.delEvent(e.id); notify('Événement supprimé') }} aria-label={`Supprimer ${e.title}`}>✕</button>
+                <button type="button" className="ck-mini" onClick={() => { const base = events.find((x) => x.id === o.eventId); if (base) openEdit(base) }} aria-label={`Modifier ${o.title}`}>✎</button>
+                <button type="button" className="ck-mini danger" onClick={async () => { await ctx.delEvent(o.eventId); notify('Événement supprimé') }} aria-label={`Supprimer ${o.title}`}>✕</button>
               </span>
             </li>
           ))}
-          {selTasks.map((t) => (
+          {selTasks.map((t: TaskDueLike) => (
             <li key={t.id} className="ck-agenda-day-item">
               <label className="ck-agenda-task">
                 <input type="checkbox" onChange={async (ev) => {
@@ -188,6 +273,7 @@ export default function AgendaView({ ctx }: { ctx: CkCtx }): JSX.Element {
               <label>Début<input type="time" value={form.startTime} onChange={(e) => setForm({ ...form, startTime: e.target.value })} /></label>
               <label>Fin<input type="time" value={form.endTime} onChange={(e) => setForm({ ...form, endTime: e.target.value })} /></label>
             </div>}
+            <label className="ck-agenda-allday"><input type="checkbox" checked={form.recurWeekly} onChange={(e) => setForm({ ...form, recurWeekly: e.target.checked })} /> 🔁 Répéter chaque semaine</label>
             <label>Rappel
               <select value={form.reminderMin} onChange={(e) => setForm({ ...form, reminderMin: e.target.value })}>
                 <option value="0">Aucun</option>

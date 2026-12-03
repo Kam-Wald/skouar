@@ -66,7 +66,7 @@ import MatrixView from './views/MatrixView'
 import ReviewView from './views/ReviewView'
 import AdviceView from './views/AdviceView'
 import AgendaView from './views/AgendaView'
-import { eventRemindersDue } from './agendaLogic'
+import { occurrenceRemindersDue } from './agendaLogic'
 
 export type ViewId = 'today' | 'kanban' | 'matrix' | 'review' | 'advice' | 'agenda'
 
@@ -313,10 +313,11 @@ export default function CockpitApp(): JSX.Element {
       }
       const evs = await listEvents()
       const reminded = await remindedEventIds()
-      for (const e of eventRemindersDue(evs, reminded, nowMs)) {
-        notify(`📅 ${e.title}`)
-        notifyOS(`📅 ${e.title}`)
-        await putReminder({ id: uid(), at: new Date(e.start).getTime(), msg: `event:${e.id}`, done: true })
+      for (const occ of occurrenceRemindersDue(evs, reminded, nowMs)) {
+        notify(`📅 ${occ.title}`)
+        notifyOS(`📅 ${occ.title}`)
+        const day = occ.start.slice(0, 10)
+        await putReminder({ id: uid(), at: new Date(occ.start).getTime(), msg: `event:${occ.eventId}#${day}`, done: true })
       }
       if (due.length) void reload()
     }, 15000)

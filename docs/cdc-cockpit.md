@@ -203,3 +203,5 @@ Module de la suite Skouar : cockpit de productivité et de focus, 100 % local. L
 - Smoke jsdom : créer un événement, le voir dans le mois, supprimer.
 
 **C7 réalisé** : vue 📅 Agenda (mois/semaine) dans Cockpit — `agendaLogic.ts` (grilles, rappels, .ics), store v3 `events` + CRUD + export/import, `AgendaView.tsx` (mois/semaine, panneau jour, formulaire événement, export .ics), raccourci `A`, rappels d'événements via le tick existant. 8 tests (`tests/cockpit-agenda-c7.test.ts`).
+
+**C7 terminé (compléments)** : import **.ics** (`parseIcs` : VEVENT, DATE/datetime UTC/flottant, échappes, lignes repliées), **répétition hebdomadaire** (`recurWeekly` + `occurrencesOn`, rappels par occurrence `event:<id>#<jour>`, `RRULE:FREQ=WEEKLY` en export), **vue Jour** avec grille horaire 24 h et **drag & drop** des blocs pour déplacer l'événement (durée conservée). 12 tests au total dans `tests/cockpit-agenda-c7.test.ts`.

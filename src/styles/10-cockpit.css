@@ -1440,3 +1440,24 @@
 .ck-agenda-times { display: flex; gap: .5rem; }
 .ck-agenda-times label { flex: 1; }
 .ck-pop-actions { display: flex; justify-content: flex-end; gap: .5rem; margin-top: .3rem; }
+
+/* Agenda C7 fin : vue jour + drag horaire */
+.ck-agenda-daygrid { position: relative; border: 1px solid var(--border); border-radius: 10px; background: var(--panel); overflow-y: auto; max-height: 60dvh; }
+.ck-agenda-hour { border-bottom: 1px solid var(--border); position: relative; }
+.ck-agenda-hour-label { position: absolute; inset-inline-start: 6px; top: 2px; font-size: .68rem; color: var(--muted); font-family: var(--font-mono); }
+.ck-agenda-block {
+  position: absolute;
+  inset-inline: 56px 8px;
+  background: var(--accent-soft);
+  border: 1px solid var(--accent);
+  border-radius: 7px;
+  padding: 2px 8px;
+  font-size: .78rem;
+  overflow: hidden;
+  cursor: grab;
+  display: grid;
+  align-content: start;
+}
+.ck-agenda-block:hover { filter: brightness(1.05); }
+.ck-agenda-block small { color: var(--muted); font-size: .68rem; }
+.ck-agenda-block.allday { inset-inline: 56px 8px; background: var(--panel-2); border-color: var(--border); cursor: pointer; }

@@ -89,6 +89,7 @@ export interface CkEvent {
   allDay: boolean
   note: string
   reminderMin: number | null
+  recurWeekly?: boolean
   createdAt: number
 }
 
