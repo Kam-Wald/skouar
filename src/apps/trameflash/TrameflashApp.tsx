@@ -5,10 +5,11 @@ import { notify } from '../../shared/notify'
 import { apps } from '../registry'
 import {
   FORMAT_SIZE, addAudio, addClip, addTitle, clipAt, moveClip, newProject, removeClip,
-  replaceClipMedia, splitClip, totalDuration, validateProject, type Clip, type MediaMeta, type Project
+  replaceClipMedia, splitClip, totalDuration, type MediaMeta, type Project
 } from './model'
 import { delProject, getProject, listMedia, listProjects, mediaUsage, putMedia, putProject, delMedia, type MediaRow, uid } from './store'
 import { exportCaps, renderProject, type RenderProgress } from './render'
+import { estimatePackageBytes, exportProjectPackage, importProjectPackage } from './package'
 import '../../styles/18-trameflash.css'
 
 const app = apps.find((a) => a.id === 'trameflash')!
@@ -66,6 +67,7 @@ export default function TrameflashApp(): JSX.Element {
   const [playing, setPlaying] = useState(false)
   const [zoom, setZoom] = useState(40) // px par seconde
   const [exporting, setExporting] = useState<RenderProgress | null>(null)
+  const [homeQuery, setHomeQuery] = useState('')
   const abortRef = useRef<AbortController | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
   const fileRef2 = useRef<HTMLInputElement>(null)
@@ -181,17 +183,19 @@ export default function TrameflashApp(): JSX.Element {
       <button type="button" className="db-btn" onClick={() => { setView('home'); setProject(null) }}>Accueil Trameflash</button>
       <hr className="app-side-divider" />
       <button type="button" className="db-btn" onClick={() => void create()}>Nouveau projet</button>
-      <button type="button" className="db-btn" onClick={() => fileRef.current?.click()}>Ouvrir un projet…</button>
-      <input hidden ref={fileRef} type="file" accept=".json" onChange={async (e) => {
+      <button type="button" className="db-btn" onClick={() => fileRef.current?.click()}>Ouvrir une sauvegarde (.zip)…</button>
+      <input hidden ref={fileRef} type="file" accept=".zip,application/zip" onChange={async (e) => {
         const f = e.target.files?.[0]
         e.target.value = ''
         if (!f) return
         try {
-          const p = validateProject(JSON.parse(await f.text()))
+          const { project: p, media: rows } = await importProjectPackage(f)
           await putProject(p)
+          for (const r of rows) await putMedia(r)
           void reload()
-          notify('Projet ouvert')
-        } catch { notify('Sauvegarde de projet illisible') }
+          notify(`Sauvegarde « ${p.name} » ouverte (${rows.length} média(s))`)
+          await openProject(p.id)
+        } catch (err) { notify(`Sauvegarde illisible : ${(err as Error).message}`) }
       }} />
       {project && <button type="button" className="db-btn" onClick={() => project && void save({ ...project, updatedAt: Date.now() }).then(() => notify('Projet enregistré'))}>Enregistrer</button>}
     </nav>
@@ -207,9 +211,11 @@ export default function TrameflashApp(): JSX.Element {
             <button type="button" className="db-btn primary" onClick={() => void create()}><Plus size={15} aria-hidden /> Nouveau projet</button>
           </div>
           <h2>Projets récents</h2>
+          <input className="tf-search" type="search" aria-label="Rechercher un projet" placeholder="Rechercher un projet…"
+            value={homeQuery} onChange={(e) => setHomeQuery(e.target.value)} />
           {projects.length === 0 && <p className="tf-muted">Aucun projet pour l’instant.</p>}
           <div className="tf-project-list">
-            {projects.map((p) => (
+            {projects.filter((p) => !homeQuery.trim() || p.name.toLowerCase().includes(homeQuery.trim().toLowerCase())).map((p) => (
               <button key={p.id} type="button" className="tf-project-card" onClick={() => void openProject(p.id)}>
                 <Film size={20} aria-hidden />
                 <span className="tf-project-name">{p.name}</span>
@@ -233,6 +239,19 @@ export default function TrameflashApp(): JSX.Element {
             <button type="button" className="db-btn" onClick={() => setPlaying((p) => !p)} aria-label={playing ? 'Pause' : 'Lecture'}>
               {playing ? <Pause size={15} aria-hidden /> : <Play size={15} aria-hidden />}
             </button>
+            <button type="button" className="db-btn" title={`Sauvegarder le projet avec ses médias (${(estimatePackageBytes(media, project) / 1048576).toFixed(1)} Mo estimés)`}
+              onClick={async () => {
+                try {
+                  const blob = await exportProjectPackage(project, media)
+                  const url = URL.createObjectURL(blob)
+                  const a = document.createElement('a')
+                  a.href = url
+                  a.download = `${project.name.replace(/[^\w-]+/g, '_')}.trameflash.zip`
+                  a.click()
+                  setTimeout(() => URL.revokeObjectURL(url), 60_000)
+                  notify(`Sauvegarde exportée (${(blob.size / 1048576).toFixed(1)} Mo)`)
+                } catch (err) { notify(`Sauvegarde échouée : ${(err as Error).message}`) }
+              }}><Download size={15} aria-hidden /> Sauvegarder (.zip)</button>
             {exporting ? (
               <button type="button" className="db-btn" onClick={() => abortRef.current?.abort()}>
                 Annuler ({Math.round((exporting.t / exporting.total) * 100)} %)

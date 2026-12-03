@@ -107,3 +107,40 @@ describe('trameflash V0 — capacités d’export', () => {
     expect(caps.mime === null || typeof caps.mime === 'string').toBe(true)
   })
 })
+
+describe('trameflash V1a — paquet portable .trameflash.zip', () => {
+  it('export → parse → import : le montage et les médias survivent, ids regénérés', async () => {
+    const { newProject, addClip, addAudio, addTitle } = await import('../src/apps/trameflash/model')
+    const pkg = await import('../src/apps/trameflash/package')
+    const store = await import('../src/apps/trameflash/store')
+    await store.clearAllTables()
+    let p = newProject('Démo zip', '9:16')
+    p = addClip(p, video)
+    p = addAudio(p, song)
+    p = addTitle(p)
+    const m1: import('../src/apps/trameflash/store').MediaRow = { ...video, projectId: p.id, blob: new Blob(['VID'], { type: 'video/mp4' }) }
+    const m2: import('../src/apps/trameflash/store').MediaRow = { ...song, projectId: p.id, blob: new Blob(['SON'], { type: 'audio/mpeg' }) }
+    const blob = await pkg.exportProjectPackage(p, [m1, m2])
+    expect(blob.size).toBeGreaterThan(100)
+    const parsed = await pkg.parseProjectPackage(blob)
+    expect(parsed.project.name).toBe('Démo zip')
+    expect(parsed.project.format).toBe('9:16')
+    expect(parsed.media).toHaveLength(2)
+    const readBlob = (b: Blob): Promise<string> => new Promise((res, rej) => {
+      const r = new FileReader()
+      r.onload = () => res(String(r.result))
+      r.onerror = () => rej(new Error('read'))
+      r.readAsText(b)
+    })
+    expect(await readBlob(parsed.media[0].blob)).toBe('VID')
+    const re = await pkg.importProjectPackage(blob)
+    expect(re.project.id).not.toBe(p.id)
+    expect(re.project.clips[0].mediaId).not.toBe('v1')
+    expect(re.media.every((m) => m.projectId === re.project.id)).toBe(true)
+    // médias référencés mais absents = rejeté
+    const bad = await pkg.exportProjectPackage(p, [m1]) // m2 (audio) manquante
+    await expect(pkg.parseProjectPackage(bad)).rejects.toThrow(/absent/)
+    // mauvais format = rejeté
+    await expect(pkg.parseProjectPackage(new Blob([JSON.stringify({ format: 'x' })]))).rejects.toThrow()
+  })
+})
