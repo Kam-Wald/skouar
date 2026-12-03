@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useDismiss } from '../../shared/useDismiss'
+import { useId, useState } from 'react'
 import type { CellValue, Column, Database } from './types'
 import { cellDisplay, statusColor, type DbRef } from './fields'
 
@@ -16,6 +17,8 @@ export default function CellEditor({
   onChange: (v: CellValue) => void
 }) {
   const [multiOpen, setMultiOpen] = useState(false)
+  const multiKey = useId()
+  useDismiss(multiKey, multiOpen, () => setMultiOpen(false))
 
   switch (col.type) {
     case 'checkbox':
@@ -96,11 +99,11 @@ export default function CellEditor({
               {v}
             </span>
           ))}
-          <button className="db-btn" onClick={() => setMultiOpen((o) => !o)}>
+          <button className="db-btn" data-pop={multiKey} aria-expanded={multiOpen} onClick={() => setMultiOpen((o) => !o)}>
             +
           </button>
           {multiOpen && (
-            <span className="db-multi-pop">
+            <span className="db-multi-pop" data-pop={multiKey}>
               {(opts.length ? opts : arr).map((o) => (
                 <label key={o} className="db-multi-opt">
                   <input type="checkbox" checked={arr.includes(o)} onChange={() => toggle(o)} />

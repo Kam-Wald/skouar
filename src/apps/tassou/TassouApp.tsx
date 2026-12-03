@@ -521,7 +521,8 @@ export default function TassouApp() {
         }}
       />
       <section
-        className={`tassou-drop${dragOver ? ' over' : ''}`}
+        className={`tassou-drop skouar-drop-zone${dragOver ? ' over' : ''}`}
+        data-drop-target=""
         onDragOver={(e) => {
           e.preventDefault()
           setDragOver(true)

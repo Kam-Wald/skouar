@@ -1,3 +1,4 @@
+import { useDismiss } from '../../shared/useDismiss'
 import { useState } from 'react'
 import { TEMPLATES, type TemplateSpec } from './templates'
 import { budgetTemplate, workspaceSearch } from './workspaceLogic'
@@ -5,7 +6,8 @@ import type { Page } from './types'
 
 export function TemplatePicker({ choose, close }: { choose: (template?: TemplateSpec) => void; close: () => void }) {
   const [selected, setSelected] = useState<TemplateSpec>()
-  return <section className="kn-message" role="dialog" aria-label="Modèles de pages" onKeyDown={(e) => { if (e.key === 'Escape') close() }}>
+  useDismiss('karneto-templates', true, close)
+  return <section className="kn-message" role="dialog" aria-label="Modèles de pages" data-pop="karneto-templates">
     <h2>Nouvelle page</h2>
     <button className="db-btn" type="button" onClick={() => choose()}>Page vierge</button>
     <select aria-label="Choisir un modèle" value={selected?.name ?? ''} autoFocus onChange={(e) => setSelected([...TEMPLATES, budgetTemplate].find((item) => item.name === e.target.value))}>
@@ -23,14 +25,13 @@ export function TemplatePicker({ choose, close }: { choose: (template?: Template
 export function QuickPalette({ pages, open, create, close }: { pages: Page[]; open: (id: string, blockId: string | null) => void; create: () => void; close: () => void }) {
   const [query, setQuery] = useState('')
   const [index, setIndex] = useState(0)
+  useDismiss('karneto-quick', true, close)
   const results = query.trim() ? workspaceSearch(pages, query) : pages.slice(0, 10).map((page) => ({ page, blockId: null, snippet: page.title }))
   const options = [
     { label: 'Nouvelle page ou modèle', run: create },
     ...results.map((result) => ({ label: result.snippet, run: () => open(result.page.id, result.blockId) }))
   ]
-  return <section className="kn-message" role="dialog" aria-label="Accès rapide" onKeyDown={(e) => {
-    if (e.key === 'Escape') close()
-  }}>
+  return <section className="kn-message" role="dialog" aria-label="Accès rapide" data-pop="karneto-quick">
     <input autoFocus aria-label="Rechercher une page ou une action" value={query} onChange={(e) => {
       setQuery(e.target.value)
       setIndex(e.target.value.trim() ? 1 : 0)

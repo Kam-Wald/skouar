@@ -59,6 +59,36 @@ function InstallPrompt() {
 }
 
 export default function App() {
+  useEffect(() => {
+    let active: Element | null = null
+    const show = (next: Element | null = null) => {
+      if (next === active) return
+      active?.removeAttribute('data-drop-active')
+      active = next
+      active?.setAttribute('data-drop-active', '')
+    }
+    const dragOver = (event: DragEvent) => {
+      const target = event.target instanceof Element ? event.target.closest('[data-drop-target]') : null
+      show(event.defaultPrevented ? target : null)
+    }
+    const dragLeave = (event: DragEvent) => {
+      if (active && event.target instanceof Node && active.contains(event.target) &&
+        !(event.relatedTarget instanceof Node && active.contains(event.relatedTarget))) show()
+    }
+    const clear = () => show()
+    window.addEventListener('dragover', dragOver)
+    window.addEventListener('dragleave', dragLeave, true)
+    window.addEventListener('drop', clear, true)
+    window.addEventListener('dragend', clear, true)
+    return () => {
+      clear()
+      window.removeEventListener('dragover', dragOver)
+      window.removeEventListener('dragleave', dragLeave, true)
+      window.removeEventListener('drop', clear, true)
+      window.removeEventListener('dragend', clear, true)
+    }
+  }, [])
+
   return (
     <Suspense fallback={<div className="app-loading"><div className="skel skel-title" /><div className="skel skel-line" /><div className="skel skel-line short" /></div>}>
       <UpdateToast />

@@ -55,11 +55,11 @@ describe('Tres — TR5 : verrou d\u2019édition deux onglets (navigator.locks)',
   it('verrou disponible : accordé, puis libéré par release()', async () => {
     let held = false
     setLocks({
-      request: (name: string, opts: { ifAvailable?: boolean }, cb: () => Promise<void>) => {
-        if (held && opts.ifAvailable) return Promise.resolve(undefined)
+      request: async (name: string, _opts: unknown, cb: (lock: { name: string } | null) => Promise<void> | void) => {
+        if (held) return cb(null)
         held = true
-        void cb().then(() => { held = false })
-        return Promise.resolve({ name })
+        await cb({ name })
+        held = false
       }
     })
     const l = await acquireEditLock('p1')
@@ -70,11 +70,15 @@ describe('Tres — TR5 : verrou d\u2019édition deux onglets (navigator.locks)',
     expect(held).toBe(false)
     const again = await acquireEditLock('p1')
     expect(again.granted).toBe(true)
+    again.release()
   })
 
   it('verrou détenu par un autre onglet (ifAvailable) : refusé', async () => {
     setLocks({
-      request: (_name: string, opts: { ifAvailable?: boolean }) => (opts.ifAvailable ? Promise.resolve(undefined) : Promise.resolve({}))
+      request: async (_name: string, opts: { ifAvailable?: boolean }, cb: (lock: null) => void) => {
+        expect(opts.ifAvailable).toBe(true)
+        cb(null)
+      }
     })
     const l = await acquireEditLock('p1')
     expect(l.granted).toBe(false)

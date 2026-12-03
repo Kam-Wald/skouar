@@ -5,6 +5,7 @@ import { allCrisisTriggers, crisisCoOccurrences } from './crise'
 import { addEvent, ensureRef, fmtDay, fmtTime, summarize, todayEvents, validatePayload } from './events'
 import { constanteLastValue } from './mesures'
 import QuickEntry from './QuickEntry'
+import TrackerIcon from './TrackerIcon'
 import { makeEvent, saveEvent, TRACKER_LABELS, type EventType, type HealthEvent, type RefEntity } from './store'
 
 const QUICK: [EventType, string][] = [
@@ -105,7 +106,8 @@ export default function HomeView({ activeTrackers, events, refs, onUrgence, onCh
             className={`ra-quick-btn${t === 'crise' ? ' crise' : ''}${entry === t ? ' active' : ''}`}
             onClick={() => void quick(t)}
           >
-            {label}
+            <TrackerIcon tracker={t} />
+            <span>{label}</span>
           </button>
         ))}
       </div>

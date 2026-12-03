@@ -18,6 +18,7 @@ export interface LivelyBgPreset {
   id: string
   name: string
   src: string
+  preview: string
   native: LivelyNative
   /** fond de repli (statique) derrière la vidéo */
   fallback: { light: string; dark: string }
@@ -44,7 +45,7 @@ export const BG_PRESETS: BgPreset[] = [
   {
     kind: 'static',
     id: 'sunset',
-    name: 'Coucher de soleil',
+    name: 'Crépuscule',
     light: 'linear-gradient(135deg, #fbcf9f, #f5b8d4)',
     dark: 'linear-gradient(135deg, #7c2d12, #831843)'
   },
@@ -71,10 +72,19 @@ export const BG_PRESETS: BgPreset[] = [
     dark: 'linear-gradient(rgba(148,163,184,0.16) 1px, transparent 1px) 0 0 / 28px 28px, linear-gradient(90deg, rgba(148,163,184,0.16) 1px, transparent 1px) 0 0 / 28px 28px, #0b0f19'
   },
   // 7 presets « lively » : vidéos en boucle chargées à la demande (public/launcher-bg/lively/)
-  ...(['lively-01', 'lively-02', 'lively-03', 'lively-04', 'lively-05', 'lively-06', 'lively-07'] as const).map((id, i): LivelyBgPreset => ({
+  ...([
+    ['lively-01', 'Néons'],
+    ['lively-02', 'Cosmos'],
+    ['lively-03', 'Refuge'],
+    ['lively-04', 'Irisé'],
+    ['lively-05', 'Aurore'],
+    ['lively-06', 'Sélène'],
+    ['lively-07', 'Braise']
+  ] as const).map(([id, name]): LivelyBgPreset => ({
     kind: 'lively',
     id,
-    name: `Lively ${i + 1}`,
+    name,
+    preview: `${BASE}launcher-bg/previews/${id}.webp`,
     src: `${BASE}launcher-bg/lively/${id}.webm`,
     native: 'medium',
     fallback: solid('#111827', '#dbe3ee')
@@ -121,6 +131,6 @@ export function livelyVeil(p: LivelyBgPreset, mode: BgMode): string {
 /** aperçu (pastille) d'un preset dans le sélecteur */
 export function presetSwatch(id: string | null, mode: BgMode): string {
   const p = getPreset(id)
-  if (p.kind === 'lively') return mode === 'dark' ? 'linear-gradient(135deg, #312e81, #6d28d9)' : 'linear-gradient(135deg, #c7d2fe, #a78bfa)'
+  if (p.kind === 'lively') return `url(${p.preview}) center / cover no-repeat ${p.fallback[mode]}`
   return p[mode]
 }

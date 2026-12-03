@@ -95,6 +95,7 @@ export default function BlockList({ blocks, change, pages, open, onPatch, active
       }}>Supprimer la sélection</button>
     </div>}
     {blocks.map((block, index) => <section key={block.id} className={`kn-unit kn-${block.type}${block.id === activeBlock ? ' kn-target' : ''}`} data-kn-block={block.id}
+      data-drop-target=""
       onDragOver={(event) => { if (drag.current) event.preventDefault() }}
       onDrop={(event) => {
         if (!drag.current) return
@@ -226,7 +227,7 @@ export default function BlockList({ blocks, change, pages, open, onPatch, active
       </Suspense>}
     </section>)}
     <button type="button" className="db-btn" onClick={(event) => showMenu(null, false, event.currentTarget)}>Ajouter un bloc</button>
-    {menu && <BlockMenu close={closeMenu} choose={(type) => {
+    {menu && <BlockMenu close={closeMenu} dismiss={() => setMenu(null)} choose={(type) => {
       const original = blocks.find((block) => block.id === menu.id)
       if (menu.convert && original) {
         patch(original.id, convertBlock(original, type))

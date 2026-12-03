@@ -207,18 +207,18 @@ export default function CalcView({ settings, onSettings, seed, onSaveMemo }: Pro
   return (
     <section className="unvez-view unvez-calc">
       <div className="calc-tabs">
-        <button type="button" className={`unvez-btn${tab === 'simple' ? ' active' : ''}`} onClick={() => setTab('simple')}>
+        <button type="button" className={`unvez-btn${tab === 'simple' ? ' active' : ''}`} aria-pressed={tab === 'simple'} onClick={() => setTab('simple')}>
           Simple
         </button>
         {sci && (
-          <button type="button" className={`unvez-btn${tab === 'sci' ? ' active' : ''}`} onClick={() => setTab('sci')}>
+          <button type="button" className={`unvez-btn${tab === 'sci' ? ' active' : ''}`} aria-pressed={tab === 'sci'} onClick={() => setTab('sci')}>
             Scientifique
           </button>
         )}
         {tab === 'sci' && (
           <span className="calc-mode" role="group" aria-label="Mode d'angle">
             {(['DEG', 'RAD', 'GRAD'] as const).map((m) => (
-              <button key={m} type="button" className={`unvez-btn${mode === m ? ' active' : ''}`} onClick={() => onSettings({ angle: m })}>
+              <button key={m} type="button" className={`unvez-btn${mode === m ? ' active' : ''}`} aria-pressed={mode === m} onClick={() => onSettings({ angle: m })}>
                 {m}
               </button>
             ))}

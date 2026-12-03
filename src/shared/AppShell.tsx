@@ -7,7 +7,7 @@ import { SidebarResizer, useSidebarWidth } from './useSidebarWidth'
 import { useDismiss } from './useDismiss'
 import type { AppCommands } from './cmdbar'
 import HelpList, { COMMON_HELP } from './HelpList'
-import { Home, Search, Upload, HelpCircle, Settings } from 'lucide-react'
+import { House, Search, ArrowUpFromLine, LifeBuoy, PanelLeft, SlidersHorizontal } from 'lucide-react'
 
 export function AppSkeleton(): JSX.Element {
   return (
@@ -146,6 +146,12 @@ export default function AppShell({
   }, [panel])
 
   useDismiss('cmd', panel !== null && panel !== 'settings', closeCmd)
+  const [sidebarOpen, setSidebarOpen] = useState(false)
+  const sidebarTrigger = useRef<HTMLButtonElement>(null)
+  useDismiss('app-sidebar', sidebarOpen && !hideChrome, (reason) => {
+    setSidebarOpen(false)
+    if (reason === 'escape') sidebarTrigger.current?.focus()
+  })
 
   // chrome masqué (ex. mode focus) : on referme tout panneau de la barre
   useEffect(() => {
@@ -190,7 +196,7 @@ export default function AppShell({
                 aria-label="Accueil Skouar"
                 title="Accueil Skouar — retour au lanceur (les sauvegardes en attente sont enregistrées)"
               >
-                <Home size={19} aria-hidden />
+                <House size={20} aria-hidden />
               </Link>
               <button
                 ref={searchBtnRef}
@@ -214,7 +220,7 @@ export default function AppShell({
                 title="Exporter le contenu courant ou sauvegarder l'appli"
                 onClick={() => toggleCmd('export')}
               >
-                <Upload size={19} aria-hidden />
+                <ArrowUpFromLine size={20} aria-hidden />
               </button>
               <button
                 ref={helpBtnRef}
@@ -225,7 +231,7 @@ export default function AppShell({
                 title="Aide — raccourcis de cette appli"
                 onClick={() => toggleCmd('help')}
               >
-                <HelpCircle size={19} aria-hidden />
+                <LifeBuoy size={20} aria-hidden />
               </button>
               <button
                 ref={settingsBtnRef}
@@ -237,13 +243,13 @@ export default function AppShell({
                 title="Réglages (cette application + Skouar)"
                 onClick={() => toggleCmd('settings')}
               >
-                <Settings size={19} aria-hidden />
+                <SlidersHorizontal size={20} aria-hidden />
               </button>
             </div>
           </nav>
           {panel && panel !== 'settings' && (
             <div
-              className="cmdpanel"
+              className={`cmdpanel${panel === 'search' ? '' : ' cmdpanel-bottom'}`}
               role="dialog"
               aria-label={`${PANEL_LABEL[panel]}${panel === 'help' ? ` — ${appName}` : ''}`}
               data-pop="cmd"
@@ -348,7 +354,7 @@ export default function AppShell({
             </div>
           )}
           {panel === 'settings' && (
-            <SettingsDialog
+            <SettingsDialog docked
               appId={appId}
               appName={appName}
               panel={settingsPanel}
@@ -360,10 +366,15 @@ export default function AppShell({
             />
           )}
           <div className="blocs-topright">
+            {sidebar && <button type="button" className="blocs-io blocs-mobile-sidebar" data-pop="app-sidebar"
+              ref={sidebarTrigger} aria-expanded={sidebarOpen} aria-controls="app-sidebar" aria-label="Menu de l’application"
+              onClick={() => setSidebarOpen((open) => !open)}>
+              <PanelLeft size={18} aria-hidden />
+            </button>}
             <ThemeButton />
           </div>
           {beforeSidebar}
-          <aside className={`blocs-sidebar${sidebarClass ? ` ${sidebarClass}` : ''}`}>
+          <aside id="app-sidebar" data-pop="app-sidebar" className={`blocs-sidebar${sidebarClass ? ` ${sidebarClass}` : ''}${sidebarOpen ? ' sidebar-open' : ''}`}>
             <div className="blocs-app-head">
               <Link to="/" onClick={leave} className="blocs-app-brand" title="Retour au launcher Skouar">
                 <img className="blocs-app-logo" src={appMeta?.logo ?? logo} alt="" />

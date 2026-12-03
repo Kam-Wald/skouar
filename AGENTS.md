@@ -37,6 +37,7 @@ CI (`.github/workflows/ci.yml`) : `npm ci` + `npm run build` + `npm test` sur ch
 - Une PR par feature, en **draft** d'abord, branche `vibe/<sujet>-<id>` ; body de PR : sections `## Summary` et `## Verification` (commandes exécutées).
 - Tests vitest à jour avec toute modif de logique ; smoke jsdom pour les composants d'UI.
 - Pas de commentaires ajoutés dans le code ; pas de `alert()`/`prompt()` (toasts + popovers inline, voir `src/shared/notify.ts`).
+- Toute petite fenêtre flottante se ferme au clic ou au toucher extérieur et à Échap via `useDismiss`. Poser le même `data-pop` sur le déclencheur et le panneau, avec un identifiant unique par instance. Les confirmations et panneaux intégrés gardent leur fonctionnement propre.
 - Ne pas toucher à l'ordre des imports CSS (cf. ci-dessus).
 
 ## Règles de non-régression — données (OBLIGATOIRES, la suite est destinée à être partagée)

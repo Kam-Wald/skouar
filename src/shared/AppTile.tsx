@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, GripVertical } from 'lucide-react'
+import { ArrowRight, ChevronLeft, ChevronRight, GripVertical } from 'lucide-react'
 import type { CSSProperties, DragEvent as ReactDragEvent, KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { Link } from 'react-router-dom'
 import type { AppMeta } from '../apps/registry'
@@ -76,6 +76,7 @@ export default function AppTile({ app, idx, ...dnd }: { app: AppMeta; idx: strin
         {app.name}
       </span>
       <span className="app-tile-desc">{app.description}</span>
+      {dnd.layout === 'list' && !dnd.edit && !app.soon && app.component && <ArrowRight className="app-tile-arrow" size={18} aria-hidden />}
       {app.soon && <span className="app-tile-badge">Bientôt</span>}
       {wip && <span className="app-tile-badge wip">En chantier</span>}
     </>

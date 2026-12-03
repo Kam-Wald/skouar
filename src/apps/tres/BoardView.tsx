@@ -606,9 +606,12 @@ export default function BoardView({ projectId, boardId, settings, onSettings, re
       </div>
       <div className="tres-body">
         <div
-          className="tres-canvas-wrap"
+          className={`tres-canvas-wrap${readOnly ? '' : ' skouar-drop-zone'}`}
           ref={wrapRef}
-          onDragOver={(e) => e.preventDefault()}
+          data-drop-target=""
+          onDragOver={(e) => {
+            if (!readOnly && e.dataTransfer.types.includes('Files')) e.preventDefault()
+          }}
           onDrop={onDrop}
         >
           <canvas
@@ -619,6 +622,7 @@ export default function BoardView({ projectId, boardId, settings, onSettings, re
             onPointerUp={onPointerUp}
             onWheel={onWheel}
             aria-label="Planche"
+            aria-description={readOnly ? undefined : 'Zone de dépôt d’images'}
           />
         </div>
         <aside className="tres-layers" aria-label="Éléments de la planche">

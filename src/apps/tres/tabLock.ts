@@ -6,12 +6,13 @@ export interface EditLock {
 export async function acquireEditLock(projectId: string): Promise<EditLock> {
   const lm = (navigator as Navigator & { locks?: LockManager }).locks
   if (!lm || typeof lm.request !== 'function') return { granted: true, release: () => {} }
-  let releaseFn: () => void = () => {}
-  try {
-    const held = await lm.request(`skouar-tres-edit:${projectId}`, { ifAvailable: true }, () => new Promise<void>((res) => { releaseFn = res }))
-    if (held === undefined) return { granted: false, release: () => {} }
-    return { granted: true, release: () => releaseFn() }
-  } catch {
-    return { granted: true, release: () => {} }
-  }
+  return new Promise<EditLock>((resolve) => {
+    void lm.request(`skouar-tres-edit:${projectId}`, { ifAvailable: true }, (lock) => {
+      if (!lock) {
+        resolve({ granted: false, release: () => {} })
+        return
+      }
+      return new Promise<void>((release) => resolve({ granted: true, release }))
+    }).catch(() => resolve({ granted: true, release: () => {} }))
+  })
 }

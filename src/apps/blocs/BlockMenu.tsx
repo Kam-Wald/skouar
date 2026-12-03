@@ -1,16 +1,19 @@
-import { useState } from 'react'
+import { useDismiss } from '../../shared/useDismiss'
+import { useId, useState } from 'react'
 import { BLOCK_CATS, BLOCK_CAT_ORDER, BLOCK_TYPES } from './blockTypes'
 import type { BlockType } from './types'
 
 const normalize = (value: string) => value.toLocaleLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu, '')
 
-export default function BlockMenu({ choose, close }: { choose: (type: BlockType) => void; close: () => void }) {
+export default function BlockMenu({ choose, close, dismiss }: { choose: (type: BlockType) => void; close: () => void; dismiss: () => void }) {
   const [query, setQuery] = useState('')
+  const popKey = useId()
+  useDismiss(popKey, true, (reason) => reason === 'escape' ? close() : dismiss())
   const [index, setIndex] = useState(0)
   const items = BLOCK_CAT_ORDER.flatMap((category) => BLOCK_TYPES.filter((item) =>
     BLOCK_CATS[item.type] === category && normalize(item.title).includes(normalize(query))
   ))
-  return <div className="kn-menu" role="dialog" aria-label="Types de blocs"
+  return <div className="kn-menu" data-pop={popKey} role="dialog" aria-label="Types de blocs"
     onKeyDown={(event) => {
       if (event.key === 'Escape') {
         event.preventDefault()

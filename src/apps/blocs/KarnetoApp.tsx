@@ -314,7 +314,7 @@ export default function KarnetoApp() {
       }}
       sidebar={
         <nav className="kn-pages" aria-label="Pages de Karneto">
-          <button type="button" className="db-btn" disabled={!canEdit} onClick={() => setTemplateOpen(true)}>Nouvelle page</button>
+          <button type="button" className="db-btn" data-pop="karneto-templates" aria-expanded={templateOpen} disabled={!canEdit} onClick={() => setTemplateOpen(!templateOpen)}>Nouvelle page</button>
           <button type="button" className="db-btn" onClick={() => setView('today')}>Aujourd’hui</button>
           <button type="button" className="db-btn" onClick={() => setView('graph')}>Graphe</button>
           <button type="button" className="db-btn" onClick={() => setView('trash')}>Corbeille</button>
@@ -343,6 +343,7 @@ export default function KarnetoApp() {
               aria-current={page.id === current?.id ? 'page' : undefined}
               style={{ marginInlineStart: Math.min(depth, 8) * 12 }}
               draggable onDragStart={(event) => event.dataTransfer.setData('application/x-karneto-page', page.id)}
+              data-drop-target=""
               onDragOver={(event) => { if (event.dataTransfer.types.includes('application/x-karneto-page')) event.preventDefault() }}
               onDrop={(event) => {
                 const child = live.find((item) => item.id === event.dataTransfer.getData('application/x-karneto-page'))

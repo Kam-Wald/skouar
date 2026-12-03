@@ -62,6 +62,7 @@ export default function TabsBar(props: Props): JSX.Element {
             dragTab.current = id
             e.dataTransfer?.setData?.('text/plain', id)
           }}
+          data-drop-target=""
           onDragOver={(e) => e.preventDefault()}
           onDrop={(e) => {
             e.preventDefault()

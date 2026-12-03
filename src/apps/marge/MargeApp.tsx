@@ -368,8 +368,8 @@ export default function MargeApp() {
             <p className="marge-empty">
               {docs.length} document{docs.length > 1 ? 's' : ''} PDF · {mergeSel.length} sélectionné{mergeSel.length > 1 ? 's' : ''}
             </p>
-            <button className="db-btn marge-side-btn" onClick={() => fileRef.current?.click()}>
-              ↑ Importer un PDF
+            <button className="db-btn marge-side-btn skouar-drop-zone" onClick={() => fileRef.current?.click()}>
+              Déposer ou choisir un PDF
             </button>
             <button className="db-btn marge-side-btn" disabled={mergeSel.length < 2} onClick={() => void mergeSelected()}>
               📚 Fusionner la sélection ({mergeSel.length})

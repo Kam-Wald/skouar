@@ -1,4 +1,5 @@
-import { useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { useDismiss } from '../../shared/useDismiss'
+import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
 
 const textColors = ['#191919', '#374151', '#b91c1c', '#9a3412', '#854d0e', '#166534', '#1d4ed8', '#6b21a8']
 const highlights = ['#fef08a', '#fed7aa', '#fecdd3', '#bbf7d0', '#bfdbfe', '#ddd6fe']
@@ -38,6 +39,8 @@ export default function RichText({ html, label, change, keyDown }: {
   const last = useRef<string>()
   const range = useRef<Range | null>(null)
   const [toolbar, setToolbar] = useState(false)
+  const toolbarKey = useId()
+  useDismiss(toolbarKey, toolbar, () => setToolbar(false))
   useLayoutEffect(() => {
     if (!editor.current || last.current === html) return
     editor.current.innerHTML = safeFormat(html)
@@ -73,7 +76,7 @@ export default function RichText({ html, label, change, keyDown }: {
     remember()
   }
 
-  return <div onBlur={(event) => {
+  return <div data-pop={toolbarKey} onBlur={(event) => {
     if (!event.currentTarget.contains(event.relatedTarget)) setToolbar(false)
   }}>
     <div contentEditable suppressContentEditableWarning role="textbox" aria-label={label} aria-multiline="true"

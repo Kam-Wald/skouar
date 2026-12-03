@@ -45,8 +45,9 @@ export default function MatrixView({ ctx }: { ctx: CkCtx }): JSX.Element {
           return (
             <section
               key={q}
-              className={`ck-quad ck-quad-${q}${overQuad === q ? ' over' : ''}`}
+              className={`ck-quad ck-quad-${q}${overQuad === q ? ' over skouar-drop-zone' : ''}`}
               aria-label={`Quadrant ${meta.label}`}
+              data-drop-target=""
               onDragOver={(e) => {
                 e.preventDefault()
                 setOverQuad(q)

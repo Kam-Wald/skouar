@@ -47,11 +47,12 @@ interface Props {
 }
 
 interface DialogProps extends Props {
+  docked?: boolean
   onClose: () => void
   triggerRef?: RefObject<HTMLButtonElement>
 }
 
-export function SettingsDialog({ appId, appName, panel, onClose, triggerRef: extTriggerRef }: DialogProps) {
+export function SettingsDialog({ appId, appName, panel, docked = false, onClose, triggerRef: extTriggerRef }: DialogProps) {
   const localTriggerRef = useRef<HTMLButtonElement>(null)
   const triggerRef = extTriggerRef ?? localTriggerRef
   const [theme, setTheme] = useState(getTheme())
@@ -297,7 +298,7 @@ export function SettingsDialog({ appId, appName, panel, onClose, triggerRef: ext
 
   return (
     <div className="settings-wrap" data-pop="settings" ref={wrapRef} onKeyDown={onWrapKeyDown}>
-      <div className="settings-modal" role="dialog" aria-modal="true" aria-label="Réglages" ref={panelRef} tabIndex={-1}>
+      <div className={`settings-modal${docked ? ' settings-docked' : ''}`} role="dialog" aria-modal="true" aria-label="Réglages" ref={panelRef} tabIndex={-1}>
           <div className="settings-head">
             <strong>⚙️ Réglages</strong>
             <button className="db-btn" aria-label="Fermer les réglages" onClick={closeSettings}>

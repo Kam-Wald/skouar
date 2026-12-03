@@ -36,6 +36,7 @@ export default function DocTabs({ docs, tabs, currentId, dirty, onOpen, onClose,
           dragRef.current = id
           if (e.dataTransfer) e.dataTransfer.setData('text/plain', id)
         }}
+        data-drop-target=""
         onDragOver={(e) => e.preventDefault()}
         onDrop={(e) => {
           e.preventDefault()

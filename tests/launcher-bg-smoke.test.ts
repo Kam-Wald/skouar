@@ -63,7 +63,7 @@ describe('launcher — sélecteur de fond 17 presets + vidéo lively à la deman
 
       // clic sur le preset lively 1 → vidéo unique, src ciblée, persistance
       await React.act(async () => {
-        dots().find((d) => d.title === 'Lively 1')!.click()
+        dots().find((d) => d.title === 'Néons')!.click()
       })
       expect(localStorage.getItem('skouar:launcherBg')).toBe('lively-01')
       await until(React, () => !!div.querySelector('.launcher-video'))
@@ -83,6 +83,29 @@ describe('launcher — sélecteur de fond 17 presets + vidéo lively à la deman
 
       // les 13 tuiles sont toujours là
       expect(div.querySelectorAll('.app-tile').length).toBe(14)
+    } finally {
+      root.unmount()
+      div.remove()
+    }
+  })
+
+  it('ferme au clic extérieur et à Échap, garde le menu ouvert pendant le choix', async () => {
+    const { React, root, div } = await renderLauncher()
+    try {
+      const trigger = div.querySelector<HTMLButtonElement>('.bg-open-btn')!
+      const menu = () => div.querySelector('.launcher-bg-pop')
+      const down = (target: EventTarget) => target.dispatchEvent(new Event(
+        typeof window.PointerEvent === 'function' ? 'pointerdown' : 'mousedown', { bubbles: true }
+      ))
+      await React.act(async () => trigger.click())
+      await React.act(async () => { down(menu()!.querySelector('button')!) })
+      expect(menu()).toBeTruthy()
+      await React.act(async () => { down(div.querySelector('.launcher-title')!) })
+      expect(menu()).toBeNull()
+      await React.act(async () => trigger.click())
+      await React.act(async () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })))
+      expect(menu()).toBeNull()
+      expect(document.activeElement).toBe(trigger)
     } finally {
       root.unmount()
       div.remove()

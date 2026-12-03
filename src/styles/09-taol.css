@@ -33,7 +33,7 @@
   font-weight: normal;
 }
 .tl-corner{
-  background: var(--surface, var(--bg2, transparent));
+  background: var(--panel-2);
 }
 .tl-colhead,
 .tl-rowhead{
@@ -42,7 +42,7 @@
   min-width: 44px;
   min-height: 24px;
   border: 0;
-  background: var(--surface, var(--bg2, transparent));
+  background: var(--panel-2);
   color: var(--muted);
   font-size: 11px;
   cursor: pointer;
@@ -89,7 +89,7 @@
   cursor: pointer;
 }
 .tl-tab.active{
-  background: var(--surface, var(--bg2, transparent));
+  background: var(--panel-2);
   border-bottom-color: transparent;
   font-weight: 600;
 }
@@ -185,11 +185,11 @@
 }
 .tl-colth,
 .tl-rowth{
-  background: var(--surface, var(--bg2, transparent));
+  background: var(--panel-2);
   white-space: nowrap;
   padding: 0;
 }
-.tl-colth{
+.tl-header-controls{
   display: flex;
   align-items: stretch;
 }
@@ -197,10 +197,11 @@
   flex: 1;
 }
 .tl-rowth{
-  display: flex;
+  min-width: 46px;
+}
+.tl-rowth .tl-header-controls{
   align-items: center;
   justify-content: center;
-  min-width: 46px;
 }
 .tl-mini{
   border: 0;
@@ -495,7 +496,7 @@
   gap: 6px;
   padding: 3px 6px;
   border-bottom: 1px solid var(--border);
-  background: var(--surface, var(--bg2, transparent));
+  background: var(--panel-2);
   cursor: grab;
   user-select: none;
 }
@@ -613,7 +614,7 @@
 .tl-ribbon{
   border: 1px solid var(--border);
   border-radius: 8px;
-  background: var(--surface, var(--bg2, transparent));
+  background: var(--panel-2);
   overflow: hidden;
 }
 .tl-ribbon-tabs{
@@ -715,3 +716,7 @@
 .tl-monthly-rows caption{ text-align:left; font-weight:600; padding:4px 0; }
 .tl-monthly-rows th,.tl-monthly-rows td{ border:1px solid var(--border); padding:4px 8px; text-align:left; }
 .tl-monthly-rows th{ color:var(--muted); font-weight:600; }
+
+.tl-grid-wrap { background: var(--panel); border-radius: 11px; }
+.tl-grid .tl-colhead, .tl-grid .tl-rowhead { font-variant-numeric: tabular-nums; }
+.tl-grid .tl-mini:hover { color: var(--text); background: var(--panel); }

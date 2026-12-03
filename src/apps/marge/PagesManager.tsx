@@ -122,6 +122,7 @@ export default function PagesManager({ doc, docs, onClose, onCreated }: Props) {
               onDragStart={() => {
                 dragFrom.current = i
               }}
+              data-drop-target=""
               onDragOver={(e) => e.preventDefault()}
               onDrop={() => {
                 const from = dragFrom.current
