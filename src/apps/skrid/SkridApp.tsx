@@ -521,7 +521,7 @@ export default function SkridApp(): JSX.Element {
     <div className="skrid-side" style={{ width: sideW, maxWidth: '100%' }}>
       <button type="button" className="skrid-view-btn" onClick={() => setView('ecrivain')}>Accueil</button>
       <hr className="app-side-divider" />
-      <button type="button" className="skrid-view-btn" onClick={onNewBook}>Nouveau livre</button>
+      <button type="button" className="skrid-view-btn" aria-label="Nouveau livre" onClick={onNewBook}>Nouveau livre</button>
       <button type="button" className="skrid-view-btn" onClick={() => openFileRef.current?.click()}>Ouvrir un fichier</button>
       <button type="button" className="skrid-view-btn" onClick={() => void flushSave()}>Enregistrer le livre</button>
       <input hidden ref={openFileRef} type="file" accept=".docx,.doc,.html,.htm" onChange={(event) => {
