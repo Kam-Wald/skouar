@@ -203,5 +203,6 @@ export const APP_DB_MAP: Record<string, string> = {
   suricate: 'skouar-suricate',
   tassou: 'skouar-tassou',
   tres: 'skouar-tres',
-  klevet: 'skouar-klevet'
+  klevet: 'skouar-klevet',
+  trameflash: 'skouar-trameflash'
 }

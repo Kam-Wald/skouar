@@ -34,7 +34,7 @@ describe('Launcher (smoke jsdom)', () => {
       expect(html).toContain(needle)
     }
     const tiles = div.querySelectorAll('.app-tile').length
-    expect(tiles).toBe(14)
+    expect(tiles).toBe(15)
     const soon = div.querySelectorAll('.app-tile.soon').length
     expect(soon).toBe(0)
     const wip = div.querySelectorAll('.app-tile.wip').length
@@ -79,7 +79,7 @@ describe('Launcher (smoke jsdom)', () => {
     expect(margeTile.classList.contains('wip')).toBe(false)
     expect(margeTile.classList.contains('soon')).toBe(false)
     expect(margeTile.getAttribute('href')).toBe('/app/marge')
-    expect(div.querySelectorAll('.app-tile-desc').length).toBe(14)
+    expect(div.querySelectorAll('.app-tile-desc').length).toBe(15)
     expect(div.querySelectorAll('.app-tile-tag').length).toBe(0)
     expect(div.querySelectorAll('input[type="search"]').length).toBe(1)
     expect(div.querySelector('.launcher-header .launcher-mark')).toBeTruthy()
@@ -141,7 +141,7 @@ describe('Launcher (smoke jsdom)', () => {
     })
     expect(search.value).toBe('')
     expect(document.activeElement).toBe(search)
-    expect(div.querySelectorAll('.app-tile').length).toBe(14)
+    expect(div.querySelectorAll('.app-tile').length).toBe(15)
     await React.act(async () => {
       search.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
     })
@@ -165,20 +165,20 @@ describe('Launcher — vue tuiles/liste + anti-PiP + placeholder', () => {
     })
     const search = div.querySelector('.launcher-search') as HTMLInputElement
     expect(search.placeholder).not.toContain('( / )')
-    expect(div.querySelectorAll('.launcher-grid .app-tile').length).toBe(14)
+    expect(div.querySelectorAll('.launcher-grid .app-tile').length).toBe(15)
     const listBtn = Array.from(div.querySelectorAll('.view-btn')).find((b) => b.getAttribute('aria-label') === 'Vue en liste') as HTMLButtonElement
     await React.act(async () => {
       listBtn.click()
     })
     expect(localStorage.getItem('skouar:launcher:view')).toBe('list')
-    expect(div.querySelectorAll('.launcher-list .app-tile.row').length).toBe(14)
+    expect(div.querySelectorAll('.launcher-list .app-tile.row').length).toBe(15)
     expect(div.querySelector('.app-tile.row .app-tile-desc')).toBeTruthy()
-    expect(div.querySelectorAll('.app-tile.row .app-tile-desc').length).toBe(14)
+    expect(div.querySelectorAll('.app-tile.row .app-tile-desc').length).toBe(15)
     const tilesBtn = Array.from(div.querySelectorAll('.view-btn')).find((b) => b.getAttribute('aria-label') === 'Vue en tuiles') as HTMLButtonElement
     await React.act(async () => {
       tilesBtn.click()
     })
-    expect(div.querySelectorAll('.launcher-grid .app-tile').length).toBe(14)
+    expect(div.querySelectorAll('.launcher-grid .app-tile').length).toBe(15)
     localStorage.removeItem('skouar:launcher:view')
     root.unmount()
     div.remove()

@@ -172,5 +172,16 @@ export const apps: AppMeta[] = [
     logo: `${import.meta.env.BASE_URL}app-icons/klevet.svg`,
     component: lazy(() => import('./klevet/KlevetApp')),
     store: () => import('./klevet/store')
+  },
+  {
+    id: 'trameflash',
+    color: '#c2410c',
+    name: 'Trameflash',
+    description: 'Monte tes vidéos, ajoute du son et crée tes sous-titres.',
+    tag: 'vidéo & montage',
+    icon: '🎬',
+    logo: `${import.meta.env.BASE_URL}app-icons/trameflash.svg`,
+    component: lazy(() => import('./trameflash/TrameflashApp')),
+    store: () => import('./trameflash/store')
   }
 ]

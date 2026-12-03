@@ -1,0 +1,43 @@
+# CDC Trameflash — atelier vidéo local-first de Skouar
+
+Nom définitif : **Trameflash**, id `trameflash`, route `/app/trameflash`.
+Description launcher : « Monte tes vidéos, ajoute du son et crée tes sous-titres. »
+
+## Positionnement
+
+Atelier vidéo pour tutoriels, démos, souvenirs et formats courts (720p/1080p, 16:9 / 9:16 / 1:1).
+Parcours : créer un projet → déposer des médias → assembler/couper → musique + voix + titre → aperçu →
+exporter une vidéo locale → rouvrir le projet plus tard.
+
+## Décisions V0 (prototype de faisabilité) — mesurées/documentées
+
+- **Moteur de rendu** : aucun nouveau dépendance. Rendu par **canvas 2D + `captureStream`** et
+  encodage par **`MediaRecorder`** (WebM VP9/VP8+Opus, MP4/H.264 quand le navigateur le supporte),
+  mixage audio par **WebAudio** (`MediaStreamDestination`). Tout est local, annulable, avec progression.
+  *Alternative évaluée et écartée en V0* : ffmpeg.wasm (poids ~30 Mo, à réévaluer en V3 avec mesures).
+- **Stockage** : métadonnées + montage en Dexie (`skouar-trameflash`, dans `APP_DB_MAP` → sauvegarde
+  globale automatique) ; **médias en Blob dans IndexedDB** (table `media`), une seule source réutilisée
+  par plusieurs clips. Quota/OPFS à évaluer en V1.
+- **Formats d'export V0** : détection réelle via `MediaRecorder.isTypeSupported` ; MP4/H.264 privilégié,
+  sinon WebM. Affiché dans le bouton d'export.
+- **Aperçu V0** : lecture du clip courant (`<video>`/`<img>`) + titres superposés + pistes audio,
+  tête de lecture déplaçable ; le rendu final passe par le canvas à la résolution du projet.
+- **Non fait en V0** (mesuré comme risqué) : encodage H.264 garanti cross-browser, 4K, projets longs.
+
+## Lots prévus
+
+- **V0 (ce lot)** : scaffold (registre, route, base, icône), accueil + projets récents, import médias
+  (sonde durée/résolution), timeline (ajouter/déplacer/couper/supprimer avec ou sans « ripple »),
+  piste audio (volume, fondus), titres, aperçu, export local annulable, réouverture projet. Tests modèle + store.
+- **V1** : cadre Skouar complet (recherche projet, export vs sauvegarde explicites), sauvegarde portable
+  `.trameflash.zip` (médias inclus), transitions (fondu enchaîné/noir), voix off micro, corrections d'image,
+  filtres sobres, parcours d'erreurs (import, quota, export annulé).
+- **V2** : sous-titres piste + .srt, nettoyage des silences, variantes courtes (9:16), flou/zoom/incrustation,
+  réglages en lot, ducking musique sous la voix.
+- **V3** : passerelles Tres/Klevet/Skeud (« Envoyer vers Trameflash »), styles réutilisables, vitesse,
+  repères musicaux, transcription locale facultative (poids affiché, suppression possible).
+
+## Vérifications navigateur (à chaque lot)
+
+Prototype complet import → aperçu → montage → export sur ordinateur + iPhone + Android ; mode avion ;
+thèmes jour/nuit ; tactile. Résultats consignés dans la PR du lot.
