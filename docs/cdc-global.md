@@ -4,7 +4,7 @@ Cahier des charges de la refonte totale de la suite « Skouar », rédigé avant
 L'historique v1 est conservé sur la branche `archive/v1`. `AGENTS.md` fait foi pour les
 conventions de session ; ce document fixe le **quoi** et le **pourquoi**.
 
-État : étape 1 (fondations) mergée (#94) — infra `src/shared/`, launcher, registry 14 apps,
+État : étape 1 (fondations) mergée (#94) — infra `src/shared/`, launcher, registry 15 apps (Trameflash ajouté en V0),
 polices, styles de base, squelette de tests ; rework fonds du launcher + couleur d'identité
 par app mergé (#130, #131).
 

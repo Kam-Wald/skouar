@@ -1,0 +1,109 @@
+// @vitest-environment jsdom
+import { describe, it, expect } from 'vitest'
+import 'fake-indexeddb/auto'
+import {
+  FORMAT_SIZE, addAudio, addClip, addTitle, clipAt, moveClip, newProject,
+  removeClip, replaceClipMedia, splitClip, totalDuration, validateProject
+} from '../src/apps/trameflash/model'
+
+const video = { id: 'v1', name: 'a.mp4', kind: 'video' as const, mime: 'video/mp4', size: 10, duration: 20, width: 1920, height: 1080 }
+const video2 = { id: 'v2', name: 'b.mp4', kind: 'video' as const, mime: 'video/mp4', size: 10, duration: 8, width: 1280, height: 720 }
+const img = { id: 'i1', name: 'p.png', kind: 'image' as const, mime: 'image/png', size: 5, duration: null, width: 800, height: 600 }
+const song = { id: 's1', name: 'zik.mp3', kind: 'audio' as const, mime: 'audio/mpeg', size: 9, duration: 60, width: null, height: null }
+
+describe('trameflash V0 — modèle de montage', () => {
+  it('ajoute des clips, calcule la durée totale et retrouve le clip à t', () => {
+    let p = newProject('Démo')
+    p = addClip(p, video)
+    p = addClip(p, video2)
+    expect(p.clips).toHaveLength(2)
+    expect(totalDuration(p)).toBe(28)
+    expect(clipAt(p, 25)?.mediaId).toBe('v2')
+    expect(clipAt(p, 25)?.local).toBe(5)
+    expect(clipAt(p, 19.9)?.mediaId).toBe('v1')
+    expect(clipAt(p, 20)?.mediaId).toBe('v2') // jonction = début du second
+  })
+
+  it('split au curseur crée deux clips cohérents', () => {
+    let p = addClip(newProject('x'), video)
+    const { project, secondId } = splitClip(p, p.clips[0].id, 8)
+    expect(secondId).toBeTruthy()
+    expect(project.clips).toHaveLength(2)
+    expect(project.clips[0].dur).toBe(8)
+    expect(project.clips[1].in).toBe(8)
+    expect(project.clips[1].dur).toBe(12)
+    expect(totalDuration(project)).toBe(20)
+    // split hors du clip = no-op
+    expect(splitClip(project, project.clips[0].id, 100).secondId).toBeNull()
+  })
+
+  it('removeClip ripple rapproche clips, audio et titres (synchro préservée)', () => {
+    let p = newProject('x')
+    p = addClip(p, video)          // 0..20
+    p = addClip(p, video2)         // 20..28
+    p = addAudio(p, song)          // start 0
+    p = addTitle(p)                // start 0
+    p = { ...p, audio: [{ ...p.audio[0], start: 22 }], titles: [{ ...p.titles[0], start: 25, dur: 3 }] }
+    const q = removeClip(p, p.clips[0].id, true)
+    expect(q.clips.map((c) => c.start)).toEqual([0])
+    expect(q.audio[0].start).toBe(2)   // 22 - 20
+    expect(q.titles[0].start).toBe(5)  // 25 - 20
+    const q2 = removeClip(p, p.clips[0].id, false)
+    expect(q2.clips.map((c) => c.start)).toEqual([20]) // vide laissé
+    expect(q2.titles[0].start).toBe(25)
+  })
+
+  it('moveClip avec accrochage aux bords', () => {
+    let p = addClip(newProject('x'), video)
+    p = addClip(p, video2)
+    const moved = moveClip(p, p.clips[1].id, 20.1, 0.25) // accroche au début du clip 1
+    expect(moved.clips.find((c) => c.mediaId === 'v2')?.start).toBe(20)
+    const moved2 = moveClip(p, p.clips[0].id, 27.9, 0.25)
+    expect(moved2.clips.find((c) => c.mediaId === 'v1')?.start).toBe(28)
+  })
+
+  it('replaceClipMedia refuse une source trop courte et ajuste sinon', () => {
+    let p = addClip(newProject('x'), video) // dur 20
+    const short = { ...video2, id: 'v3', duration: 5 }
+    expect(replaceClipMedia(p, p.clips[0].id, short)).toBeNull()
+    const ok = { ...video2, id: 'v4', duration: 30 }
+    const q = replaceClipMedia(p, p.clips[0].id, ok)
+    expect(q?.clips[0].mediaId).toBe('v4')
+  })
+
+  it('formats de projet et validation', () => {
+    expect(FORMAT_SIZE['9:16']).toEqual({ width: 720, height: 1280, label: expect.any(String) })
+    const p = addTitle(addAudio(addClip(newProject('x', '1:1'), img), song))
+    expect(() => validateProject(JSON.parse(JSON.stringify(p)))).not.toThrow()
+    expect(() => validateProject({ id: 3 })).toThrow()
+    expect(() => validateProject({ id: 'a', name: 'x', format: '4:3' })).toThrow()
+  })
+})
+
+describe('trameflash V0 — store', () => {
+  it('projets + médias CRUD, usage des médias, clearAllTables', async () => {
+    const store = await import('../src/apps/trameflash/store')
+    await store.clearAllTables()
+    const p = newProject('Démo')
+    await store.putProject(p)
+    expect((await store.listProjects()).map((x) => x.id)).toContain(p.id)
+    const m: import('../src/apps/trameflash/store').MediaRow = { ...video, projectId: p.id, blob: new Blob(['x']) }
+    await store.putMedia(m)
+    expect((await store.listMedia(p.id))).toHaveLength(1)
+    const p2 = addClip(p, video)
+    expect(store.mediaUsage(p2, 'v1')).toContain('clips vidéo')
+    expect(store.mediaUsage(p2, 'zzz')).toEqual([])
+    await store.delMedia('v1')
+    await store.delProject(p.id)
+    expect(await store.listProjects()).toHaveLength(0)
+  })
+})
+
+describe('trameflash V0 — capacités d’export', () => {
+  it('exportCaps ne plante pas sans MediaRecorder et rapporte un mime ou null', async () => {
+    const { exportCaps } = await import('../src/apps/trameflash/render')
+    const caps = exportCaps()
+    expect(typeof caps.mp4).toBe('boolean')
+    expect(caps.mime === null || typeof caps.mime === 'string').toBe(true)
+  })
+})
