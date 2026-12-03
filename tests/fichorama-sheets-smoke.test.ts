@@ -11,6 +11,14 @@ beforeAll(() => {
     })) as unknown as typeof window.matchMedia
   }
   ;(globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+  if (!URL.createObjectURL) {
+    URL.createObjectURL = (() => 'blob:mock') as unknown as typeof URL.createObjectURL
+  } else {
+    const orig = URL.createObjectURL.bind(URL)
+    URL.createObjectURL = ((b: Blob) => {
+      try { return orig(b) } catch { return 'blob:mock' }
+    }) as typeof URL.createObjectURL
+  }
 })
 
 async function renderApp() {
