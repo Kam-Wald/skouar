@@ -144,3 +144,31 @@ describe('trameflash V1a — paquet portable .trameflash.zip', () => {
     await expect(pkg.parseProjectPackage(new Blob([JSON.stringify({ format: 'x' })]))).rejects.toThrow()
   })
 })
+
+describe('trameflash V1b1 — réglages image, filtres, transitions', () => {
+  it('fxToCssFilter : neutre par défaut, réglages et filtres nommés avec intensité', async () => {
+    const { fxToCssFilter, defaultFx } = await import('../src/apps/trameflash/model')
+    expect(fxToCssFilter(undefined)).toBe('none')
+    expect(fxToCssFilter(defaultFx())).toBe('none')
+    const f = fxToCssFilter({ ...defaultFx(), brightness: 1.2, contrast: 0.9 })
+    expect(f).toContain('brightness(1.2)')
+    expect(f).toContain('contrast(0.9)')
+    const nb = fxToCssFilter({ ...defaultFx(), filter: 'nb', filterIntensity: 0.5 })
+    expect(nb).toBe('grayscale(0.5)')
+    const sepia = fxToCssFilter({ ...defaultFx(), filter: 'sepia', filterIntensity: 1 })
+    expect(sepia).toBe('sepia(0.55)')
+  })
+
+  it('maxTransitionOut : limité par le média suivant, la source et 3 s', async () => {
+    const { newProject, addClip, maxTransitionOut } = await import('../src/apps/trameflash/model')
+    let p = addClip(newProject('x'), video)   // 0..20, source 20s
+    p = addClip(p, video2)                     // 20..28, source 8s
+    const c0 = p.clips[0]
+    expect(maxTransitionOut(p, c0, 20)).toBe(0) // source: 20 - 0 - 20 = 0
+    expect(maxTransitionOut(p, p.clips[1], 8)).toBe(0)
+    const long = { ...video, id: 'v9', duration: 30 }
+    let q = addClip(newProject('y'), long, 10) // clip de 10 s dans une source de 30 s
+    q = addClip(q, video2)                     // suivant : 8 s
+    expect(maxTransitionOut(q, q.clips[0], 30)).toBe(3) // min(10, 8, 20, 3) = 3
+  })
+})

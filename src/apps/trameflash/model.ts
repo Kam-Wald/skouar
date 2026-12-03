@@ -21,12 +21,34 @@ export interface MediaMeta {
   height: number | null
 }
 
+export type FilterName = 'aucun' | 'nb' | 'sepia' | 'vintage' | 'froid' | 'chaud'
+
+export interface ClipFx {
+  brightness: number // 0..2, 1 = neutre
+  contrast: number // 0..2
+  saturation: number // 0..2
+  temperature: number // -1..1 (froid..chaud)
+  filter: FilterName
+  filterIntensity: number // 0..1
+}
+
+export const defaultFx = (): ClipFx => ({ brightness: 1, contrast: 1, saturation: 1, temperature: 0, filter: 'aucun', filterIntensity: 0.7 })
+
+export type TransitionType = 'cut' | 'crossfade' | 'fadeblack'
+
+export interface Transition {
+  type: TransitionType // transition en SORTIE du clip
+  dur: number // s
+}
+
 export interface Clip {
   id: string
   mediaId: string
   start: number // position sur la timeline (s)
   in: number // offset dans la source (s)
   dur: number // durée affichée (s)
+  fx?: ClipFx
+  transitionOut?: Transition
 }
 
 export interface AudioItem {
@@ -144,6 +166,36 @@ export function replaceClipMedia(p: Project, clipId: string, media: MediaMeta): 
   const avail = media.duration ?? Infinity
   if (clip.in + clip.dur > avail + 1e-6) return null
   return { ...p, clips: p.clips.map((c) => (c.id === clipId ? { ...c, mediaId: media.id, in: Math.min(c.in, Math.max(0, avail - c.dur)) } : c)), updatedAt: Date.now() }
+}
+
+/** Chaîne de filtre canvas à partir des réglages d'un clip. */
+export const fxToCssFilter = (fx?: ClipFx): string => {
+  if (!fx) return 'none'
+  const parts: string[] = []
+  if (fx.brightness !== 1) parts.push(`brightness(${fx.brightness})`)
+  if (fx.contrast !== 1) parts.push(`contrast(${fx.contrast})`)
+  if (fx.saturation !== 1) parts.push(`saturate(${fx.saturation})`)
+  if (fx.temperature !== 0) parts.push(`sepia(${Math.min(1, Math.abs(fx.temperature) * 0.6)}) hue-rotate(${fx.temperature > 0 ? 0 : -30}deg)`)
+  const k = Math.max(0, Math.min(1, fx.filterIntensity))
+  const named: Record<FilterName, string> = {
+    aucun: '',
+    nb: `grayscale(${k})`,
+    sepia: `sepia(${0.55 * k})`,
+    vintage: `sepia(${0.3 * k}) contrast(${1 + 0.05 * k}) brightness(${1 + 0.02 * k})`,
+    froid: `hue-rotate(${-12 * k}deg) saturate(${1 + 0.1 * k}) brightness(${1 + 0.03 * k})`,
+    chaud: `sepia(${0.25 * k}) saturate(${1 + 0.15 * k}) hue-rotate(${-8 * k}deg)`
+  }
+  const f = named[fx.filter] ?? ''
+  if (f && fx.filter !== 'aucun') parts.push(f)
+  return parts.length ? parts.join(' ') : 'none'
+}
+
+/** Durée max de transition en sortie d'un clip (limitée par le média suivant et le média source). */
+export const maxTransitionOut = (p: Project, clip: Clip, mediaDur: number | null): number => {
+  const next = p.clips.filter((c) => c.start >= clip.start + clip.dur).sort((a, b) => a.start - b.start)[0]
+  const nextOverlap = next ? Math.min(clip.dur, next.dur) : clip.dur
+  const srcLimit = mediaDur != null ? Math.max(0, mediaDur - clip.in - clip.dur) : clip.dur
+  return Math.max(0, Math.min(nextOverlap, srcLimit, 3))
 }
 
 export const validateProject = (raw: unknown): Project => {

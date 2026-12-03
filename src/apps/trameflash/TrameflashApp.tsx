@@ -4,8 +4,9 @@ import AppShell from '../../shared/AppShell'
 import { notify } from '../../shared/notify'
 import { apps } from '../registry'
 import {
-  FORMAT_SIZE, addAudio, addClip, addTitle, clipAt, moveClip, newProject, removeClip,
-  replaceClipMedia, splitClip, totalDuration, type MediaMeta, type Project
+  FORMAT_SIZE, addAudio, addClip, addTitle, clipAt, defaultFx, fxToCssFilter, maxTransitionOut,
+  moveClip, newProject, removeClip, replaceClipMedia, splitClip, totalDuration,
+  type ClipFx, type FilterName, type MediaMeta, type Project
 } from './model'
 import { delProject, getProject, listMedia, listProjects, mediaUsage, putMedia, putProject, delMedia, type MediaRow, uid } from './store'
 import { exportCaps, renderProject, type RenderProgress } from './render'
@@ -294,10 +295,10 @@ export default function TrameflashApp(): JSX.Element {
                 {current && (() => {
                   const m = media.find((x) => x.id === current.mediaId)
                   if (!m) return null
-                  if (m.kind === 'video') return <video key={current.id} src={urlOf(m.id)} muted={false} playsInline
+                  if (m.kind === 'video') return <video key={current.id} src={urlOf(m.id)} muted={false} playsInline style={{ filter: fxToCssFilter(current.fx) }}
                     ref={(v) => { if (v) { const target = current.in + current.local; if (Math.abs(v.currentTime - target) > 0.3 && playing) v.currentTime = target; if (playing && v.paused) void v.play().catch(() => {}); if (!playing && !v.paused) v.pause() } }}
                     onEnded={() => setPlayhead(current.start + current.dur)} />
-                  if (m.kind === 'image') return <img key={current.id} src={urlOf(m.id)} alt="" />
+                  if (m.kind === 'image') return <img key={current.id} src={urlOf(m.id)} alt="" style={{ filter: fxToCssFilter(current.fx) }} />
                   return null
                 })()}
                 {project.titles.filter((t) => playhead >= t.start && playhead < t.start + t.dur).map((t) => (
@@ -368,6 +369,49 @@ export default function TrameflashApp(): JSX.Element {
                     <p className="tf-muted">{m?.name}</p>
                     <label>Début source (s)<input type="number" min={0} step={0.1} value={selectedClip.in} onChange={(e) => void save({ ...project, clips: project.clips.map((c) => c.id === selectedClip.id ? { ...c, in: Number(e.target.value) } : c) })} /></label>
                     <label>Durée (s)<input type="number" min={0.1} step={0.1} value={selectedClip.dur} onChange={(e) => void save({ ...project, clips: project.clips.map((c) => c.id === selectedClip.id ? { ...c, dur: Number(e.target.value) } : c) })} /></label>
+                    <details open>
+                      <summary>Réglages d’image</summary>
+                      {(() => {
+                        const fx: ClipFx = selectedClip.fx ?? defaultFx()
+                        const setFx = (patch: Partial<ClipFx>) => void save({ ...project, clips: project.clips.map((c) => c.id === selectedClip.id ? { ...c, fx: { ...fx, ...patch } } : c) })
+                        return <div className="tf-fx">
+                          <label>Luminosité<input type="range" min={0.4} max={1.8} step={0.05} value={fx.brightness} onChange={(e) => setFx({ brightness: Number(e.target.value) })} aria-label="Luminosité" /></label>
+                          <label>Contraste<input type="range" min={0.4} max={1.8} step={0.05} value={fx.contrast} onChange={(e) => setFx({ contrast: Number(e.target.value) })} aria-label="Contraste" /></label>
+                          <label>Saturation<input type="range" min={0} max={2} step={0.05} value={fx.saturation} onChange={(e) => setFx({ saturation: Number(e.target.value) })} aria-label="Saturation" /></label>
+                          <label>Température<input type="range" min={-1} max={1} step={0.05} value={fx.temperature} onChange={(e) => setFx({ temperature: Number(e.target.value) })} aria-label="Température de couleur" /></label>
+                          <label>Filtre
+                            <select value={fx.filter} onChange={(e) => setFx({ filter: e.target.value as FilterName })}>
+                              <option value="aucun">Aucun</option><option value="nb">Noir &amp; blanc</option><option value="sepia">Sépia</option>
+                              <option value="vintage">Vintage</option><option value="froid">Froid</option><option value="chaud">Chaud</option>
+                            </select>
+                          </label>
+                          {fx.filter !== 'aucun' && <label>Intensité<input type="range" min={0} max={1} step={0.05} value={fx.filterIntensity} onChange={(e) => setFx({ filterIntensity: Number(e.target.value) })} aria-label="Intensité du filtre" /></label>}
+                          <div className="tf-fx-actions">
+                            <button type="button" className="db-btn" onClick={() => setFx(defaultFx())}>Remise à zéro</button>
+                            <button type="button" className="db-btn" onClick={() => void save({ ...project, clips: project.clips.map((c) => ({ ...c, fx: { ...fx } })) })}>Appliquer à tous les clips</button>
+                          </div>
+                        </div>
+                      })()}
+                    </details>
+                    <details open>
+                      <summary>Transition en sortie</summary>
+                      {(() => {
+                        const srcDur = m?.duration ?? null
+                        const maxD = maxTransitionOut(project, selectedClip, srcDur)
+                        const tr = selectedClip.transitionOut ?? { type: 'cut' as const, dur: 0 }
+                        const setTr = (type: typeof tr.type, dur: number) => void save({ ...project, clips: project.clips.map((c) => c.id === selectedClip.id ? { ...c, transitionOut: { type, dur: Math.min(dur, maxD) } } : c) })
+                        return <div className="tf-fx">
+                          <label>Type
+                            <select value={tr.type} onChange={(e) => setTr(e.target.value as typeof tr.type, tr.dur)}>
+                              <option value="cut">Coupe franche</option>
+                              <option value="crossfade">Fondu enchaîné</option>
+                              <option value="fadeblack">Fondu au noir</option>
+                            </select>
+                          </label>
+                          {tr.type !== 'cut' && <label>Durée (s, max {maxD.toFixed(1)})<input type="number" min={0.1} max={maxD} step={0.1} value={tr.dur} onChange={(e) => setTr(tr.type, Number(e.target.value))} /></label>}
+                        </div>
+                      })()}
+                    </details>
                     {repl.length > 0 && <label>Remplacer par
                       <select value="" onChange={(e) => { const nm = media.find((x) => x.id === e.target.value); if (nm) { const r = replaceClipMedia(project, selectedClip.id, nm); if (!r) notify('Source trop courte pour garder la durée'); else void save(r) } }}>
                         <option value="">Choisir…</option>
