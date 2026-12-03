@@ -1,4 +1,4 @@
-import { ChevronRight, FileText } from 'lucide-react'
+import { ChevronRight, FileText, Image as ImageIcon, SmilePlus } from 'lucide-react'
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import AppShell, { AppSkeleton } from '../../shared/AppShell'
 import { useDismiss } from '../../shared/useDismiss'
@@ -12,7 +12,8 @@ import { QuickPalette, TemplatePicker } from './WorkspacePanels'
 import { instantiateTemplate, tasksDue, workspaceGraph, workspaceSearch } from './workspaceLogic'
 import { listVersions, restoreVersion, stepHistory, type PageVersion } from './versions'
 import { descendantsOf, flattenBlocks } from './tree'
-import { PageCover, PageCoverOptions, PageIcon } from './PageCover'
+import { CoverPicker, PageCover, PageIcon } from './PageCover'
+import { PageIconPicker } from './PageIconPicker'
 import { revealBlock } from './pageNavigation'
 import { plainText } from './blockEditing'
 import type { TemplateSpec } from './templates'
@@ -67,8 +68,8 @@ export default function KarnetoApp() {
   const [scope, setScope] = useState<'page' | 'workspace'>('workspace')
   const [view, setView] = useState<'page' | 'today' | 'graph' | 'trash' | 'dashboard'>('page')
   const [templateOpen, setTemplateOpen] = useState(false)
-  const [pageOptions, setPageOptions] = useState(false)
-  useDismiss('karneto-appearance', pageOptions, () => setPageOptions(false))
+  const [iconPickerOpen, setIconPickerOpen] = useState(false)
+  const [coverPickerOpen, setCoverPickerOpen] = useState(false)
   const [collapsedPages, setCollapsedPages] = useState<Set<string>>(new Set())
   const [dropPage, setDropPage] = useState<{ id: string; place: 'before' | 'inside' | 'after' } | null>(null)
   const [paletteOpen, setPaletteOpen] = useState(false)
@@ -184,7 +185,8 @@ export default function KarnetoApp() {
         setPosition(next.length - 1)
       }
       setView('page')
-      setPageOptions(false)
+      setIconPickerOpen(false)
+      setCoverPickerOpen(false)
       setTarget(blockId)
       setPaletteOpen(false)
       setVersionRows(null)
@@ -548,18 +550,40 @@ export default function KarnetoApp() {
           </>}
           <button type="button" className="db-btn" onClick={() => { setVersionRows(null); setConfirmVersion(null) }}>Fermer l’historique</button>
         </section>}
-        <PageCover cover={current.cover}/>
-        <div className="kn-page-appearance" data-pop="karneto-appearance">
-          {current.icon && <PageIcon page={current} />}
-          <button type="button" className="db-btn" aria-expanded={pageOptions} onClick={() => setPageOptions(!pageOptions)}>Picto et couverture</button>
-          {pageOptions && <div className="kn-page-options">
-            <PageCoverOptions page={current} fail={setError} apply={(patch) => {
+        <div className="kn-cover-wrap">
+          <PageCover cover={current.cover}/>
+        </div>
+        <div className="kn-page-head">
+          <div className="kn-page-icon-slot">
+            <button type="button" className={`kn-page-icon-btn${current.icon ? '' : ' empty'}`}
+              aria-label={current.icon ? 'Modifier l’icône de la page' : 'Ajouter une icône à la page'}
+              aria-haspopup="dialog"
+              onClick={() => { setCoverPickerOpen(false); setIconPickerOpen(true) }}>
+              {current.icon ? <PageIcon page={current} size={64}/> : <SmilePlus size={40} aria-hidden />}
+            </button>
+            {iconPickerOpen && <PageIconPicker page={current} close={() => setIconPickerOpen(false)} apply={(patch) => {
               const page = workspaceRef.current?.pages.find((entry) => entry.id === current.id)
               if (page) update({ ...page, ...patch })
-            }}/>
-          </div>}
+            }}/>}
+          </div>
+          <div className="kn-page-head-tools">
+            {!current.icon && <button type="button" className="kn-ghost-btn" onClick={() => setIconPickerOpen(true)}>
+              <SmilePlus size={14} aria-hidden /> Icône
+            </button>}
+            {!current.cover && <button type="button" className="kn-ghost-btn" onClick={() => setCoverPickerOpen(true)}>
+              <ImageIcon size={14} aria-hidden /> Couverture
+            </button>}
+            {current.cover && <button type="button" className="kn-ghost-btn" aria-haspopup="dialog"
+              onClick={() => { setIconPickerOpen(false); setCoverPickerOpen(true) }}>
+              <ImageIcon size={14} aria-hidden /> Changer la couverture
+            </button>}
+            {coverPickerOpen && <CoverPicker page={current} fail={setError} close={() => setCoverPickerOpen(false)} apply={(patch) => {
+              const page = workspaceRef.current?.pages.find((entry) => entry.id === current.id)
+              if (page) update({ ...page, ...patch })
+            }}/>}
+          </div>
+          <input className="kn-title" aria-label="Titre de la page" value={current.title} onChange={(event) => update({ ...current, title: event.target.value })} />
         </div>
-        <input className="kn-title" aria-label="Titre de la page" value={current.title} onChange={(event) => update({ ...current, title: event.target.value })} />
         <BlockList blocks={current.blocks} pages={live} activeBlock={target} open={(id) => void choose(id)}
           change={(blocks) => update({ ...current, blocks })}
           onPatch={(id, patch: Partial<Block>) => {

@@ -1,11 +1,13 @@
+import { useState } from 'react'
 import { IconView } from '../../shared/IconPicker'
+import { useDismiss } from '../../shared/useDismiss'
 import { COVER_COLORS, COVER_PATTERNS, coverStyle } from './covers'
 import type { Page } from './types'
 
-export function PageIcon({ page }: { page: Pick<Page, 'icon' | 'iconColor'> }) {
+export function PageIcon({ page, size = 18 }: { page: Pick<Page, 'icon' | 'iconColor'>; size?: number }) {
   if (!page.icon) return null
   return <span className="kn-page-icon" style={{ color: page.iconColor ?? undefined }} aria-hidden>
-    {page.icon.startsWith('lucide:') ? <IconView name={page.icon.slice(7)} size={18} /> : page.icon}
+    {page.icon.startsWith('lucide:') ? <IconView name={page.icon.slice(7)} size={size} /> : <span style={{ fontSize: size }}>{page.icon}</span>}
   </span>
 }
 
@@ -26,41 +28,61 @@ export function PageCover({ cover }: Pick<Page, 'cover'>) {
   return null
 }
 
-export function PageCoverOptions({ page, apply, fail }: {
-  page: Page
+// Popover façon Notion : galerie de couleurs et motifs + image locale + suppression.
+export function CoverPicker({ page, apply, fail, close }: {
+  page: Pick<Page, 'cover'>
   apply: (patch: Partial<Page>) => void
   fail: (message: string) => void
+  close: () => void
 }) {
-  const selected = page.cover?.kind === 'color' || page.cover?.kind === 'pattern'
-    ? `${page.cover.kind}:${page.cover.value.split('|')[0]}` : ''
-  return <>
-    <label>Couverture <select aria-label="Couverture" value={selected} onChange={(event) => {
-      const [kind, value] = event.target.value.split(':')
-      apply({ cover: kind === 'color' || kind === 'pattern' ? { kind, value } : null })
-    }}>
-      <option value="">Aucune couleur ou motif</option>
-      <optgroup label="Couleurs">{COVER_COLORS.map((color, i) => <option value={`color:${color}`} key={color}>Couleur {i + 1}</option>)}</optgroup>
-      <optgroup label="Motifs">{COVER_PATTERNS.map((pattern) => <option value={`pattern:${pattern.id}`} key={pattern.id}>{pattern.name}</option>)}</optgroup>
-    </select></label>
-    <label>Couverture depuis un fichier <input type="file" accept="image/png,image/jpeg,image/gif,image/webp" onChange={(event) => {
-      const file = event.target.files?.[0]
-      event.target.value = ''
-      if (!file) return
-      if (file.size > 8 * 1024 * 1024 || !/^image\/(png|jpeg|gif|webp)$/.test(file.type)) {
-        fail('Choisis une image PNG, JPEG, GIF ou WebP de 8 Mo maximum.')
-        return
-      }
-      const reader = new FileReader()
-      reader.onerror = () => fail('Impossible de lire la couverture.')
-      reader.onload = () => apply({ cover: { kind: 'file', value: String(reader.result) } })
-      reader.readAsDataURL(file)
-    }}/></label>
-    <label>Picto <select aria-label="Picto" value={page.icon?.startsWith('lucide:') ? page.icon : ''} onChange={(event) => apply({ icon: event.target.value || null })}>
-      <option value="">Aucun picto du catalogue</option>
-      {Object.entries({ book: 'Livre', star: 'Étoile', leaf: 'Feuille', camera: 'Photo', briefcase: 'Projet', bulb: 'Idée', heart: 'Favori', music: 'Musique' }).map(([id, label]) =>
-        <option key={id} value={'lucide:' + id}>{label}</option>)}
-    </select></label>
-    <label>Émoji personnalisé <input value={page.icon?.startsWith('lucide:') ? '' : page.icon ?? ''} maxLength={24} onChange={(event) => apply({ icon: event.target.value || null })}/></label>
-    <label>Couleur du picto <input type="color" value={page.iconColor || '#238083'} onChange={(event) => apply({ iconColor: event.target.value })}/></label>
-  </>
+  const [tab, setTab] = useState<'colors' | 'patterns'>('colors')
+  const popKey = 'karneto-page-cover'
+  useDismiss(popKey, true, close)
+  const current = page.cover?.kind === 'color' ? `color:${page.cover.value}`
+    : page.cover?.kind === 'pattern' ? `pattern:${page.cover.value.split('|')[0]}` : ''
+  const pick = (value: string) => {
+    const [kind, id] = value.split(':')
+    apply({ cover: { kind: kind as 'color' | 'pattern', value: kind === 'pattern' ? `${id}|#312e81` : id } })
+  }
+  return <div className="kn-cover-picker" role="dialog" aria-label="Couverture de la page" data-pop={popKey}>
+    <div className="kn-icon-tabs" role="tablist" aria-label="Type de couverture">
+      <button type="button" role="tab" aria-selected={tab === 'colors'} className={tab === 'colors' ? 'active' : ''}
+        onClick={() => setTab('colors')}>Couleurs</button>
+      <button type="button" role="tab" aria-selected={tab === 'patterns'} className={tab === 'patterns' ? 'active' : ''}
+        onClick={() => setTab('patterns')}>Motifs</button>
+    </div>
+    <div className="kn-cover-grid" role="listbox" aria-label="Choisir une couverture">
+      {tab === 'colors' && COVER_COLORS.map((color) => (
+        <button key={color} type="button" role="option" aria-selected={current === `color:${color}`}
+          className={`kn-cover-cell${current === `color:${color}` ? ' active' : ''}`} style={{ background: color }}
+          aria-label={`Couleur ${color}`} onClick={() => pick(`color:${color}`)} />
+      ))}
+      {tab === 'patterns' && COVER_PATTERNS.map((pattern) => (
+        <button key={pattern.id} type="button" role="option" aria-selected={current === `pattern:${pattern.id}`}
+          className={`kn-cover-cell${current === `pattern:${pattern.id}` ? ' active' : ''}`} style={coverStyle({ kind: 'pattern', value: `${pattern.id}|#312e81` })}
+          aria-label={pattern.name} title={pattern.name} onClick={() => pick(`pattern:${pattern.id}`)} />
+      ))}
+    </div>
+    <label className="kn-cover-file">Image locale
+      <input type="file" accept="image/png,image/jpeg,image/gif,image/webp" onChange={(event) => {
+        const file = event.target.files?.[0]
+        event.target.value = ''
+        if (!file) return
+        if (file.size > 8 * 1024 * 1024 || !/^image\/(png|jpeg|gif|webp)$/.test(file.type)) {
+          fail('Choisis une image PNG, JPEG, GIF ou WebP de 8 Mo maximum.')
+          return
+        }
+        const reader = new FileReader()
+        reader.onerror = () => fail('Impossible de lire la couverture.')
+        reader.onload = () => { apply({ cover: { kind: 'file', value: String(reader.result) } }); close() }
+        reader.readAsDataURL(file)
+      }}/>
+    </label>
+    <div className="kn-icon-foot">
+      <button type="button" className="db-btn" disabled={!page.cover} onClick={() => { apply({ cover: null }); close() }}>
+        Retirer la couverture
+      </button>
+      <button type="button" className="db-btn" onClick={close}>Fermer</button>
+    </div>
+  </div>
 }

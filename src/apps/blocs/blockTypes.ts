@@ -82,3 +82,39 @@ export const BLOCK_CATS: Record<BlockType, string> = {
 }
 
 export const BLOCK_CAT_ORDER = ['Texte', 'Listes', 'Mise en page', 'Médias', 'Avancé']
+
+// Descriptions courtes façon Notion pour le menu « / »
+export const BLOCK_DESCS: Record<BlockType, string> = {
+  paragraph: 'Un simple paragraphe de texte.',
+  h1: 'Un grand titre de section.',
+  h2: 'Un titre de sous-section.',
+  h3: 'Un titre de niveau 3.',
+  h4: 'Un petit titre de niveau 4.',
+  bullet: 'Une liste à puces.',
+  numbered: 'Une liste numérotée.',
+  todo: 'Une case à cocher pour suivre une tâche.',
+  quote: 'Une citation mise en valeur.',
+  code: 'Un bloc de code avec coloration.',
+  callout: 'Un encadré coloré pour attirer l’attention.',
+  divider: 'Une ligne de séparation horizontale.',
+  toggle: 'Un contenu repliable derrière un titre.',
+  columns: 'Jusqu’à 4 colonnes côte à côte.',
+  image: 'Une image locale ou un lien.',
+  gallery: 'Plusieurs images côte à côte.',
+  video: 'Une vidéo locale.',
+  audio: 'Un fichier audio local.',
+  pdf: 'Un document PDF.',
+  file: 'N’importe quel fichier joint.',
+  archive: 'Un ZIP à décompresser.',
+  math: 'Une formule LaTeX.',
+  progress: 'Une barre de progression.',
+  qr: 'Un QR code généré depuis un texte.',
+  countdown: 'Un compte à rebours.',
+  pageembed: 'L’aperçu d’une autre page de l’espace.',
+  button: 'Un bouton cliquable (lien ou action).',
+  toc: 'La table des matières de la page.',
+  database: 'Une base de données avec vues et propriétés.',
+  table: 'Un tableau simple éditable.',
+  embed: 'Un contenu embarqué (interne).',
+  column: 'Une colonne (interne).'
+}

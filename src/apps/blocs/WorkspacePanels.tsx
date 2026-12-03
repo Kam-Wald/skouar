@@ -1,7 +1,9 @@
 import { useDismiss } from '../../shared/useDismiss'
 import { useState } from 'react'
+import { Plus } from 'lucide-react'
 import { TEMPLATES, type TemplateSpec } from './templates'
 import { budgetTemplate, workspaceSearch } from './workspaceLogic'
+import { PageIcon } from './PageCover'
 import type { Page } from './types'
 
 export function TemplatePicker({ choose, close }: { choose: (template?: TemplateSpec) => void; close: () => void }) {
@@ -28,11 +30,11 @@ export function QuickPalette({ pages, open, create, close }: { pages: Page[]; op
   useDismiss('karneto-quick', true, close)
   const results = query.trim() ? workspaceSearch(pages, query) : pages.slice(0, 10).map((page) => ({ page, blockId: null, snippet: page.title }))
   const options = [
-    { label: 'Nouvelle page ou modèle', run: create },
-    ...results.map((result) => ({ label: result.snippet, run: () => open(result.page.id, result.blockId) }))
+    { icon: <Plus size={15} aria-hidden />, label: 'Nouvelle page ou modèle', run: create },
+    ...results.map((result) => ({ icon: <PageIcon page={result.page} size={15}/>, label: result.snippet, run: () => open(result.page.id, result.blockId) }))
   ]
-  return <section className="kn-message" role="dialog" aria-label="Accès rapide" data-pop="karneto-quick">
-    <input autoFocus aria-label="Rechercher une page ou une action" value={query} onChange={(e) => {
+  return <section className="kn-palette" role="dialog" aria-label="Accès rapide" data-pop="karneto-quick">
+    <input className="kn-menu-filter" autoFocus aria-label="Rechercher une page ou une action" placeholder="Rechercher une page…" value={query} onChange={(e) => {
       setQuery(e.target.value)
       setIndex(e.target.value.trim() ? 1 : 0)
     }} onKeyDown={(e) => {
@@ -42,7 +44,13 @@ export function QuickPalette({ pages, open, create, close }: { pages: Page[]; op
       }
       if (e.key === 'Enter') { e.preventDefault(); options[index]?.run() }
     }}/>
-    <div>{options.map((option, i) => <button aria-current={index === i ? 'true' : undefined} type="button" className="db-btn" key={i} onClick={option.run}>{option.label}</button>)}</div>
-    <button type="button" className="db-btn" onClick={close}>Fermer</button>
+    <div className="kn-palette-list" role="listbox" aria-label="Résultats">
+      {options.map((option, i) => <button role="option" aria-selected={index === i} type="button" className="kn-pal-item" key={i}
+        onClick={option.run} onMouseEnter={() => setIndex(i)}>
+        <span className="kn-pal-ic">{option.icon}</span>
+        <span>{option.label}</span>
+      </button>)}
+    </div>
+    <p className="kn-menu-foot">↑↓ naviguer · Entrée ouvrir · Échap fermer</p>
   </section>
 }
