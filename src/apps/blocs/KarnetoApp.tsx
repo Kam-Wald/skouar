@@ -244,6 +244,7 @@ export default function KarnetoApp() {
       siblings.splice(position, 0, page)
       for (const [index, item] of siblings.entries()) update({ ...item, parentId, treeOrder: index })
     } else update({ ...page, parentId, treeOrder: (low + high) / 2 })
+    void flush()
     if (place === 'inside') setCollapsedPages((previous) => {
       const next = new Set(previous)
       next.delete(target.id)
