@@ -1,4 +1,5 @@
 import { lazy, Suspense, useRef, useState } from 'react'
+import { GripVertical } from 'lucide-react'
 import BlockMenu from './BlockMenu'
 import BlockMedia from './BlockMedia'
 import RichText from './RichText'
@@ -114,6 +115,15 @@ export default function BlockList({ blocks, change, pages, open, onPatch, active
         drag.current = null
       }}>
       <div className="kn-unit-tools">
+        <button type="button" className="kn-block-grip" draggable aria-label={'Déplacer le bloc ' + (index + 1)}
+          title="Glisser pour déplacer le bloc"
+          onDragStart={(event) => {
+            drag.current = block.id
+            event.dataTransfer.setData('text/plain', block.id)
+            event.dataTransfer.effectAllowed = 'move'
+          }} onDragEnd={() => { drag.current = null }}>
+          <GripVertical size={15} aria-hidden />
+        </button>
         <input type="checkbox" checked={selected.has(block.id)} aria-label={`Sélectionner le bloc ${index + 1}`}
           onClick={(event) => {
             if (event.shiftKey && selected.size) {

@@ -60,13 +60,13 @@ export function PageIconPicker({ page, apply, close }: {
       {tab === 'lucide' && lucideItems.length === 0 && <p className="kn-icon-empty">Aucune icône ne correspond.</p>}
       {tab === 'emoji' && emojiItems.length === 0 && <p className="kn-icon-empty">Aucun emoji ne correspond.</p>}
     </div>
-    <div className="kn-icon-colors" role="radiogroup" aria-label="Couleur de l’icône">
+    {tab === 'lucide' && <div className="kn-icon-colors" role="radiogroup" aria-label="Couleur de l’icône">
       {PAGE_ICON_COLORS.map((c) => (
         <button key={c} type="button" role="radio" aria-checked={color === c} aria-label={`Couleur ${c}`}
           className={`kn-icon-swatch${color === c ? ' active' : ''}`} style={{ background: c }}
           onClick={() => setColor(c)} />
       ))}
-    </div>
+    </div>}
     <div className="kn-icon-foot">
       <button type="button" className="db-btn" disabled={!page.icon} onClick={() => { apply({ icon: null, iconColor: null }); close() }}>
         Retirer l’icône

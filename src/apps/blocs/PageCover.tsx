@@ -35,14 +35,20 @@ export function CoverPicker({ page, apply, fail, close }: {
   fail: (message: string) => void
   close: () => void
 }) {
-  const [tab, setTab] = useState<'colors' | 'patterns'>('colors')
+  const [tab, setTab] = useState<'colors' | 'patterns' | 'image'>('colors')
+  const [patternColor, setPatternColor] = useState(() => {
+    const m = page.cover?.kind === 'pattern' ? page.cover.value.split('|')[1] : null
+    return m && /^#[0-9a-f]{3,8}$/i.test(m) ? m : '#312e81'
+  })
   const popKey = 'karneto-page-cover'
   useDismiss(popKey, true, close)
   const current = page.cover?.kind === 'color' ? `color:${page.cover.value}`
     : page.cover?.kind === 'pattern' ? `pattern:${page.cover.value.split('|')[0]}` : ''
-  const pick = (value: string) => {
-    const [kind, id] = value.split(':')
-    apply({ cover: { kind: kind as 'color' | 'pattern', value: kind === 'pattern' ? `${id}|#312e81` : id } })
+  const pickColor = (color: string) => apply({ cover: { kind: 'color', value: color } })
+  const pickPattern = (id: string) => apply({ cover: { kind: 'pattern', value: `${id}|${patternColor}` } })
+  const recolorPattern = (hex: string) => {
+    setPatternColor(hex)
+    if (page.cover?.kind === 'pattern') apply({ cover: { kind: 'pattern', value: `${page.cover.value.split('|')[0]}|${hex}` } })
   }
   return <div className="kn-cover-picker" role="dialog" aria-label="Couverture de la page" data-pop={popKey}>
     <div className="kn-icon-tabs" role="tablist" aria-label="Type de couverture">
@@ -50,20 +56,29 @@ export function CoverPicker({ page, apply, fail, close }: {
         onClick={() => setTab('colors')}>Couleurs</button>
       <button type="button" role="tab" aria-selected={tab === 'patterns'} className={tab === 'patterns' ? 'active' : ''}
         onClick={() => setTab('patterns')}>Motifs</button>
+      <button type="button" role="tab" aria-selected={tab === 'image'} className={tab === 'image' ? 'active' : ''}
+        onClick={() => setTab('image')}>Image</button>
     </div>
-    <div className="kn-cover-grid" role="listbox" aria-label="Choisir une couverture">
+    {tab !== 'image' && <div className="kn-cover-grid" role="listbox" aria-label="Choisir une couverture">
       {tab === 'colors' && COVER_COLORS.map((color) => (
         <button key={color} type="button" role="option" aria-selected={current === `color:${color}`}
           className={`kn-cover-cell${current === `color:${color}` ? ' active' : ''}`} style={{ background: color }}
-          aria-label={`Couleur ${color}`} onClick={() => pick(`color:${color}`)} />
+          aria-label={`Couleur ${color}`} onClick={() => pickColor(color)} />
       ))}
       {tab === 'patterns' && COVER_PATTERNS.map((pattern) => (
         <button key={pattern.id} type="button" role="option" aria-selected={current === `pattern:${pattern.id}`}
-          className={`kn-cover-cell${current === `pattern:${pattern.id}` ? ' active' : ''}`} style={coverStyle({ kind: 'pattern', value: `${pattern.id}|#312e81` })}
-          aria-label={pattern.name} title={pattern.name} onClick={() => pick(`pattern:${pattern.id}`)} />
+          className={`kn-cover-cell${current === `pattern:${pattern.id}` ? ' active' : ''}`} style={coverStyle({ kind: 'pattern', value: `${pattern.id}|${patternColor}` })}
+          aria-label={pattern.name} title={pattern.name} onClick={() => pickPattern(pattern.id)} />
       ))}
-    </div>
-    <label className="kn-cover-file">Image locale
+    </div>}
+    {tab === 'patterns' && <div className="kn-icon-colors" role="radiogroup" aria-label="Couleur du motif">
+      {COVER_COLORS.map((c) => (
+        <button key={c} type="button" role="radio" aria-checked={patternColor.toLowerCase() === c.toLowerCase()} aria-label={`Couleur ${c}`}
+          className={`kn-icon-swatch${patternColor.toLowerCase() === c.toLowerCase() ? ' active' : ''}`} style={{ background: c }}
+          onClick={() => recolorPattern(c)} />
+      ))}
+    </div>}
+    {tab === 'image' && <label className="kn-cover-file">Télécharger une image locale (PNG, JPEG, GIF, WebP — 8 Mo max)
       <input type="file" accept="image/png,image/jpeg,image/gif,image/webp" onChange={(event) => {
         const file = event.target.files?.[0]
         event.target.value = ''
@@ -77,7 +92,7 @@ export function CoverPicker({ page, apply, fail, close }: {
         reader.onload = () => { apply({ cover: { kind: 'file', value: String(reader.result) } }); close() }
         reader.readAsDataURL(file)
       }}/>
-    </label>
+    </label>}
     <div className="kn-icon-foot">
       <button type="button" className="db-btn" disabled={!page.cover} onClick={() => { apply({ cover: null }); close() }}>
         Retirer la couverture

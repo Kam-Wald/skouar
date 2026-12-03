@@ -370,7 +370,7 @@ export default function AppShell({
             />
           )}
           <header className="blocs-app-header">
-              <Link to="/" onClick={leave} className="blocs-app-brand" title="Retour au launcher Skouar">
+              <Link to={`/app/${appId}`} onClick={leave} className="blocs-app-brand" title={`${appName} — ouvrir la première page de l’appli`}>
                 <img className="blocs-app-logo" src={appMeta?.logo ?? logo} alt="" />
                 <span className="blocs-app-name">{appName}</span>
               </Link>

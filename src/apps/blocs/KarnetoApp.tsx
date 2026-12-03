@@ -1,4 +1,4 @@
-import { ChevronRight, FileText, Image as ImageIcon, SmilePlus } from 'lucide-react'
+import { ChevronRight, FileText, Image as ImageIcon, MoreHorizontal, Plus, SmilePlus } from 'lucide-react'
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import AppShell, { AppSkeleton } from '../../shared/AppShell'
 import { useDismiss } from '../../shared/useDismiss'
@@ -25,6 +25,18 @@ const GraphView = lazy(() => import('../skrid/parts/GraphView'))
 type Workspace = Awaited<ReturnType<typeof openWorkspace>>
 const LOGO = `${import.meta.env.BASE_URL}app-icons/calepin.svg`
 const HELP = [{ title: 'Pages', items: [{ keys: 'Tab', label: 'Parcourir les commandes' }, { keys: 'Entrée', label: 'Ajouter un bloc depuis un paragraphe' }] }]
+
+function breadcrumbOf(pages: Page[], current: Page): Page[] {
+  const chain: Page[] = []
+  const guard = new Set<string>()
+  let p: Page | undefined = current
+  while (p && !guard.has(p.id)) {
+    guard.add(p.id)
+    chain.unshift(p)
+    p = pages.find((x) => x.id === p?.parentId)
+  }
+  return chain
+}
 
 function orderedPages(pages: Page[]): Page[] {
   return pages.map((page, index) => ({ page, order: page.treeOrder ?? index }))
@@ -70,7 +82,11 @@ export default function KarnetoApp() {
   const [templateOpen, setTemplateOpen] = useState(false)
   const [iconPickerOpen, setIconPickerOpen] = useState(false)
   const [coverPickerOpen, setCoverPickerOpen] = useState(false)
+  const [pageMenuOpen, setPageMenuOpen] = useState(false)
+  useDismiss('karneto-page-menu', pageMenuOpen, () => setPageMenuOpen(false))
   const [collapsedPages, setCollapsedPages] = useState<Set<string>>(new Set())
+  const [renamingId, setRenamingId] = useState<string | null>(null)
+  const [renameValue, setRenameValue] = useState('')
   const [dropPage, setDropPage] = useState<{ id: string; place: 'before' | 'inside' | 'after' } | null>(null)
   const [paletteOpen, setPaletteOpen] = useState(false)
   const [focus, setFocus] = useState(false)
@@ -403,10 +419,29 @@ export default function KarnetoApp() {
                 <button type="button" className="kn-tree-page" aria-current={page.id === current?.id ? 'page' : undefined}
                   draggable={Boolean(canEdit)} onDragEnd={() => setDropPage(null)}
                   onDragStart={(event) => event.dataTransfer.setData('application/x-karneto-page', page.id)}
-                  onClick={() => void choose(page.id)}>
+                  onClick={() => void choose(page.id)}
+                  onDoubleClick={() => { setRenamingId(page.id); setRenameValue(page.title) }}
+                  title={page.title + ' — double-clic pour renommer'}>
                   {page.icon ? <PageIcon page={page} /> : <FileText size={15} aria-hidden />}
-                  <span>{page.title.trim() || 'Sans titre'}</span>
+                  {renamingId === page.id ? <input className="kn-tree-rename" autoFocus value={renameValue}
+                    aria-label={'Renommer ' + (page.title.trim() || 'Sans titre')}
+                    onClick={(event) => event.stopPropagation()}
+                    onChange={(event) => setRenameValue(event.target.value)}
+                    onBlur={() => {
+                      const title = renameValue.trim()
+                      if (title && title !== page.title) update({ ...page, title })
+                      setRenamingId(null)
+                    }}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter') (event.target as HTMLInputElement).blur()
+                      if (event.key === 'Escape') setRenamingId(null)
+                    }}/> : <span>{page.title.trim() || 'Sans titre'}</span>}
                 </button>
+                {canEdit && <button type="button" className="kn-tree-add" aria-label={'Ajouter une sous-page à ' + (page.title.trim() || 'Sans titre')}
+                  title="Ajouter une sous-page"
+                  onClick={() => void create(undefined, undefined, page.id)}>
+                  <Plus size={14} aria-hidden />
+                </button>}
               </div>
             })}
           </div>
@@ -493,42 +528,99 @@ export default function KarnetoApp() {
         <button type="button" className="db-btn" onClick={() => setView('page')}>Revenir à l’édition</button>
       </section>}
       {current && !busy && view === 'page' && <article className={`kn-page${current.fullWidth ? ' kn-wide' : ''}`} key={current.id}>
-        <div className="kn-page-actions">
-          <button className="db-btn" type="button" aria-label="Page précédente" disabled={position <= 0} onClick={() => void choose(visited[position - 1], null, position - 1)}>‹</button>
-          <button className="db-btn" type="button" aria-label="Page suivante" disabled={position >= visited.length - 1} onClick={() => void choose(visited[position + 1], null, position + 1)}>›</button>
-          <button className="db-btn" type="button" onClick={() => setFocus(!focus)}>{focus ? 'Quitter le mode Focus' : 'Mode Focus'}</button>
-          <button className="db-btn" type="button" aria-pressed={Boolean(current.fullWidth)} onClick={() => update({ ...current, fullWidth: !current.fullWidth })}>Pleine largeur</button>
-          <button className="db-btn" type="button" onClick={() => void historyStep('undo')}>Annuler</button>
-          <button className="db-btn" type="button" onClick={() => void historyStep('redo')}>Rétablir</button>
-          <button className="db-btn" type="button" aria-pressed={Boolean(current.pinned)} onClick={() => update({ ...current, pinned: !current.pinned })}>Épingler</button>
-          <details>
-            <summary>Options de la page</summary>
-            <button className="db-btn" type="button" onClick={() => setView('dashboard')}>Tableau de bord</button>
-            <button className="db-btn" type="button" onClick={() => void create(undefined, undefined, current.id)}>Nouvelle sous-page</button>
-            <button className="db-btn" type="button" onClick={() => void create(undefined, {
-              ...current, id: newPage().id, title: `${current.title} (copie)`, blocks: cloneBlocks(current.blocks), updatedAt: Date.now()
-            })}>Dupliquer la page</button>
-            <button className="db-btn" type="button" onClick={() => void setHome(current.id)}>Définir comme accueil</button>
-            <label>Page parente <select value={current.parentId ?? ''} onChange={(event) => movePage(current, event.target.value || null)}>
-              <option value="">Racine</option>{live.filter((page) => page.id !== current.id && !descendantsOf(live, current.id).some((child) => child.id === page.id)).map((page) => <option key={page.id} value={page.id}>{page.title}</option>)}
-            </select></label>
-            <label>Tags <input key={current.id + (current.tags ?? []).join(',')} defaultValue={(current.tags ?? []).join(', ')} onBlur={(event) =>
-              update({ ...current, tags: [...new Set(event.target.value.split(',').map((tag) => tag.trim()).filter(Boolean))] })}/></label>
-            <button className="db-btn" type="button" onClick={async () => {
-              if (await flush()) setVersionRows(await listVersions(current.id))
-            }}>Historique des versions</button>
-            <label>Importer Markdown <input type="file" accept=".md,text/markdown" onChange={async (event) => {
-              const file = event.target.files?.[0]
-              event.target.value = ''
-              if (!file) return
-              try {
-                const { importPage } = await import('./pageFiles')
-                await create(undefined, await importPage(file))
-              } catch { setError('Import Markdown impossible.') }
-            }}/></label>
-            <button className="db-btn" type="button" onClick={() => trashPage(current)}>Mettre à la corbeille</button>
-          </details>
-        </div>
+        <nav className="kn-crumbs" aria-label="Fil d’Ariane">
+          <div className="kn-crumbs-nav">
+            <button className="kn-crumb-btn" type="button" aria-label="Page précédente" disabled={position <= 0} onClick={() => void choose(visited[position - 1], null, position - 1)}>‹</button>
+            <button className="kn-crumb-btn" type="button" aria-label="Page suivante" disabled={position >= visited.length - 1} onClick={() => void choose(visited[position + 1], null, position + 1)}>›</button>
+          </div>
+          <ol className="kn-crumbs-list">
+            {breadcrumbOf(live, current).map((page, i, all) => <li key={page.id}>
+              {i < all.length - 1
+                ? <button type="button" className="kn-crumb" onClick={() => void choose(page.id)}>{page.title.trim() || 'Sans titre'}</button>
+                : <span className="kn-crumb-current" aria-current="page">{page.title.trim() || 'Sans titre'}</span>}
+            </li>)}
+          </ol>
+          <div className="kn-crumbs-right">
+            <button type="button" className="kn-crumb-btn" aria-label="Options de la page" aria-haspopup="menu"
+              aria-expanded={pageMenuOpen} onClick={() => setPageMenuOpen(!pageMenuOpen)}>
+              <MoreHorizontal size={18} aria-hidden />
+            </button>
+            {pageMenuOpen && <div className="kn-page-menu" role="menu" aria-label="Options de la page" data-pop="karneto-page-menu">
+              <button type="button" role="menuitem" className="kn-menu-item" onClick={() => { setFocus(!focus); setPageMenuOpen(false) }}>
+                <span className="kn-menu-ic" aria-hidden>{focus ? '◱' : '◰'}</span>
+                <span className="kn-menu-txt"><strong>{focus ? 'Quitter le mode Focus' : 'Mode Focus'}</strong><small>Masquer la barre latérale et la barre de commandes</small></span>
+              </button>
+              <button type="button" role="menuitem" className="kn-menu-item" aria-pressed={Boolean(current.fullWidth)} onClick={() => update({ ...current, fullWidth: !current.fullWidth })}>
+                <span className="kn-menu-ic" aria-hidden>⬜</span>
+                <span className="kn-menu-txt"><strong>{current.fullWidth ? 'Retirer la pleine largeur' : 'Pleine largeur'}</strong><small>La page occupe toute la largeur</small></span>
+              </button>
+              <button type="button" role="menuitem" className="kn-menu-item" aria-pressed={Boolean(current.pinned)} onClick={() => update({ ...current, pinned: !current.pinned })}>
+                <span className="kn-menu-ic" aria-hidden>📌</span>
+                <span className="kn-menu-txt"><strong>{current.pinned ? 'Retirer des épinglés' : 'Épingler'}</strong><small>La page apparaît en haut de la barre latérale</small></span>
+              </button>
+              <div className="kn-page-menu-sep" role="separator" />
+              <button type="button" role="menuitem" className="kn-menu-item" onClick={() => { void historyStep('undo'); setPageMenuOpen(false) }}>
+                <span className="kn-menu-ic" aria-hidden>↶</span>
+                <span className="kn-menu-txt"><strong>Annuler</strong><small>Dernière action sur la page</small></span>
+              </button>
+              <button type="button" role="menuitem" className="kn-menu-item" onClick={() => { void historyStep('redo'); setPageMenuOpen(false) }}>
+                <span className="kn-menu-ic" aria-hidden>↷</span>
+                <span className="kn-menu-txt"><strong>Rétablir</strong><small>Action annulée</small></span>
+              </button>
+              <div className="kn-page-menu-sep" role="separator" />
+              <button type="button" role="menuitem" className="kn-menu-item" onClick={() => { setView('dashboard'); setPageMenuOpen(false) }}>
+                <span className="kn-menu-ic" aria-hidden>▦</span>
+                <span className="kn-menu-txt"><strong>Tableau de bord</strong><small>Vue d’ensemble de l’espace</small></span>
+              </button>
+              <button type="button" role="menuitem" className="kn-menu-item" onClick={() => { void create(undefined, undefined, current.id); setPageMenuOpen(false) }}>
+                <span className="kn-menu-ic" aria-hidden>＋</span>
+                <span className="kn-menu-txt"><strong>Nouvelle sous-page</strong><small>Créer une page enfant</small></span>
+              </button>
+              <button type="button" role="menuitem" className="kn-menu-item" onClick={() => { void create(undefined, {
+                ...current, id: newPage().id, title: `${current.title} (copie)`, blocks: cloneBlocks(current.blocks), updatedAt: Date.now()
+              }); setPageMenuOpen(false) }}>
+                <span className="kn-menu-ic" aria-hidden>⧉</span>
+                <span className="kn-menu-txt"><strong>Dupliquer la page</strong><small>Copie avec tout son contenu</small></span>
+              </button>
+              <button type="button" role="menuitem" className="kn-menu-item" onClick={() => { void setHome(current.id); setPageMenuOpen(false) }}>
+                <span className="kn-menu-ic" aria-hidden>⌂</span>
+                <span className="kn-menu-txt"><strong>Définir comme accueil</strong><small>Ouvre cette page à l’arrivée dans Karneto</small></span>
+              </button>
+              <label className="kn-page-menu-field">Page parente
+                <select value={current.parentId ?? ''} onChange={(event) => movePage(current, event.target.value || null)}>
+                  <option value="">Racine</option>{live.filter((page) => page.id !== current.id && !descendantsOf(live, current.id).some((child) => child.id === page.id)).map((page) => <option key={page.id} value={page.id}>{page.title}</option>)}
+                </select>
+              </label>
+              <label className="kn-page-menu-field">Tags
+                <input key={current.id + (current.tags ?? []).join(',')} defaultValue={(current.tags ?? []).join(', ')} onBlur={(event) =>
+                  update({ ...current, tags: [...new Set(event.target.value.split(',').map((tag) => tag.trim()).filter(Boolean))] })}/>
+              </label>
+              <button type="button" role="menuitem" className="kn-menu-item" onClick={async () => {
+                if (await flush()) setVersionRows(await listVersions(current.id))
+                setPageMenuOpen(false)
+              }}>
+                <span className="kn-menu-ic" aria-hidden>🕘</span>
+                <span className="kn-menu-txt"><strong>Historique des versions</strong><small>Restaurer un état antérieur</small></span>
+              </button>
+              <label className="kn-page-menu-field">Importer Markdown
+                <input type="file" accept=".md,text/markdown" onChange={async (event) => {
+                  const file = event.target.files?.[0]
+                  event.target.value = ''
+                  if (!file) return
+                  try {
+                    const { importPage } = await import('./pageFiles')
+                    await create(undefined, await importPage(file))
+                  } catch { setError('Import Markdown impossible.') }
+                }}/>
+              </label>
+              <div className="kn-page-menu-sep" role="separator" />
+              <button type="button" role="menuitem" className="kn-menu-item danger" onClick={() => { trashPage(current); setPageMenuOpen(false) }}>
+                <span className="kn-menu-ic" aria-hidden>🗑</span>
+                <span className="kn-menu-txt"><strong>Mettre à la corbeille</strong><small>Restaurable depuis la corbeille</small></span>
+              </button>
+            </div>}
+          </div>
+        </nav>
         {versionRows && <section aria-label="Historique des versions" className="kn-message">
           <h2>Versions de page</h2>
           {!versionRows.length && <p>Aucune version pour l’instant.</p>}
