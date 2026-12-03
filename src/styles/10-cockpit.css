@@ -1381,3 +1381,62 @@
 .ck-time-summary dt { color: var(--muted); font-size: .82rem; }
 .ck-time-summary dd { margin: 4px 0; font-size: 1.35rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 @media (max-width: 900px) { .ck-today { grid-template-columns: minmax(0, 1fr); } }
+
+/* Agenda (C7) */
+.ck-agenda { display: grid; gap: .6rem; }
+.ck-agenda-head { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
+.ck-agenda-nav, .ck-agenda-tools { display: flex; gap: .3rem; align-items: center; }
+.ck-agenda-title { margin: 0 auto; font-size: 1.05rem; text-transform: capitalize; }
+.ck-agenda-btn {
+  display: inline-flex; align-items: center; gap: 4px;
+  border: 1px solid var(--border); background: var(--panel); color: var(--text);
+  border-radius: 7px; padding: 4px 9px; font: inherit; font-size: .82rem; cursor: pointer;
+}
+.ck-agenda-btn:hover { border-color: var(--accent); }
+.ck-agenda-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; background: var(--panel-2); border: 1px solid var(--border); border-radius: 7px; padding: 2px; }
+.ck-agenda-seg button { border: 0; background: transparent; color: var(--muted); font: inherit; font-size: .78rem; font-weight: 600; padding: 3px 10px; border-radius: 5px; cursor: pointer; }
+.ck-agenda-seg button.active { background: var(--bg); color: var(--text); }
+.ck-agenda-weekdays { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; color: var(--muted); font-size: .72rem; font-weight: 600; text-transform: uppercase; letter-spacing: .03em; }
+.ck-agenda-grid { display: grid; gap: 4px; }
+.ck-agenda-month { grid-template-columns: repeat(7, 1fr); }
+.ck-agenda-week { grid-template-columns: repeat(7, 1fr); }
+.ck-agenda-cell {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 3px;
+  min-height: 64px; padding: 5px 6px;
+  border: 1px solid var(--border); border-radius: 8px;
+  background: var(--panel); color: var(--text);
+  font: inherit; text-align: start; cursor: pointer;
+}
+.ck-agenda-week .ck-agenda-cell { min-height: 120px; }
+.ck-agenda-cell:hover { border-color: var(--accent); }
+.ck-agenda-cell.out { opacity: .45; }
+.ck-agenda-cell.today { border-color: var(--accent); }
+.ck-agenda-cell.selected { background: var(--accent-soft); border-color: var(--accent); }
+.ck-agenda-daynum { font-size: .82rem; font-weight: 600; }
+.ck-agenda-dots { display: flex; gap: 3px; align-items: center; min-height: 6px; }
+.ck-agenda-dots .dot { width: 6px; height: 6px; border-radius: 50%; }
+.ck-agenda-dots .dot.event { background: var(--muted); }
+.ck-agenda-dots em { font-style: normal; font-size: .68rem; color: var(--muted); }
+.ck-agenda-cell-items { display: grid; gap: 2px; width: 100%; }
+.ck-agenda-chip { font-size: .7rem; background: var(--panel-2); border-radius: 4px; padding: 1px 5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ck-agenda-chip.event { border-inline-start: 3px solid var(--accent); }
+.ck-agenda-chip.task { border-inline-start: 3px solid var(--muted); }
+.ck-agenda-day { border: 1px solid var(--border); border-radius: 10px; background: var(--panel); padding: .6rem .8rem; }
+.ck-agenda-day-head { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.ck-agenda-day-head h4 { margin: 0; font-size: .95rem; text-transform: capitalize; }
+.ck-agenda-empty { color: var(--muted); font-size: .85rem; }
+.ck-agenda-day-list { list-style: none; margin: .5rem 0 0; padding: 0; display: grid; gap: .35rem; }
+.ck-agenda-day-item { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; font-size: .85rem; }
+.ck-agenda-day-item small { color: var(--muted); flex-basis: 100%; }
+.ck-agenda-item-actions { display: inline-flex; gap: 3px; margin-inline-start: auto; }
+.ck-agenda-task { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.ck-agenda-form { display: grid; gap: .5rem; min-width: min(340px, 92vw); }
+.ck-agenda-form label { display: grid; gap: 3px; font-size: .8rem; color: var(--muted); }
+.ck-agenda-form input, .ck-agenda-form select, .ck-agenda-form textarea {
+  font: inherit; font-size: .88rem; color: var(--text);
+  background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px;
+}
+.ck-agenda-allday { display: flex !important; align-items: center; gap: 6px; flex-direction: row !important; }
+.ck-agenda-times { display: flex; gap: .5rem; }
+.ck-agenda-times label { flex: 1; }
+.ck-pop-actions { display: flex; justify-content: flex-end; gap: .5rem; margin-top: .3rem; }

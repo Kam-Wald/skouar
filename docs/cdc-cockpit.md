@@ -201,3 +201,5 @@ Module de la suite Skouar : cockpit de productivité et de focus, 100 % local. L
 - Logique pure : `agendaLogic.ts` (groupByDay, monthGrid, remindersDue) — tests unitaires dates (fuseaux, minuit).
 - Store v3 + migration : test fake-indexeddb.
 - Smoke jsdom : créer un événement, le voir dans le mois, supprimer.
+
+**C7 réalisé** : vue 📅 Agenda (mois/semaine) dans Cockpit — `agendaLogic.ts` (grilles, rappels, .ics), store v3 `events` + CRUD + export/import, `AgendaView.tsx` (mois/semaine, panneau jour, formulaire événement, export .ics), raccourci `A`, rappels d'événements via le tick existant. 8 tests (`tests/cockpit-agenda-c7.test.ts`).
