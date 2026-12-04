@@ -6,8 +6,6 @@ export const db = createAppDb('skouar-tassou', [
 
 export const kv = kvOf(db)
 
-export const HISTORY_LIMIT = 50
-
 export type ProfileSourceKind = 'image' | 'audio' | 'document' | 'archive' | 'any'
 
 export interface Profile {

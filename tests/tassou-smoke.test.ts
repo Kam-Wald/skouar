@@ -53,16 +53,16 @@ describe('Tassou — fondations (smoke jsdom)', () => {
     expect(APP_DB_MAP.tassou).toBe('skouar-tassou')
   })
 
-  it('rend l’écran principal : zone de dépôt, profils, file, historique', async () => {
-    const { div } = await renderApp()
-    const html = div.innerHTML
-    expect(html).toContain('Dépose tes fichiers ici')
-    expect(html).toContain('Parcourir')
-    for (const p of ['Web', 'Email', 'Archive Skouar', 'Audio léger', 'Bibliothèque Karneto']) expect(html).toContain(p)
-    expect(html).toContain('File')
-    expect(html).toContain('Historique')
-    expect(html).toContain('Vider la file')
-    expect(html).toContain('Image PNG exemple')
+  it('rend un écran vide centré sur l’import de fichiers', async () => {
+    const { React, root, div } = await renderApp()
+    const main = div.querySelector('main')!
+    expect(main.textContent).toContain('Dépose tes fichiers ici')
+    expect(main.textContent).toContain('Choisir des fichiers')
+    expect(main.textContent).not.toContain('Image PNG exemple')
+    expect(main.textContent).not.toContain('Historique')
+    expect(main.querySelector('.tassou-queue')).toBeNull()
+    await React.act(async () => root.unmount())
+    div.remove()
   })
 
   it('la préférence d’ordre du launcher migre kemm → tassou', async () => {

@@ -1,4 +1,5 @@
 import type Dexie from 'dexie'
+import { kvOf } from '../../shared/db'
 import type { Profile, RecentJob, TassouSettings } from './store'
 
 export const IO_VERSION = 1
@@ -33,10 +34,13 @@ export function parseBackup(json: string): TassouBackup {
 
 export async function importData(db: Dexie, json: string): Promise<{ profiles: number; recentJobs: number }> {
   const b = parseBackup(json)
-  await db.table<Profile, string>('profiles').clear()
-  await db.table<RecentJob, string>('recentJobs').clear()
-  if (b.profiles.length) await db.table<Profile, string>('profiles').bulkPut(b.profiles)
-  if (b.recentJobs.length) await db.table<RecentJob, string>('recentJobs').bulkPut(b.recentJobs)
+  await db.transaction('rw', ['profiles', 'recentJobs', 'kv'], async () => {
+    await db.table<Profile, string>('profiles').clear()
+    await db.table<RecentJob, string>('recentJobs').clear()
+    if (b.profiles.length) await db.table<Profile, string>('profiles').bulkPut(b.profiles)
+    if (b.recentJobs.length) await db.table<RecentJob, string>('recentJobs').bulkPut(b.recentJobs)
+    if (b.settings && typeof b.settings === 'object' && !Array.isArray(b.settings)) await kvOf(db).saveKV('settings', b.settings)
+  })
   return { profiles: b.profiles.length, recentJobs: b.recentJobs.length }
 }
 

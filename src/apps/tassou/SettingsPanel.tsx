@@ -6,17 +6,18 @@ import { db, type TassouSettings } from './store'
 interface Props {
   settings: TassouSettings
   onSettings: (patch: Partial<TassouSettings>) => void
-  onClearHistory: () => void
+  onRestore: () => Promise<void>
 }
 
-export default function SettingsPanel({ settings, onSettings, onClearHistory }: Props) {
+export default function SettingsPanel({ settings, onSettings, onRestore }: Props) {
   const fileRef = useRef<HTMLInputElement>(null)
 
   const onImportFile = async (f: File): Promise<void> => {
     try {
       const text = new TextDecoder().decode(await (await import('../../shared/zip')).blobToU8(f))
       const r = await importData(db, text)
-      notify(`Sauvegarde Tassou restaurée : ${r.profiles} profil(s), ${r.recentJobs} entrée(s) d’historique`)
+      await onRestore()
+      notify(`Sauvegarde Tassou restaurée · ${r.profiles} profil(s)`)
       window.dispatchEvent(new CustomEvent('skouar:settings'))
     } catch (e) {
       notify(e instanceof Error ? e.message : 'Restauration impossible')
@@ -43,10 +44,7 @@ export default function SettingsPanel({ settings, onSettings, onClearHistory }: 
         <span>Retirer EXIF et localisation par défaut (Web/Email)</span>
       </label>
       <p className="tassou-side-label">Données</p>
-      <p className="tassou-side-hint">L’historique (50 dernières conversions) et les profils sont dans la sauvegarde globale Skouar (⚙️ Réglages). Les fichiers convertis ne sont jamais sauvegardés.</p>
-      <button type="button" className="tassou-btn ghost" onClick={onClearHistory}>
-        Effacer l’historique
-      </button>
+      <p className="tassou-side-hint">Les profils et réglages peuvent être sauvegardés. Les résultats restent disponibles dans la session en cours.</p>
       <button type="button" className="tassou-btn ghost" onClick={() => fileRef.current?.click()}>
         Restaurer une sauvegarde Tassou (JSON)…
       </button>
