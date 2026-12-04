@@ -52,6 +52,10 @@
   cursor: pointer;
   white-space: nowrap;
 }
+.sk-side-actions .sk-btn{
+  min-width: 0;
+  white-space: normal;
+}
 .sk-btn:hover:not(:disabled){
   border-color: var(--accent);
 }
