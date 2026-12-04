@@ -31,7 +31,7 @@ export function MemoModal({
   const valid = name.trim().length > 0
   return (
     <div className="modal-overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="modal" role="dialog" aria-label={initial.id ? 'Modifier le mémo' : 'Enregistrer un mémo'}>
+      <div className="modal skouar-form-dialog" data-pop="unvez-memo" role="dialog" aria-modal="true" aria-label={initial.id ? 'Modifier le mémo' : 'Enregistrer un mémo'}>
         <div className="modal-head">
           <strong>{initial.id ? 'Modifier le mémo' : 'Enregistrer un mémo'}</strong>
           <button type="button" className="db-btn" aria-label="Fermer" onClick={onClose}>
@@ -98,7 +98,7 @@ export function FolderModal({
   const valid = name.trim().length > 0
   return (
     <div className="modal-overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="modal" role="dialog" aria-label={initial ? 'Renommer le dossier' : 'Nouveau dossier'}>
+      <div className="modal skouar-form-dialog" data-pop="unvez-folder" role="dialog" aria-modal="true" aria-label={initial ? 'Renommer le dossier' : 'Nouveau dossier'}>
         <div className="modal-head">
           <strong>{initial ? 'Modifier le dossier' : 'Nouveau dossier'}</strong>
           <button type="button" className="db-btn" aria-label="Fermer" onClick={onClose}>

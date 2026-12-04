@@ -55,11 +55,84 @@
   opacity: 0.45;
   cursor: default;
 }
+.icon-picker-wrap{
+  min-width: 0;
+}
+.icon-picker-toggle{
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+}
+.icon-picker-panel{
+  display: grid;
+  gap: 10px;
+  margin-top: 8px;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--panel-2);
+}
+.icon-picker-panel input{
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 7px 9px;
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+}
 .icon-picker{
   display: grid;
-  grid-template-columns: repeat(8, 1fr);
-  gap: 4px;
-  max-width: 320px;
+  grid-template-columns: repeat(auto-fill, minmax(32px, 1fr));
+  gap: 5px;
+  max-height: 144px;
+  overflow-y: auto;
+  padding: 2px;
+}
+.icon-picker-more{
+  justify-self: start;
+}
+.modal-overlay:has(> .skouar-form-dialog){
+  z-index: 100;
+}
+.skouar-form-dialog .modal-head{
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.skouar-form-dialog .modal-head > strong{
+  font-size: 1.15rem;
+}
+.skouar-form-dialog .modal-actions{
+  flex-wrap: wrap;
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.skouar-form-section{
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  padding-block: 14px;
+  border-top: 1px solid var(--border);
+}
+.skouar-form-section > h3{
+  margin: 0;
+  font-size: .95rem;
+  font-weight: 650;
+}
+.skouar-form-section > p{
+  margin: 0;
+}
+.skouar-form-dialog > .settings-field{
+  display: grid;
+  justify-content: stretch;
+  gap: 6px;
+}
+.skouar-form-dialog > .settings-field select{
+  width: 100%;
 }
 
 /* depuis 05-fichorama.css */

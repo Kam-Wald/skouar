@@ -236,7 +236,11 @@ export default function KodApp() {
     void patchUi({ expanded })
   }
 
-  const onCreateNode = (parentId: string | null, kind: 'file' | 'dir', name: string): string | null => {
+  const [newFileName, setNewFileName] = useState<string | null>(null)
+  const [newFileError, setNewFileError] = useState('')
+  useDismiss('kod-new-file', newFileName !== null, () => setNewFileName(null))
+
+  const onCreateNode = (parentId: string | null, kind: 'file' | 'dir', name: string, open = false): string | null => {
     if (!projectId) return 'Aucun projet'
     const err = nameError(nodes, parentId, name)
     if (err) return err
@@ -245,8 +249,9 @@ export default function KodApp() {
       await saveNode(n)
       if (parentId && !ui?.expanded.includes(parentId)) await patchUi({ expanded: [...(ui?.expanded ?? []), parentId] })
       await reload()
+      if (open && kind === 'file') onOpenFile(n.id)
       notify(`${kind === 'dir' ? 'Dossier' : 'Fichier'} « ${n.name} » créé`)
-    })()
+    })().catch(() => notify('Impossible de créer cet élément.'))
     return null
   }
 
@@ -1166,7 +1171,7 @@ export default function KodApp() {
       commands={commands}
       nativeFind
       sidebarStart={{
-        create: <button type="button" className="app-sidebar-link" disabled={!projectId} onClick={() => onNewFile('.txt')}>Nouveau fichier</button>,
+        create: <button type="button" className="app-sidebar-link" disabled={!projectId} onClick={() => { setNewFileError(''); setNewFileName('') }}>Nouveau fichier</button>,
         import: <button type="button" className="app-sidebar-link" onClick={() => void onOpenDiskFiles()}>Ouvrir des fichiers</button>
       }}
       sidebar={ui?.focus ? undefined : sidebar}
@@ -1400,6 +1405,29 @@ export default function KodApp() {
           </p>
         </section>
       )}
+      {newFileName !== null && <div className="modal-overlay">
+        <form className="modal skouar-form-dialog" data-pop="kod-new-file" role="dialog" aria-modal="true" aria-label="Nouveau fichier"
+          onSubmit={(event) => {
+            event.preventDefault()
+            const error = onCreateNode(null, 'file', newFileName, true)
+            if (error) setNewFileError(error)
+            else setNewFileName(null)
+          }}>
+          <div className="modal-head">
+            <strong>Nouveau fichier</strong>
+            <button type="button" className="db-btn" aria-label="Fermer" onClick={() => setNewFileName(null)}>×</button>
+          </div>
+          <label className="settings-field">
+            <span>Nom du fichier</span>
+            <input autoFocus className="db-input" placeholder="index.html" value={newFileName} onChange={(event) => setNewFileName(event.target.value)} />
+          </label>
+          {newFileError && <p role="alert" className="kd-err">{newFileError}</p>}
+          <div className="modal-actions">
+            <button type="button" className="db-btn" onClick={() => setNewFileName(null)}>Annuler</button>
+            <button type="submit" className="db-btn primary" disabled={!newFileName.trim()}>Créer le fichier</button>
+          </div>
+        </form>
+      </div>}
       {toast && (
         <div className="toast" role="status">
           {toast}

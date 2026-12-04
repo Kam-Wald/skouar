@@ -13,7 +13,7 @@ import { countSheetsOf, deleteCategory, saveCategory, withCatDefaults } from './
 import { defaultCatStyle } from './catStyle'
 import { IconView } from '../../shared/IconPicker'
 import { addNote, avgNote, deleteSheet, fmtAvg, makeSheet, querySheets, saveSheet, searchSheets, statusLabels, statusOf, type SheetFilter, type SortKey } from './sheets'
-import { categoryStats, listCategories, listSheets, seedDefaultCategories, type Category, type Sheet, type SheetValues } from './store'
+import { categoryStats, listCategories, listSheets, repairMuseumIcon, seedDefaultCategories, type Category, type Sheet, type SheetValues } from './store'
 import { backupFileName, exportData } from './io'
 import type { AppCommands } from '../../shared/cmdbar'
 
@@ -48,6 +48,7 @@ export default function FichoramaApp() {
   useEffect(() => {
     let alive = true
     void seedDefaultCategories()
+      .then(repairMuseumIcon)
       .then(() => Promise.all([listCategories(), listSheets()]))
       .then(([c, s]) => {
         if (alive) {
