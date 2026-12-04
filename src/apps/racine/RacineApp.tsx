@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import '../../styles/06-racine.css'
 import AppShell from '../../shared/AppShell'
+import { CommandPalette, useCmdK, type PaletteCommand } from '../../shared/CommandPalette'
 import { notify } from '../../shared/notify'
 import { loadAppSettings, saveAppSettings, SETTINGS_EVENT } from '../../shared/Settings'
 import { apps } from '../registry'
@@ -47,6 +48,8 @@ function loadSettings(): RacineSettings {
 
 export default function RacineApp() {
   const [view, setView] = useState<View>('home')
+  const [palOpen, setPalOpen] = useState(false)
+  useCmdK(true, () => setPalOpen((o) => !o))
   const [toast, setToast] = useState('')
   const [events, setEvents] = useState<HealthEvent[]>([])
   const [refs, setRefs] = useState<RefEntity[]>([])
@@ -181,6 +184,14 @@ export default function RacineApp() {
     ]
   }
 
+  const paletteCommands: PaletteCommand[] = (() => {
+    const cmds: PaletteCommand[] = LABELS.map(([v, label]) => ({ id: `view-${v}`, label: `Aller à la vue ${label}`, icon: '🧭', hint: 'vue', run: () => setView(v) }))
+    cmds.push({ id: 'new-note', label: 'Nouvelle note au journal', icon: '✍️', keywords: 'créer ajouter entrée', run: () => setView('journal') })
+    for (const s of commands.search ?? []) cmds.push({ id: `search-${s.id}`, label: s.label, icon: '🔍', run: () => s.run('') })
+    for (const b of commands.backups ?? []) cmds.push({ id: `bak-${b.id}`, label: b.label, icon: '⬇', hint: b.hint, run: b.run })
+    return cmds
+  })()
+
   return (
     <AppShell
       appId="racine"
@@ -225,6 +236,7 @@ export default function RacineApp() {
           {toast}
         </div>
       )}
+      {palOpen && <CommandPalette commands={paletteCommands} onClose={() => setPalOpen(false)} title="Commandes Racine" />}
     </AppShell>
   )
 }

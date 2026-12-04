@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import '../../styles/14-tassou.css'
 import AppShell from '../../shared/AppShell'
+import { CommandPalette, useCmdK, type PaletteCommand } from '../../shared/CommandPalette'
 import { notify } from '../../shared/notify'
 import { uid } from '../../shared/db'
 import { apps } from '../registry'
@@ -133,6 +134,8 @@ export default function TassouApp() {
   const [history, setHistory] = useState<RecentJob[]>([])
   const [caps, setCaps] = useState<Caps | null>(null)
   const [q, setQ] = useState('')
+  const [palOpen, setPalOpen] = useState(false)
+  useCmdK(true, () => setPalOpen((o) => !o))
   const [searchScope, setSearchScope] = useState<'queue' | 'history'>('queue')
   const [dragOver, setDragOver] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
@@ -496,6 +499,18 @@ export default function TassouApp() {
     ]
   }
 
+  const paletteCommands: PaletteCommand[] = (() => {
+    const cmds: PaletteCommand[] = [
+      { id: 'import', label: 'Importer des fichiers à convertir/compresser', icon: '📥', keywords: 'ajouter ouvrir', run: () => inputRef.current?.click() },
+      { id: 'clear-queue', label: 'Vider la file de conversion', icon: '🧹', keywords: 'supprimer tout', run: () => clearQueue() },
+      { id: 'clear-history', label: 'Vider l’historique des conversions', icon: '🗑', keywords: 'supprimer effacer', run: () => void clearHistory() }
+    ]
+    for (const s of commands.search ?? []) cmds.push({ id: `search-${s.id}`, label: s.label, icon: '🔍', run: () => s.run('') })
+    for (const e of commands.contentExports ?? []) cmds.push({ id: `exp-${e.id}`, label: e.label, icon: '⬇', run: e.run })
+    for (const b of commands.backups ?? []) cmds.push({ id: `bak-${b.id}`, label: b.label, icon: '⬇', hint: b.hint, run: b.run })
+    return cmds
+  })()
+
   const sidebar = (
     <>
       <p className="tassou-side-label">File</p>
@@ -852,6 +867,7 @@ export default function TassouApp() {
           }}
         />
       )}
+      {palOpen && <CommandPalette commands={paletteCommands} onClose={() => setPalOpen(false)} title="Commandes Tassou" />}
     </AppShell>
   )
 }
