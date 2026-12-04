@@ -133,16 +133,16 @@ describe('karneto — apparence façon Notion', () => {
     expect(b.div.textContent).toContain('🎯')
   })
 
-  it('palette rapide : lignes avec icône de page et titre', async () => {
-    const { QuickPalette } = await import('../src/apps/blocs/WorkspacePanels')
+  it('palette rapide (Ctrl+K commune) : lignes avec icône et titre', async () => {
+    const { CommandPalette } = await import('../src/shared/CommandPalette')
     const React = await import('react')
-    const pages = [
-      { id: 'p1', title: 'Courses', blocks: [], updatedAt: 1, icon: '🛒', iconColor: null },
-      { id: 'p2', title: 'Journal', blocks: [], updatedAt: 2, icon: 'lucide:book', iconColor: '#337ea9' }
-    ] as never
-    const { div } = await render(React.createElement(QuickPalette, { pages, open: vi.fn(), create: vi.fn(), close: vi.fn() }))
-    const rows = [...div.querySelectorAll('.kn-pal-item')]
-    expect(rows.some((r) => r.textContent?.includes('Courses') && r.querySelector('.kn-pal-ic'))).toBe(true)
-    expect(rows.some((r) => r.textContent?.includes('Journal') && r.querySelector('.kn-pal-ic svg'))).toBe(true)
+    const commands = [
+      { id: 'p1', label: 'Courses', icon: '🛒', run: vi.fn() },
+      { id: 'p2', label: 'Journal', icon: React.createElement('svg', { viewBox: '0 0 24 24' }), run: vi.fn() }
+    ]
+    const { div } = await render(React.createElement(CommandPalette, { commands, onClose: vi.fn(), title: 'Accès rapide' }))
+    const rows = [...div.querySelectorAll('.skpal-item')]
+    expect(rows.some((r) => r.textContent?.includes('Courses') && r.querySelector('.skpal-ic'))).toBe(true)
+    expect(rows.some((r) => r.textContent?.includes('Journal') && r.querySelector('.skpal-ic svg'))).toBe(true)
   })
 })

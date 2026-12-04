@@ -251,12 +251,12 @@ describe('lot 6 — barre commune généralisée aux 7 apps restantes', () => {
         setInput(input, 'pomodoro')
       })
       await until(React, () => {
-        const pal = div.querySelector('.ck-pal') as HTMLElement | null
+        const pal = div.querySelector('.skpal') as HTMLElement | null
         return !!pal && (pal.querySelector('input') as HTMLInputElement).value === 'pomodoro' && pal.textContent!.includes('Pomodoro')
       })
       // Ctrl+F ouvre le panneau recherche (pas de gestionnaire propre Cockpit)
       await key(React, document, { key: 'Escape' })
-      await until(React, () => !div.querySelector('.cmdpanel') && !div.querySelector('.ck-pal'))
+      await until(React, () => !div.querySelector('.cmdpanel') && !div.querySelector('.skpal'))
       await key(React, window, { key: 'f', ctrlKey: true })
       await until(React, () => !!div.querySelector('.cmdpanel'))
     } finally {

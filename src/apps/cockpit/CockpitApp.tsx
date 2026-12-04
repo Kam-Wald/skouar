@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import AppShell, { AppSkeleton } from '../../shared/AppShell'
 import { notify } from '../../shared/notify'
 import { useDismiss } from '../../shared/useDismiss'
+import { CommandPalette, useCmdK } from '../../shared/CommandPalette'
 import { snapshotBeforeImport } from '../../shared/backup'
 import type { AppCommands } from '../../shared/cmdbar'
 import { dayKey, focusByDay, fuzzyRank, lastDays, moveTask as logicMoveTask, spawnRecurring, weekStartOf, WIP_LIMIT, wipExceeded } from './logic'
@@ -197,7 +198,7 @@ export default function CockpitApp(): JSX.Element {
   const [quickTitle, setQuickTitle] = useState('')
   const [palOpen, setPalOpen] = useState(false)
   const [palQ, setPalQ] = useState('')
-  const [palIdx, setPalIdx] = useState(0)
+  useCmdK(true, () => setPalOpen(true))
   const navigate = useNavigate()
   const [toast, setToast] = useState('')
   const [undo, setUndo] = useState<{ label: string; restore: () => Promise<void> } | null>(null)
@@ -214,7 +215,6 @@ export default function CockpitApp(): JSX.Element {
   todayTaskRef.current = todayTask
 
   useDismiss('ck-quick', showQuick, () => setShowQuick(false))
-  useDismiss('ck-pal', palOpen, () => setPalOpen(false))
 
   const reload = useCallback(async () => {
     const t = dayKey(new Date())
@@ -279,11 +279,6 @@ export default function CockpitApp(): JSX.Element {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
-      if ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'K')) {
-        e.preventDefault()
-        setPalOpen(true)
-        return
-      }
       const el = e.target as HTMLElement | null
       const tag = el?.tagName ?? ''
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el?.isContentEditable) return
@@ -736,9 +731,8 @@ export default function CockpitApp(): JSX.Element {
         label: 'Rechercher une commande ou une vue (palette)',
         placeholder: 'Commande, vue…',
         run: (q) => {
-          setPalOpen(true)
           setPalQ(q)
-          setPalIdx(0)
+          setPalOpen(true)
         }
       }
     ],
@@ -828,55 +822,11 @@ export default function CockpitApp(): JSX.Element {
         </div>
       )}
       {palOpen && (
-        <div className="ck-pop-backdrop">
-          <div className="ck-pop ck-pal" data-pop="ck-pal" role="dialog" aria-label="Palette de commandes">
-            <input
-              className="ck-input"
-              aria-label="Palette de commandes"
-              autoFocus
-              placeholder="Une commande… (Ctrl+K)"
-              value={palQ}
-              onChange={(e) => {
-                setPalQ(e.target.value)
-                setPalIdx(0)
-              }}
-              onKeyDown={(e) => {
-                const list = fuzzyRank(palQ, actions, (a) => a.label).slice(0, 10)
-                if (e.key === 'ArrowDown') {
-                  e.preventDefault()
-                  setPalIdx((i) => Math.min(i + 1, Math.max(0, list.length - 1)))
-                } else if (e.key === 'ArrowUp') {
-                  e.preventDefault()
-                  setPalIdx((i) => Math.max(0, i - 1))
-                } else if (e.key === 'Enter') {
-                  const a = list[palIdx] ?? list[0]
-                  if (a) a.run()
-                }
-              }}
-            />
-            <ul className="ck-pal-list" role="listbox" aria-label="Commandes">
-              {fuzzyRank(palQ, actions, (a) => a.label)
-                .slice(0, 10)
-                .map((a, i) => (
-                  <li key={a.label}>
-                    <button
-                      type="button"
-                      className={`ck-pal-item${i === palIdx ? ' active' : ''}`}
-                      role="option"
-                      aria-selected={i === palIdx}
-                      onClick={() => a.run()}
-                      onMouseEnter={() => setPalIdx(i)}
-                    >
-                      <span aria-hidden>{a.icon}</span>
-                      <span>{a.label}</span>
-                      {i === palIdx && <span className="ck-kbd">Entrée</span>}
-                    </button>
-                  </li>
-                ))}
-              {fuzzyRank(palQ, actions, (a) => a.label).length === 0 && <li className="ck-pal-empty">Aucune commande trouvée.</li>}
-            </ul>
-          </div>
-        </div>
+        <CommandPalette
+          commands={actions.map((a) => ({ id: a.label, label: a.label, icon: a.icon, run: a.run }))}
+          onClose={() => { setPalOpen(false); setPalQ('') }}
+          initialQuery={palQ}
+        />
       )}
       {toast && (
         <div className="toast" role="status">
