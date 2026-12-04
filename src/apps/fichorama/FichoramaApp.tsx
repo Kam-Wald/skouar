@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import '../../styles/05-fichorama.css'
 import AppShell from '../../shared/AppShell'
 import { notify } from '../../shared/notify'
+import { CommandPalette, useCmdK, type PaletteCommand } from '../../shared/CommandPalette'
 import { uid } from '../../shared/db'
 import { apps } from '../registry'
 import CategoryModal, { DeleteCategoryModal, type CategoryDraft } from './CategoryModal'
@@ -27,6 +28,8 @@ export default function FichoramaApp() {
   const [categories, setCategories] = useState<Category[]>([])
   const [sheets, setSheets] = useState<Sheet[]>([])
   const [view, setView] = useState<View>({ kind: 'home' })
+  const [palOpen, setPalOpen] = useState(false)
+  useCmdK(true, () => setPalOpen((o) => !o))
   const [toast, setToast] = useState('')
   const [catModal, setCatModal] = useState<null | { category?: Category }>(null)
   const [delModal, setDelModal] = useState<Category | null>(null)
@@ -282,6 +285,22 @@ export default function FichoramaApp() {
     ]
   }
 
+  const paletteCommands: PaletteCommand[] = (() => {
+    const cmds: PaletteCommand[] = [
+      { id: 'home', label: 'Accueil Fichorama', icon: '🏠', run: () => setView({ kind: 'home' }) },
+      { id: 'all', label: 'Toutes les fiches', icon: '🗂', run: () => setView({ kind: 'all' }) },
+      ...categories.slice(0, 10).map((c) => ({ id: `cat-${c.id}`, label: `Catégorie « ${c.name} »`, icon: '📁', run: () => setView({ kind: 'cat', id: c.id }) })),
+      { id: 'new-cat', label: 'Nouvelle catégorie', icon: '➕', keywords: 'créer ajouter', run: () => setCatModal({}) },
+      { id: 'new-sheet', label: 'Nouvelle fiche', icon: '📄', keywords: 'créer ajouter carte', run: () => setSheetModal({ categoryId: selectedCat?.id ?? categories[0]?.id ?? '' }) },
+      { id: 'fav', label: 'Filtrer : favoris uniquement', icon: '★', run: () => { setView({ kind: 'all' }); setFavOnly(true) } },
+      { id: 'todo', label: 'Filtrer : statut « à faire »', icon: '⬜', run: () => { setView({ kind: 'all' }); setStatusF('todo') } },
+      { id: 'done', label: 'Filtrer : statut « fait »', icon: '✅', run: () => { setView({ kind: 'all' }); setStatusF('done') } }
+    ]
+    for (const s of commands.search ?? []) cmds.push({ id: `search-${s.id}`, label: s.label, icon: '🔍', run: () => s.run('') })
+    for (const b of commands.backups ?? []) cmds.push({ id: `bak-${b.id}`, label: b.label, icon: '⬇', hint: b.hint, run: b.run })
+    return cmds
+  })()
+
   return (
     <AppShell
       appId="fichorama"
@@ -411,6 +430,7 @@ export default function FichoramaApp() {
           {toast}
         </div>
       )}
+      {palOpen && <CommandPalette commands={paletteCommands} onClose={() => setPalOpen(false)} title="Commandes Fichorama" />}
     </AppShell>
   )
 }

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import '../../styles/04-unvez.css'
 import AppShell from '../../shared/AppShell'
+import { CommandPalette, useCmdK, type PaletteCommand } from '../../shared/CommandPalette'
 import { IconView } from '../../shared/IconPicker'
 import { notify } from '../../shared/notify'
 import { uid } from '../../shared/db'
@@ -24,6 +25,8 @@ type MemoPayload = Pick<Memo, 'kind' | 'expr' | 'familyId' | 'fromUnit' | 'toUni
 
 export default function UnvezApp() {
   const [view, setView] = useState<View>('conv')
+  const [palOpen, setPalOpen] = useState(false)
+  useCmdK(true, () => setPalOpen((o) => !o))
   const [folderId, setFolderId] = useState<string | null>(null)
   const [settings, setSettings] = useState<UnvezSettings | null>(null)
   const [memos, setMemos] = useState<Memo[]>([])
@@ -297,6 +300,19 @@ export default function UnvezApp() {
     ]
   }
 
+  const paletteCommands: PaletteCommand[] = (() => {
+    const cmds: PaletteCommand[] = [
+      { id: 'conv', label: 'Aller au convertisseur', icon: '🔄', run: () => setView('conv') },
+      { id: 'calc', label: 'Aller à la calculatrice', icon: '🧮', run: () => setView('calc') },
+      { id: 'memos', label: 'Aller aux mémos', icon: '📝', run: () => setView('memos') },
+      { id: 'new-folder', label: 'Nouveau dossier de mémos', icon: '➕', keywords: 'créer organiser', run: () => setFolderModal({}) },
+      { id: 'new-memo', label: 'Nouveau mémo', icon: '🗒', keywords: 'créer note calcul', run: () => setMemoModal({ payload: { kind: 'calc', expr: '', familyId: null, fromUnit: null, toUnit: null, input: '', result: '' } }) }
+    ]
+    for (const s of commands.search ?? []) cmds.push({ id: `search-${s.id}`, label: s.label, icon: '🔍', run: () => s.run('') })
+    for (const b of commands.backups ?? []) cmds.push({ id: `bak-${b.id}`, label: b.label, icon: '⬇', hint: b.hint, run: b.run })
+    return cmds
+  })()
+
   return (
     <AppShell
       appId="unvez"
@@ -364,6 +380,7 @@ export default function UnvezApp() {
           {toast}
         </div>
       )}
+      {palOpen && <CommandPalette commands={paletteCommands} onClose={() => setPalOpen(false)} title="Commandes Unvez" />}
     </AppShell>
   )
 }

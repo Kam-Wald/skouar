@@ -4,6 +4,7 @@ import AppShell, { AppSkeleton } from '../../shared/AppShell'
 import { notify } from '../../shared/notify'
 import { sendBlobToTrameflash } from '../../shared/handoff'
 import { openPhotoViewer, type ViewerItem } from '../../shared/PhotoViewer'
+import { CommandPalette, useCmdK, type PaletteCommand } from '../../shared/CommandPalette'
 import { useDismiss } from '../../shared/useDismiss'
 import { snapshotBeforeImport } from '../../shared/backup'
 import { apps } from '../registry'
@@ -605,6 +606,24 @@ export default function SkeudApp(): JSX.Element {
     help: helpSections
   }
 
+  const [palOpen, setPalOpen] = useState(false)
+  useCmdK(true, () => setPalOpen((o) => !o))
+
+  const paletteCommands: PaletteCommand[] = (() => {
+    const cmds: PaletteCommand[] = [
+      { id: 'import', label: 'Importer des images', icon: '📥', keywords: 'ajouter ouvrir fichiers', run: () => impRef.current?.click() },
+      { id: 'import-zip', label: 'Importer une bibliothèque (ZIP)', icon: '🗜', keywords: 'restaurer sauvegarde', run: () => zipRef.current?.click() },
+      { id: 'export-zip', label: 'Exporter la bibliothèque (ZIP)', icon: '⬇', run: () => void doExportZip() },
+      { id: 'batch', label: 'Traitement par lot', icon: '🧰', keywords: 'filtres masse plusieurs images', run: () => setBatchOpen(true) },
+      { id: 'montage', label: 'Montage en planche', icon: '🖼', keywords: 'assembler contact sheet', run: () => setMontageOpen(true) }
+    ]
+    if (editor) cmds.unshift({ id: 'gallery', label: 'Retour à la galerie', icon: '🏠', run: () => setEditor(null) })
+    else if (cur) cmds.unshift({ id: 'edit', label: 'Ouvrir l’image courante dans l’éditeur', icon: '✂️', run: () => openEditor(cur) })
+    for (const s of commands.search ?? []) cmds.push({ id: `search-${s.id}`, label: s.label, icon: '🔍', run: () => s.run('') })
+    for (const b of commands.backups ?? []) cmds.push({ id: `bak-${b.id}`, label: b.label, icon: '⬇', hint: b.hint, run: b.run })
+    return cmds
+  })()
+
   if (!ready) return <AppSkeleton />
 
   return (
@@ -713,6 +732,7 @@ export default function SkeudApp(): JSX.Element {
           </div>
         </div>
       )}
+      {palOpen && <CommandPalette commands={paletteCommands} onClose={() => setPalOpen(false)} title="Commandes Skeud" />}
     </AppShell>
   )
 }
