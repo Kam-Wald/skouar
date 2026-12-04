@@ -28,8 +28,13 @@ export const mediaT = db.table<MediaRow, string>('media')
 export const listProjects = (): Promise<Project[]> => projectsT.orderBy('updatedAt').reverse().toArray()
 export const getProject = (id: string): Promise<Project | undefined> => projectsT.get(id)
 export const putProject = (p: Project): Promise<string> => projectsT.put({ ...p, updatedAt: Date.now() }).then(() => p.id)
-export const delProject = (id: string): Promise<void> =>
-  mediaT.where('projectId').equals(id).delete().then(() => projectsT.delete(id))
+export const delProject = async (id: string): Promise<void> => {
+  // V2c : ne supprime les médias que si aucune variante du parent ne les utilise plus
+  const others = await projectsT.toArray()
+  const variantExists = others.some((p) => p.parentId === id)
+  if (!variantExists) await mediaT.where('projectId').equals(id).delete()
+  await projectsT.delete(id)
+}
 
 export const listMedia = (projectId: string): Promise<MediaRow[]> => mediaT.where('projectId').equals(projectId).toArray()
 export const getMedia = (id: string): Promise<MediaRow | undefined> => mediaT.get(id)

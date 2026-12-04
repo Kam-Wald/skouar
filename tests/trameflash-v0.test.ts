@@ -236,3 +236,32 @@ describe('trameflash V2b — silences', () => {
     expect(none).toBeNull()
   })
 })
+
+describe('trameflash V2c-e — variantes, zoom/flou, ducking', () => {
+  it('createVariant : mêmes médias, ids neufs, format 9:16, parentId', async () => {
+    const m = await import('../src/apps/trameflash/model')
+    let p = m.addClip(m.addAudio(m.addTitle(m.newProject('long', '16:9')), song), video)
+    const v = m.createVariant(p, 'court', '9:16')
+    expect(v.parentId).toBe(p.id)
+    expect(v.format).toBe('9:16')
+    expect(v.clips[0].mediaId).toBe(p.clips[0].mediaId) // même source, pas de duplication
+    expect(v.clips[0].id).not.toBe(p.clips[0].id)
+    // indépendance : modifier la variante ne touche pas le parent
+    const v2 = { ...v, clips: v.clips.map((c) => ({ ...c, dur: 1 })) }
+    expect(p.clips[0].dur).toBe(20)
+    expect(v2.clips[0].dur).toBe(1)
+  })
+
+  it('ducking : la musique baisse pendant une prise voice', async () => {
+    const m = await import('../src/apps/trameflash/model')
+    let p = m.newProject('x')
+    p = m.addAudio(p, song)
+    p = { ...p, audio: [{ ...p.audio[0], role: 'music', start: 0, dur: 30 }] }
+    const voice = { id: 'voix', mediaId: 's1', start: 10, dur: 5, in: 0, volume: 1, fadeIn: 0, fadeOut: 0, role: 'voice' as const }
+    p = { ...p, audio: [...p.audio, voice] }
+    expect(m.musicGainAt(p, p.audio[0], 5)).toBe(0.8)
+    expect(m.musicGainAt(p, p.audio[0], 12)).toBeCloseTo(0.8 * 0.25)
+    expect(m.musicGainAt(p, p.audio[0], 20)).toBe(0.8)
+    expect(m.duckRanges(p)).toEqual([{ start: 10, end: 15, depth: 0.75 }])
+  })
+})

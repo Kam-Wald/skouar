@@ -100,3 +100,6 @@
 .tf-silence-list li { display: flex; align-items: center; gap: 8px; border: 1px solid var(--border); border-radius: 6px; padding: 4px 7px; }
 .tf-silence-list li label { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); }
 .tf-silence-list li span { font-family: var(--font-mono); font-size: .74rem; flex: 1; }
+
+/* V2c : variantes */
+.tf-project-card.variant { margin-inline-start: 2rem; border-style: dashed; padding: .5rem .8rem; font-size: .9rem; }

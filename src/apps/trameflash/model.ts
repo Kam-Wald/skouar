@@ -49,6 +49,8 @@ export interface Clip {
   dur: number // durée affichée (s)
   fx?: ClipFx
   transitionOut?: Transition
+  crop?: { x: number; y: number; w: number; h: number } | null // zoom sur une zone (0..1 relatif)
+  blurRegion?: { x: number; y: number; w: number; h: number; px: number } | null // flou local (V2d)
 }
 
 export interface AudioItem {
@@ -60,6 +62,7 @@ export interface AudioItem {
   volume: number // 0..1
   fadeIn: number // s
   fadeOut: number // s
+  role?: 'music' | 'voice' // V2e : la voix déclenche le ducking de la musique
 }
 
 export interface TitleItem {
@@ -89,6 +92,7 @@ export interface Project {
   audio: AudioItem[]
   titles: TitleItem[]
   subtitles: Subtitle[]
+  parentId?: string | null // V2c : variante (ex. version courte 9:16) d'un montage parent
   createdAt: number
   updatedAt: number
 }
@@ -247,6 +251,36 @@ export function parseSrt(text: string): Subtitle[] {
     if (end > start && text2) subs.push({ id: uid(), start, dur: end - start, text: text2 })
   }
   return subs.sort((a, b) => a.start - b.start)
+}
+
+/** Crée une variante (version courte) : mêmes médias (pas de duplication), timeline/cadrage indépendants. */
+export function createVariant(parent: Project, name: string, format: ProjectFormat): Project {
+  return {
+    ...parent,
+    id: uid(),
+    name,
+    format,
+    parentId: parent.id,
+    clips: parent.clips.map((c) => ({ ...c, id: uid() })),
+    audio: parent.audio.map((a) => ({ ...a, id: uid() })),
+    titles: parent.titles.map((t) => ({ ...t, id: uid() })),
+    subtitles: parent.subtitles.map((t) => ({ ...t, id: uid() })),
+    createdAt: Date.now(),
+    updatedAt: Date.now()
+  }
+}
+
+/** Plages de ducking : pendant chaque item « voice », la musique baisse. */
+export function duckRanges(p: Project, depth = 0.75): { start: number; end: number; depth: number }[] {
+  const voices = p.audio.filter((a) => a.role === 'voice')
+  return voices.map((v) => ({ start: v.start, end: v.start + v.dur, depth }))
+}
+
+/** Volume effectif d'une piste musique à l'instant t (ducking inclus). */
+export const musicGainAt = (p: Project, item: AudioItem, t: number, depth = 0.75): number => {
+  if (item.role !== 'music') return item.volume
+  const duck = duckRanges(p, depth).some((r) => t >= r.start && t < r.end)
+  return duck ? item.volume * (1 - depth) : item.volume
 }
 
 export const validateProject = (raw: unknown): Project => {

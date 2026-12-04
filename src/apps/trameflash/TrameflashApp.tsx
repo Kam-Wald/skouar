@@ -4,9 +4,9 @@ import AppShell from '../../shared/AppShell'
 import { notify } from '../../shared/notify'
 import { apps } from '../registry'
 import {
-  FORMAT_SIZE, addAudio, addClip, addSubtitle, addTitle, clipAt, defaultFx, exportSrt,
-  fxToCssFilter, maxTransitionOut, moveClip, newProject, parseSrt, removeClip,
-  replaceClipMedia, splitClip, totalDuration,
+  FORMAT_SIZE, addAudio, addClip, addSubtitle, addTitle, clipAt, createVariant, defaultFx,
+  exportSrt, fxToCssFilter, maxTransitionOut, moveClip, musicGainAt, newProject, parseSrt,
+  removeClip, replaceClipMedia, splitClip, totalDuration,
   type ClipFx, type FilterName, type MediaMeta, type Project
 } from './model'
 import { delProject, getProject, listMedia, listProjects, mediaUsage, putMedia, putProject, delMedia, type MediaRow, uid } from './store'
@@ -18,6 +18,15 @@ import '../../styles/18-trameflash.css'
 
 const app = apps.find((a) => a.id === 'trameflash')!
 const ACCEPT = 'video/*,audio/*,image/*'
+
+const cropStyle = (crop?: { x: number; y: number; w: number; h: number } | null): React.CSSProperties => {
+  if (!crop || crop.w >= 0.999 && crop.h >= 0.999) return {}
+  return {
+    objectFit: 'cover',
+    transformOrigin: '0 0',
+    transform: `translate(${(-crop.x * 100) / crop.w}%, ${(-crop.y * 100) / crop.h}%) scale(${1 / crop.w}, ${1 / crop.h})`
+  }
+}
 
 const fmtTime = (s: number): string => {
   const m = Math.floor(s / 60)
@@ -92,7 +101,7 @@ export default function TrameflashApp(): JSX.Element {
     const p = await getProject(id)
     if (!p) { notify('Projet introuvable'); return }
     setProject(p)
-    setMedia(await listMedia(id))
+    setMedia(await listMedia(p.parentId ?? id))
     setPlayhead(0)
     setSelClip(null)
     setView('editor')
@@ -226,11 +235,18 @@ export default function TrameflashApp(): JSX.Element {
             value={homeQuery} onChange={(e) => setHomeQuery(e.target.value)} />
           {projects.length === 0 && <p className="tf-muted">Aucun projet pour l’instant.</p>}
           <div className="tf-project-list">
-            {projects.filter((p) => !homeQuery.trim() || p.name.toLowerCase().includes(homeQuery.trim().toLowerCase())).map((p) => (
+            {projects.filter((p) => !p.parentId).filter((p) => !homeQuery.trim() || p.name.toLowerCase().includes(homeQuery.trim().toLowerCase())).map((p) => (
               <button key={p.id} type="button" className="tf-project-card" onClick={() => void openProject(p.id)}>
                 <Film size={20} aria-hidden />
                 <span className="tf-project-name">{p.name}</span>
                 <small>{FORMAT_SIZE[p.format].label} · {p.clips.length} clip(s) · mod. {new Date(p.updatedAt).toLocaleString('fr-FR')}</small>
+                {projects.filter((v) => v.parentId === p.id).map((v) => (
+                  <button key={v.id} type="button" className="tf-project-card variant" onClick={() => void openProject(v.id)}>
+                    <Film size={16} aria-hidden />
+                    <span className="tf-project-name">{v.name}</span>
+                    <small>{FORMAT_SIZE[v.format].label} · {v.clips.length} clip(s) · variante</small>
+                  </button>
+                ))}
                 <span className="tf-project-del" role="button" tabIndex={0} aria-label={`Supprimer ${p.name}`}
                   onClick={(e) => { e.stopPropagation(); if (window.confirm(`Supprimer « ${p.name} » ?`)) void delProject(p.id).then(reload) }}>✕</span>
               </button>
@@ -263,6 +279,15 @@ export default function TrameflashApp(): JSX.Element {
             <button type="button" className="db-btn" onClick={() => setPlaying((p) => !p)} aria-label={playing ? 'Pause' : 'Lecture'}>
               {playing ? <Pause size={15} aria-hidden /> : <Play size={15} aria-hidden />}
             </button>
+            {!project.parentId && <button type="button" className="db-btn" title="Créer une version courte verticale (9:16) à partir de ce montage — mêmes médias, timeline indépendante"
+              onClick={async () => {
+                const v = createVariant(project, `${project.name} — court`, '9:16')
+                await putProject(v)
+                void reload()
+                await openProject(v.id)
+                notify('Version courte 9:16 créée')
+              }}>⇱ Version 9:16</button>}
+            {project.parentId && <button type="button" className="db-btn" onClick={() => void openProject(project.parentId!)}>Voir le montage d’origine</button>}
             <button type="button" className="db-btn" title={`Sauvegarder le projet avec ses médias (${(estimatePackageBytes(media, project) / 1048576).toFixed(1)} Mo estimés)`}
               onClick={async () => {
                 try {
@@ -321,10 +346,10 @@ export default function TrameflashApp(): JSX.Element {
                 {current && (() => {
                   const m = media.find((x) => x.id === current.mediaId)
                   if (!m) return null
-                  if (m.kind === 'video') return <video key={current.id} src={urlOf(m.id)} muted={false} playsInline style={{ filter: fxToCssFilter(current.fx) }}
+                  if (m.kind === 'video') return <video key={current.id} src={urlOf(m.id)} muted={false} playsInline style={{ filter: fxToCssFilter(current.fx), ...cropStyle(current.crop) }}
                     ref={(v) => { if (v) { const target = current.in + current.local; if (Math.abs(v.currentTime - target) > 0.3 && playing) v.currentTime = target; if (playing && v.paused) void v.play().catch(() => {}); if (!playing && !v.paused) v.pause() } }}
                     onEnded={() => setPlayhead(current.start + current.dur)} />
-                  if (m.kind === 'image') return <img key={current.id} src={urlOf(m.id)} alt="" style={{ filter: fxToCssFilter(current.fx) }} />
+                  if (m.kind === 'image') return <img key={current.id} src={urlOf(m.id)} alt="" style={{ filter: fxToCssFilter(current.fx), ...cropStyle(current.crop) }} />
                   return null
                 })()}
                 {project.subtitles.filter((t) => playhead >= t.start && playhead < t.start + t.dur).map((t) => (
@@ -339,7 +364,7 @@ export default function TrameflashApp(): JSX.Element {
                 {!current && <p className="tf-muted tf-preview-empty">Aperçu — {fmtTime(playhead)} / {fmtTime(total)}</p>}
                 {project.audio.filter((a) => playhead >= a.start && playhead < a.start + a.dur).map((a) => {
                   const m = media.find((x) => x.id === a.mediaId)
-                  return m ? <audio key={a.id} src={urlOf(m.id)} ref={(el) => { if (el) { if (playing && el.paused) { el.currentTime = a.in + (playhead - a.start); void el.play().catch(() => {}) } if (!playing && !el.paused) el.pause(); el.volume = a.volume } }} /> : null
+                  return m ? <audio key={a.id} src={urlOf(m.id)} ref={(el) => { if (el) { if (playing && el.paused) { el.currentTime = a.in + (playhead - a.start); void el.play().catch(() => {}) } if (!playing && !el.paused) el.pause(); el.volume = musicGainAt(project, a, playhead) } }} /> : null
                 })}
               </div>
               <div className="tf-timeline" aria-label="Timeline">
@@ -452,6 +477,25 @@ export default function TrameflashApp(): JSX.Element {
                         </div>
                       })()}
                     </details>
+                    <details>
+                      <summary>Zoom sur une zone / flou local</summary>
+                      {(() => {
+                        const crop = selectedClip.crop ?? { x: 0, y: 0, w: 1, h: 1 }
+                        const setCrop = (patch: Partial<typeof crop>) => void save({ ...project, clips: project.clips.map((c) => c.id === selectedClip.id ? { ...c, crop: { ...crop, ...patch } } : c) })
+                        const blur = selectedClip.blurRegion
+                        return <div className="tf-fx">
+                          <label>X<input type="range" min={0} max={0.9} step={0.01} value={crop.x} onChange={(e) => setCrop({ x: Number(e.target.value) })} aria-label="Zone X" /></label>
+                          <label>Y<input type="range" min={0} max={0.9} step={0.01} value={crop.y} onChange={(e) => setCrop({ y: Number(e.target.value) })} aria-label="Zone Y" /></label>
+                          <label>Largeur<input type="range" min={0.1} max={1} step={0.01} value={crop.w} onChange={(e) => setCrop({ w: Number(e.target.value) })} aria-label="Largeur de la zone" /></label>
+                          <label>Hauteur<input type="range" min={0.1} max={1} step={0.01} value={crop.h} onChange={(e) => setCrop({ h: Number(e.target.value) })} aria-label="Hauteur de la zone" /></label>
+                          <div className="tf-fx-actions">
+                            <button type="button" className="db-btn" onClick={() => void save({ ...project, clips: project.clips.map((c) => c.id === selectedClip.id ? { ...c, crop: null, blurRegion: null } : c) })}>Tout le cadre</button>
+                            <button type="button" className="db-btn" onClick={() => void save({ ...project, clips: project.clips.map((c) => c.id === selectedClip.id ? { ...c, blurRegion: blur ? null : { ...crop, px: 12 } } : c) })}>{blur ? 'Retirer le flou' : 'Flou sur la zone'}</button>
+                          </div>
+                          {blur && <label>Taille du flou<input type="range" min={4} max={40} step={2} value={blur.px} onChange={(e) => void save({ ...project, clips: project.clips.map((c) => c.id === selectedClip.id ? { ...c, blurRegion: { ...blur, px: Number(e.target.value) } } : c) })} aria-label="Taille du flou" /></label>}
+                        </div>
+                      })()}
+                    </details>
                     <details open>
                       <summary>Transition en sortie</summary>
                       {(() => {
@@ -514,6 +558,12 @@ export default function TrameflashApp(): JSX.Element {
                   {project.audio.map((a) => (
                     <div key={a.id} className="tf-title-edit">
                       <strong>{media.find((x) => x.id === a.mediaId)?.name}</strong>
+                      <label>Rôle
+                        <select value={a.role ?? 'music'} onChange={(e) => void save({ ...project, audio: project.audio.map((x) => x.id === a.id ? { ...x, role: e.target.value as 'music' | 'voice' } : x) })}>
+                          <option value="music">Musique (baisse sous la voix)</option>
+                          <option value="voice">Voix (déclenche le ducking)</option>
+                        </select>
+                      </label>
                       <label>Volume<input type="range" min={0} max={1} step={0.05} value={a.volume} onChange={(e) => void save({ ...project, audio: project.audio.map((x) => x.id === a.id ? { ...x, volume: Number(e.target.value) } : x) })} aria-label="Volume" /></label>
                       <label>Fondu in (s)<input type="number" min={0} step={0.1} value={a.fadeIn} onChange={(e) => void save({ ...project, audio: project.audio.map((x) => x.id === a.id ? { ...x, fadeIn: Number(e.target.value) } : x) })} /></label>
                       <label>Fondu out (s)<input type="number" min={0} step={0.1} value={a.fadeOut} onChange={(e) => void save({ ...project, audio: project.audio.map((x) => x.id === a.id ? { ...x, fadeOut: Number(e.target.value) } : x) })} /></label>
