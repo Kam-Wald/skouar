@@ -174,7 +174,7 @@ describe('Marge S10b — PNG, numérotation, comparaison (smoke jsdom)', () => {
 
       // page courante (1) → a-p1.png
       await React.act(async () => {
-        ;(div.querySelector('.cmdbar button[aria-label="Exporter"]') as HTMLButtonElement).click()
+        ;(div.querySelector('.marge-reader-toolbar .content-export-trigger') as HTMLButtonElement).click()
       })
       await React.act(async () => { btnByText(div, 'Exporter la page 1 en PNG').click() })
       await until(React, () => downloads.includes('a-p1.png'))
@@ -184,7 +184,7 @@ describe('Marge S10b — PNG, numérotation, comparaison (smoke jsdom)', () => {
         setVal(div.querySelector('.marge-page-in') as HTMLInputElement, '2')
       })
       await React.act(async () => {
-        ;(div.querySelector('.cmdbar button[aria-label="Exporter"]') as HTMLButtonElement).click()
+        ;(div.querySelector('.marge-reader-toolbar .content-export-trigger') as HTMLButtonElement).click()
       })
       await React.act(async () => { btnByText(div, 'Exporter la page 2 en PNG').click() })
       await until(React, () => downloads.includes('a-p2.png'))

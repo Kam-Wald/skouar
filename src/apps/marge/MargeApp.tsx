@@ -12,8 +12,8 @@ import PagesManager from './PagesManager'
 import type { PageOpResult } from './pages'
 import { loadDoc } from './pdf'
 import { useDocViewer } from './viewer'
-import { ab, filterDocs, safeName, sortDocs, type SortMode } from './logic'
-import { dispatchCmd, type AppCommands, type CmdExportAction, type CmdSearchScope } from '../../shared/cmdbar'
+import { ab, filterDocs, sortDocs, type SortMode } from './logic'
+import { type AppCommands, type CmdSearchScope } from '../../shared/cmdbar'
 import {
   addDoc,
   addFolder,
@@ -267,9 +267,6 @@ export default function MargeApp() {
     if (e.dataTransfer?.files?.length) void importFiles(Array.from(e.dataTransfer.files))
   }
 
-  // Commandes réelles de la barre commune (lot 4) : recherche (lecteur ou bibliothèque)
-  // pilotée directement ici ; les exports du PDF ouvert sont exécutés dans DocWorkspace
-  // via le bus skouar:cmd:marge pour réutiliser ses fonctions existantes.
   const commands: AppCommands = (() => {
     const search: CmdSearchScope[] = []
     if (view === 'view' && cur) {
@@ -282,21 +279,8 @@ export default function MargeApp() {
     } else if (view === 'lib') {
       search.push({ id: 'lib', label: 'Dans la bibliothèque (noms des PDF)', placeholder: 'Rechercher un document…', run: (q) => setQuery(q) })
     }
-    const exports: CmdExportAction[] = []
-    if (view === 'view' && cur) {
-      const base = safeName(cur.title.replace(/\.pdf$/i, ''))
-      exports.push(
-        { id: 'flat', label: `Exporter ce PDF annoté — « ${cur.title} »`, hint: `${base}-annote.pdf`, run: () => dispatchCmd('marge', { type: 'export', kind: 'flat' }) },
-        { id: 'png', label: `Exporter la page ${v.page} en PNG`, hint: `${base}-p${v.page}.png`, run: () => dispatchCmd('marge', { type: 'export', kind: 'png' }) },
-        { id: 'reading', label: 'Exporter la fiche de lecture (Markdown)', hint: `${base}-fiche-de-lecture.md`, run: () => dispatchCmd('marge', { type: 'export', kind: 'reading' }) },
-        { id: 'json', label: 'Exporter les annotations + notes (JSON)', hint: `${base}-annotations.json`, run: () => dispatchCmd('marge', { type: 'export', kind: 'json' }) },
-        { id: 'orig', label: 'Télécharger le PDF original', hint: `${safeName(cur.title)}.pdf`, run: () => dispatchCmd('marge', { type: 'export', kind: 'orig' }) }
-      )
-    }
     return {
       search,
-      exports,
-      backups: [],
       help: [
         {
           title: 'Lecteur PDF',

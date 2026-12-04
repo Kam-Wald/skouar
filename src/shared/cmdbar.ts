@@ -15,14 +15,7 @@ export interface CmdExportAction {
   /** libellé précis de ce qui sera exporté, ex. « Exporter ce PDF annoté — titre-annote.pdf » */
   label: string
   hint?: string
-  run: () => void
-}
-
-export interface CmdBackupAction {
-  id: string
-  label: string
-  hint?: string
-  run: () => void
+  run: () => void | Promise<void>
 }
 
 export interface CmdHelpSection {
@@ -32,9 +25,9 @@ export interface CmdHelpSection {
 
 export interface AppCommands {
   search?: CmdSearchScope[]
-  exports?: CmdExportAction[]
-  /** sauvegardes propres à l'app, destinées à être restaurées (la suite entière reste dans ⚙️ Réglages) */
-  backups?: CmdBackupAction[]
+  contentExports?: CmdExportAction[]
+  /** Formats de sauvegarde historiques propres à l’application. */
+  backups?: CmdExportAction[]
   help?: CmdHelpSection[]
 }
 

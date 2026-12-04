@@ -601,10 +601,6 @@ export default function SkeudApp(): JSX.Element {
     search: [
       { id: 'lib', label: 'Dans la bibliothèque (par nom)', placeholder: 'Nom d’image…', run: (q) => setQuery(q) }
     ],
-    exports:
-      sel.size >= 2
-        ? [{ id: 'lot', label: `Exporter le lot sélectionné (${sel.size} images, ZIP)`, hint: batchZipName(sel.size), run: () => void doBatch() }]
-        : [],
     backups: [{ id: 'zip', label: 'Exporter la bibliothèque (ZIP restaurable)', hint: 'skeud-bibliothèque-*.zip', run: () => void doExportZip() }],
     help: helpSections
   }

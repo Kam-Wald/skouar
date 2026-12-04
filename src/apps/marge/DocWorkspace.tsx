@@ -6,7 +6,7 @@ import { snapshotBeforeImport } from '../../shared/backup'
 import { COLORS, iconOf, SIGN_SIZES, STAMPS, TEXT_SIZES, TOOLS } from './annot'
 import { flattenAnnotated } from './flatten'
 import { ab, downloadBlob, safeName } from './logic'
-import { onCmd } from '../../shared/cmdbar'
+import ContentExportMenu from '../../shared/ContentExportMenu'
 import { pageToPngBlob } from './pdf'
 import OcrPanel from './OcrPanel'
 import { replaceAnnots, restoreAnnots, type MargeAnnot, type MargeDoc } from './store'
@@ -79,18 +79,6 @@ export default function DocWorkspace({ doc, v, children, viewportRef, onSaveForm
     downloadBlob(new Blob([ab(bytes)], { type: 'application/pdf' }), `${safeName(doc.title.replace(/\.pdf$/i, ''))}-annote.pdf`)
   }
 
-  // Barre commune (lot 4) : les exports du PDF ouvert passent par skouar:cmd:marge
-  useEffect(() => {
-    return onCmd<{ type: string; kind?: string }>('marge', (d) => {
-      if (!d || d.type !== 'export') return
-      if (d.kind === 'flat') void exportFlat()
-      else if (d.kind === 'png') void exportPng()
-      else if (d.kind === 'reading') void exportReading()
-      else if (d.kind === 'json') exportJson()
-      else if (d.kind === 'orig') downloadBlob(doc.data, `${safeName(doc.title)}.pdf`)
-    })
-  })
-
   const onJsonFile = async (e: ReactChangeEvent<HTMLInputElement>): Promise<void> => {
     const f = e.target.files?.[0]
     e.target.value = ''
@@ -127,6 +115,13 @@ export default function DocWorkspace({ doc, v, children, viewportRef, onSaveForm
       <div className="marge-reader-toolbar" aria-label="Commandes du document">
         <strong className="marge-reader-title" title={doc.title}>{doc.title}</strong>
         <button type="button" className="db-btn" title="Gérer les pages" onClick={onOpenPages}>Organiser les pages</button>
+        <ContentExportMenu actions={[
+          { id: 'png', label: `Exporter la page ${v.page} en PNG`, run: exportPng },
+          { id: 'original', label: 'Télécharger le PDF original', run: () => downloadBlob(doc.data, `${safeName(doc.title.replace(/\.pdf$/i, ''))}.pdf`) },
+          { id: 'pdf', label: 'Exporter ce PDF annoté', run: exportFlat },
+          { id: 'notes', label: 'Exporter les annotations + notes (JSON)', run: exportJson },
+          { id: 'reading', label: 'Exporter la fiche de lecture (Markdown)', run: exportReading }
+        ]} />
         <button type="button" className="db-btn" data-pop="margesearch" aria-expanded={v.searchOpen} aria-label="Rechercher dans le PDF" title="Rechercher dans le PDF" onClick={() => v.searchOpen ? v.closeSearch() : v.setSearchOpen(true)}><Search size={16} aria-hidden /></button>
         <div className="marge-reader-group" aria-label="Zoom">
           <button type="button" className="db-btn" aria-label="Zoom arrière" onClick={() => v.zoomTo(v.scale / 1.2)}>−</button>

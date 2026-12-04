@@ -1,17 +1,16 @@
 import { Settings as SettingsIcon } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState, lazy, Suspense, type ReactNode, type RefObject } from 'react'
-import { exportBackup, listSnapshots, planRestore, planRestoreSnapshot, executeRestore, snapshotBeforeImport, SNAPSHOT_PREFIX, type RestorePlan, type SnapshotInfo } from './backup'
+import { APP_SETTINGS_KEY, downloadBackup, listSnapshots, planRestore, planRestoreSnapshot, executeRestore, snapshotBeforeImport, SNAPSHOT_PREFIX, type RestorePlan, type SnapshotInfo } from './backup'
 import { APP_DB_MAP, deleteDatabaseSafe } from './db'
 import { notify } from './notify'
 import { useDismiss } from './useDismiss'
 import { applyTheme, getTheme, type ThemeChoice } from './ThemeButton'
-import { stampLastBackup } from './diagnostic/model'
 import { apps } from '../apps/registry'
 
 const DiagnosticPanel = lazy(() => import('./diagnostic/DiagnosticPanel'))
 
 export const SETTINGS_EVENT = 'skouar:settings'
-const KEY = 'skouar:settings'
+const KEY = APP_SETTINGS_KEY
 
 export type AppSettings = Record<string, unknown>
 
@@ -279,13 +278,7 @@ export function SettingsDialog({ appId, appName, panel, docked = false, onClose,
 
   const doExport = async (): Promise<void> => {
     try {
-      const zip = await exportBackup()
-      const a = document.createElement('a')
-      a.href = URL.createObjectURL(zip)
-      a.download = `skouar-sauvegarde-${new Date().toISOString().slice(0, 10)}.zip`
-      a.click()
-      setTimeout(() => URL.revokeObjectURL(a.href), 4000)
-      stampLastBackup()
+      await downloadBackup()
       notify('Sauvegarde exportée 📦')
     } catch {
       notify('Export impossible')

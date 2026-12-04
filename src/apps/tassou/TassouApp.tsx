@@ -324,6 +324,21 @@ export default function TassouApp() {
     notify('ZIP des résultats téléchargé')
   }
 
+  const downloadBatch = async (): Promise<void> => {
+    const { blobToU8 } = await import('../../shared/zip')
+    const results = queue.filter((it) => it.status === 'done').flatMap((it, i) =>
+      (it.result?.results ?? []).map((file, j) => ({ file, name: `${i + 1}-${j + 1}-${file.name}` }))
+    )
+    if (!results.length) return
+    const entries = await Promise.all(results.map(async ({ file, name }) => ({ name, data: await blobToU8(file.blob) })))
+    const blob = await zipFiles(entries)
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(blob)
+    a.download = 'tassou-resultats.zip'
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000)
+  }
+
   const openComparator = (it: QueueItem): void => {
     if (!it.result?.results.length) return
     setComparator({ beforeUrl: URL.createObjectURL(it.file), item: it })
@@ -434,13 +449,9 @@ export default function TassouApp() {
       { id: 'queue', label: 'Dans la file Tassou', placeholder: 'Nom ou format…', run: (s) => dispatchCmd('tassou', { type: 'search', scope: 'queue', q: s }) },
       { id: 'history', label: "Dans l'historique Tassou", placeholder: 'Nom ou format…', run: (s) => dispatchCmd('tassou', { type: 'search', scope: 'history', q: s }) }
     ],
-    exports: [
-      {
-        id: 'results',
-        label: queue.some((it) => it.status === 'done') ? 'Exporter les résultats disponibles (ZIP)' : 'Aucun résultat à exporter pour l’instant',
-        run: () => notify(queue.some((it) => it.status === 'done') ? 'Export ZIP des résultats — lot 4' : 'Termine une conversion pour exporter ses résultats')
-      }
-    ],
+    contentExports: queue.some((it) => it.status === 'done' && it.result?.results.length)
+      ? [{ id: 'results', label: 'Exporter les résultats disponibles (ZIP)', run: downloadBatch }]
+      : [],
     backups: settings
       ? [
           {

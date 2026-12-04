@@ -32,6 +32,7 @@ if (typeof Blob !== 'undefined' && !(Blob.prototype as unknown as { stream?: unk
 import { zipFiles, unzipFiles, entryText } from '../src/shared/zip'
 import {
   exportBackup,
+  exportAppBackup,
   importBackup,
   planRestore,
   executeRestore,
@@ -182,6 +183,33 @@ afterEach(async () => {
   const dbs = await indexedDB.databases()
   for (const d of dbs) if (d.name) await dropDb(d.name)
   localStorage.clear()
+})
+
+it('restaure une sauvegarde Marge sans écraser les autres applications ni les réglages communs', async () => {
+  await mkDb('skouar-marge', 1, { docs: 'id' }, { docs: [['d1', { id: 'd1', title: 'contrat' }]] })
+  await mkDb('skouar-skeud', 1, { images: 'id' }, { images: [['i1', { id: 'i1', name: 'photo.png' }]] })
+  localStorage.setItem('skouar:marge:color', 'yellow')
+  localStorage.setItem('skouar:settings', JSON.stringify({ apps: { marge: { zoom: 2 }, skeud: { zoom: 3 } } }))
+  localStorage.setItem('skouar:sidebarW', '300')
+
+  const zip = await exportAppBackup('marge')
+  const parsed = await parseBackup(zip)
+  expect(parsed.manifest).toMatchObject({ kind: 'app', appId: 'marge', settingsComplete: false })
+  expect(Object.keys(parsed.idb)).toEqual(['skouar-marge'])
+  expect(JSON.parse(parsed.localStorage['skouar:settings'])).toEqual({ apps: { marge: { zoom: 2 } } })
+  expect(parsed.localStorage['skouar:sidebarW']).toBeUndefined()
+
+  await dropDb('skouar-marge')
+  localStorage.setItem('skouar:settings', JSON.stringify({ apps: { marge: { zoom: 1 }, skeud: { zoom: 4 } } }))
+  localStorage.setItem('skouar:sidebarW', '255')
+  const plan = await planRestore(zip)
+  expect(plan.settings.remove).toEqual([])
+  await executeRestore(plan)
+  expect(localStorage.getItem('skouar:sidebarW')).toBe('255')
+  expect(localStorage.getItem('skouar:marge:color')).toBe('yellow')
+  expect(JSON.parse(localStorage.getItem('skouar:settings')!)).toEqual({ apps: { marge: { zoom: 2 }, skeud: { zoom: 4 } } })
+  expect(await readAll('skouar-marge', 'docs')).toEqual([{ id: 'd1', title: 'contrat' }])
+  expect(await readAll('skouar-skeud', 'images')).toEqual([{ id: 'i1', name: 'photo.png' }])
 })
 
 describe('Lot 1 — binaires préservés (Skeud Uint8Array, Marge ArrayBuffer, Racine Blob)', () => {

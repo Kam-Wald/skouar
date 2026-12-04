@@ -1108,7 +1108,6 @@ export default function KodApp() {
       onOpenFile={onOpenFile}
       onImportFiles={(files) => void onImportFiles(files)}
       gitDirty={gitDirty}
-      onExportZip={() => void onExportZip()}
       onImportZip={(files) => void onImportZip(files)}
       onCompareFiles={onCompareFiles}
     />
@@ -1140,7 +1139,7 @@ export default function KodApp() {
           { id: 'project', label: `Dans tout le projet « ${pname} »`, placeholder: 'Rechercher dans tous les fichiers…', run: (q: string) => setOverlay((o) => (o?.kind === 'gfind' ? { ...o, q } : { kind: 'gfind', q })) }
         ]
       : [],
-    backups: projectId
+    contentExports: projectId
       ? [{ id: 'zip', label: `Exporter le projet « ${pname} » (ZIP restaurable)`, hint: `${safeFileName(pname)}.zip`, run: () => void onExportZip() }]
       : [],
     help: [

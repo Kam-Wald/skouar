@@ -1015,13 +1015,9 @@ export default function TaolApp(): JSX.Element {
             { id: 'classeur', label: `Dans tout le classeur « ${wb.name} »`, placeholder: 'Rechercher dans tout le classeur…', run: (q) => runSearch(q, 'classeur', false, search?.rep ?? '') }
           ]
         : [],
-    exports: [
-      ...(sheet ? [{ id: 'csv', label: `Exporter la feuille « ${sheet.name} » en CSV`, hint: `fichier ${sheet.name}.csv`, run: () => onExportCsv() }] : []),
+    contentExports: [
       ...(wb ? [{ id: 'pdf', label: `Imprimer / exporter « ${wb.name} » en PDF`, hint: "via la boîte d’impression du navigateur", run: () => setPrintOpen(true) }] : [])
     ],
-    backups: wb
-      ? [{ id: 'wb-json', label: `Exporter le classeur « ${wb.name} » (JSON restaurable)`, hint: `fichier ${wb.name}.json`, run: () => exportWb(wb) }]
-      : [],
     help: [
       {
         title: 'Grille',

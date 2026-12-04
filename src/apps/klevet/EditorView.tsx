@@ -441,9 +441,6 @@ export default function EditorView({ project, sources, sourceRows, markers, read
         <button type="button" className="kl-btn" onClick={fit}>
           Ajuster à la piste
         </button>
-        <button type="button" className="kl-btn" onClick={() => setExportOpen(true)}>
-          ⬇ Exporter
-        </button>
       </div>
       {preview && (
         <div className="kl-selbar">

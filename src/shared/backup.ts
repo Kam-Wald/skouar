@@ -1,15 +1,20 @@
 import { zipFiles, unzipFiles, entryText, blobToU8 } from './zip'
 import { APP_DB_MAP, closeAllDbs, deleteDatabaseSafe, isDeletePending, schemaOf, type IndexSpecDump } from './db'
+import { stampLastBackup } from './diagnostic/model'
 import { appStoreLoader } from '../apps/registry'
 
 export const BACKUP_FORMAT = 'skouar-backup'
 export const BACKUP_VERSION = 3
+const SCOPED_BACKUP_VERSION = 4
 export const SNAPSHOT_PREFIX = 'skouar:preImport:'
 export const JOURNAL_PREFIX = 'skouar:restoreJournal:'
 export const SNAPSHOT_LS_MAX_CHARS = 3_500_000
 export const SNAPSHOT_KEEP = 5
 
 const LS_PREFIX = 'skouar:'
+export const APP_SETTINGS_KEY = 'skouar:settings'
+
+const appBackupKey = (appId: string, key: string): boolean => key.startsWith(`skouar:${appId}:`)
 
 export const isRecoveryKey = (k: string): boolean => k.startsWith(SNAPSHOT_PREFIX) || k.startsWith(JOURNAL_PREFIX)
 
@@ -43,7 +48,8 @@ export interface BackupManifest {
   format: string
   version: number
   createdAt: number
-  kind: 'global' | 'pre-import' | 'legacy'
+  kind: 'global' | 'pre-import' | 'legacy' | 'app'
+  appId?: string
   settingsComplete: boolean
 }
 
@@ -168,17 +174,31 @@ const deserializeValueAsync = async (v: unknown, legacy: boolean): Promise<unkno
   return v
 }
 
-export async function dumpAll(): Promise<{ localStorage: Record<string, string>; idb: Record<string, DbDump> }> {
+function storedApps(raw: string | null): Record<string, unknown> {
+  try {
+    const apps: unknown = JSON.parse(raw ?? '{}')?.apps
+    if (apps && typeof apps === 'object' && !Array.isArray(apps)) return apps as Record<string, unknown>
+  } catch {
+    return {}
+  }
+  return {}
+}
+
+export async function dumpAll(appId?: string): Promise<{ localStorage: Record<string, string>; idb: Record<string, DbDump> }> {
   const ls: Record<string, string> = {}
   for (let i = 0; i < localStorage.length; i++) {
     const k = localStorage.key(i)
-    if (k && isBackupKey(k)) ls[k] = localStorage.getItem(k) ?? ''
+    if (k && isBackupKey(k) && (!appId || appBackupKey(appId, k))) ls[k] = localStorage.getItem(k) ?? ''
+  }
+  if (appId) {
+    const apps = storedApps(localStorage.getItem(APP_SETTINGS_KEY))
+    if (Object.hasOwn(apps, appId)) ls[APP_SETTINGS_KEY] = JSON.stringify({ apps: { [appId]: apps[appId] } })
   }
   const idb: Record<string, DbDump> = {}
   if (!('indexedDB' in window)) return { localStorage: ls, idb }
   const metas = await indexedDB.databases()
   for (const meta of metas) {
-    if (!meta.name) continue
+    if (!meta.name || (appId && meta.name !== APP_DB_MAP[appId])) continue
     const db = await new Promise<IDBDatabase>((res, rej) => {
       const r = indexedDB.open(meta.name!)
       r.onsuccess = () => res(r.result)
@@ -216,8 +236,8 @@ export async function dumpAll(): Promise<{ localStorage: Record<string, string>;
   return { localStorage: ls, idb }
 }
 
-async function buildBackupZip(data: { localStorage: Record<string, string>; idb: Record<string, DbDump> }, kind: 'global' | 'pre-import'): Promise<Blob> {
-  const manifest: BackupManifest = { format: BACKUP_FORMAT, version: BACKUP_VERSION, createdAt: Date.now(), kind, settingsComplete: true }
+async function buildBackupZip(data: { localStorage: Record<string, string>; idb: Record<string, DbDump> }, kind: 'global' | 'pre-import' | 'app', appId?: string): Promise<Blob> {
+  const manifest: BackupManifest = { format: BACKUP_FORMAT, version: kind === 'app' ? SCOPED_BACKUP_VERSION : BACKUP_VERSION, createdAt: Date.now(), kind, appId, settingsComplete: kind !== 'app' }
   return zipFiles([
     { name: 'manifest.json', data: JSON.stringify(manifest) },
     { name: 'localStorage.json', data: JSON.stringify(data.localStorage) },
@@ -236,6 +256,18 @@ const downloadZip = (zip: Blob, filename: string): void => {
   a.download = filename
   a.click()
   setTimeout(() => URL.revokeObjectURL(a.href), 5000)
+}
+
+export async function exportAppBackup(appId: string): Promise<Blob> {
+  if (!Object.hasOwn(APP_DB_MAP, appId)) throw new BackupError('Application inconnue')
+  return buildBackupZip(await dumpAll(appId), 'app', appId)
+}
+
+export async function downloadBackup(appId?: string): Promise<void> {
+  const zip = appId ? await exportAppBackup(appId) : await exportBackup()
+  const date = new Date().toISOString().slice(0, 10)
+  downloadZip(zip, `skouar${appId ? `-${appId}` : ''}-sauvegarde-${date}.zip`)
+  if (!appId) stampLastBackup()
 }
 
 export interface SnapshotInfo {
@@ -349,8 +381,14 @@ export async function parseBackup(zip: Blob): Promise<ParsedBackup> {
       )
     }
     const version = Number(m.version ?? 1)
-    if (version > BACKUP_VERSION) throw new BackupError(`version d'archive non supportée (${version} > ${BACKUP_VERSION})`)
+    if (version > SCOPED_BACKUP_VERSION) throw new BackupError(`version d'archive non supportée (${version} > ${SCOPED_BACKUP_VERSION})`)
     manifest = { format: BACKUP_FORMAT, version, createdAt: Number(m.createdAt ?? 0), kind: (m.kind as BackupManifest['kind']) ?? 'global', settingsComplete: m.settingsComplete === true }
+    if (manifest.kind === 'app') {
+      if (version !== SCOPED_BACKUP_VERSION || typeof m.appId !== 'string' || !Object.hasOwn(APP_DB_MAP, m.appId) || manifest.settingsComplete) {
+        throw new BackupError('Périmètre de sauvegarde d’application invalide')
+      }
+      manifest.appId = m.appId
+    }
     if (version === 1) legacy = true
   } else if (!lsEntry || !idbEntry) {
     throw new BackupError('archive incomplète : localStorage.json ou idb.json absent')
@@ -374,6 +412,18 @@ export async function parseBackup(zip: Blob): Promise<ParsedBackup> {
     if (typeof v === 'string' && isBackupKey(k)) localStorage[k] = v
   }
   const idb = normalizeIdb(idbRaw, legacy, warnings)
+  if (manifest.appId) {
+    const appId = manifest.appId
+    if (Object.keys(idb).some((name) => name !== APP_DB_MAP[appId]) ||
+        Object.keys(localStorage).some((key) => key !== APP_SETTINGS_KEY && !appBackupKey(appId, key))) {
+      throw new BackupError('La sauvegarde contient des données hors du périmètre de l’application')
+    }
+    const settings = localStorage[APP_SETTINGS_KEY]
+    if (settings !== undefined) {
+      const apps = storedApps(settings)
+      if (Object.keys(apps).length !== 1 || !Object.hasOwn(apps, appId)) throw new BackupError('Réglages d’application invalides')
+    }
+  }
   return { manifest, localStorage, idb, warnings }
 }
 
@@ -457,9 +507,18 @@ export async function planRestoreSnapshot(key: string): Promise<RestorePlan> {
   return planRestore(blob)
 }
 
+const settingsWrites = (parsed: ParsedBackup): Record<string, string> => {
+  const appId = parsed.manifest.appId
+  const settings = parsed.localStorage[APP_SETTINGS_KEY]
+  if (!appId || settings === undefined) return parsed.localStorage
+  const appSettings = storedApps(settings)[appId]
+  const current = storedApps(localStorage.getItem(APP_SETTINGS_KEY))
+  return { ...parsed.localStorage, [APP_SETTINGS_KEY]: JSON.stringify({ apps: { ...current, [appId]: appSettings } }) }
+}
+
 const planSettingsOf = (parsed: ParsedBackup): SettingsPlan => {
   const cur = currentBackupKeys()
-  const arch = parsed.localStorage
+  const arch = settingsWrites(parsed)
   const add: string[] = []
   const modify: string[] = []
   const remove: string[] = []
@@ -514,9 +573,10 @@ export async function executeRestore(plan: RestorePlan, opts: { deleteTimeoutMs?
   const errors: string[] = []
   const sp = plan.settings
   try {
+    const values = settingsWrites(plan.parsed)
     for (const k of sp.remove) localStorage.removeItem(k)
-    for (const k of sp.add) localStorage.setItem(k, plan.parsed.localStorage[k])
-    for (const k of sp.modify) localStorage.setItem(k, plan.parsed.localStorage[k])
+    for (const k of sp.add) localStorage.setItem(k, values[k])
+    for (const k of sp.modify) localStorage.setItem(k, values[k])
   } catch (e) {
     errors.push(errMsg(e))
   }

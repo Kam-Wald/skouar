@@ -980,3 +980,6 @@
 @media (min-width: 741px) {
   .marge-reader-palette .marge-sign-pop { inset-block-start: min(105px, 16dvh); }
 }
+
+.marge-reader-toolbar .content-export { position: static; }
+.marge-reader-toolbar .content-export-panel { inset-inline-end: 6px; }

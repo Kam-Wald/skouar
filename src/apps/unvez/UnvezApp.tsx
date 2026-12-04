@@ -253,7 +253,6 @@ export default function UnvezApp() {
         : view === 'memos'
           ? [{ id: 'memos', label: `Dans les mémos affichés${folderId ? ' (ce dossier)' : ''}`, placeholder: 'Rechercher (nom, note, valeur)…', run: (q) => dispatchCmd('unvez', { type: 'search', view: 'memos', q }) }]
           : [],
-    exports: [],
     backups: settings
       ? [
           {

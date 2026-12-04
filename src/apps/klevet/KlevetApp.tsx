@@ -258,14 +258,13 @@ export default function KlevetApp() {
 
   const commands: AppCommands = {
     search: [{ id: 'projects', label: 'Dans les projets Klevet', placeholder: 'Nom de projet…', run: (s) => dispatchCmd('klevet', { type: 'search', q: s }) }],
-    exports: open
+    contentExports: view === 'editor' && open
       ? [
           { id: 'panel', label: `Ouvrir les exports de « ${open.project.name} »`, hint: 'WAV, MP3, extraits marqueurs (ZIP)', run: () => dispatchCmd('klevet', { type: 'open-export' }) },
           { id: 'pkg', label: `Exporter le projet éditable (.klevet.zip)`, hint: 'manifeste versionné + sources', run: () => dispatchCmd('klevet', { type: 'export-package' }) },
           { id: 'wav', label: `Exporter la source « ${open.project.name} » en WAV`, hint: 'fichier d’origine, PCM 16 bits', run: exportWav }
         ]
-      : [{ id: 'none', label: 'Aucun audio à exporter pour l’instant', run: () => notify('Ouvre un projet ou enregistre une prise pour exporter') }],
-    backups: [],
+      : [],
     help: [
       {
         title: 'Klevet',

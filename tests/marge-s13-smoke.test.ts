@@ -149,7 +149,7 @@ describe('Marge S13 — export/import (smoke jsdom)', () => {
       await until(React, () => div.querySelectorAll('.marge-page').length === 5)
       await until(React, () => div.querySelectorAll('.marge-annot-row').length === 3)
       const openExport = async () => {
-        await React.act(async () => { div.querySelector<HTMLButtonElement>('.cmdbar button[aria-label="Exporter"]')!.click() })
+        await React.act(async () => { div.querySelector<HTMLButtonElement>('.marge-reader-toolbar .content-export-trigger')!.click() })
       }
       const { listAnnots } = await import('../src/apps/marge/store')
 
