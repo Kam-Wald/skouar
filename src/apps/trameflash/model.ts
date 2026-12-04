@@ -51,6 +51,7 @@ export interface Clip {
   transitionOut?: Transition
   crop?: { x: number; y: number; w: number; h: number } | null // zoom sur une zone (0..1 relatif)
   blurRegion?: { x: number; y: number; w: number; h: number; px: number } | null // flou local (V2d)
+  speed?: number // V3b : 0.5 | 1 | 2 — le contenu avance plus vite, la durée du clip inchangée
 }
 
 export interface AudioItem {
@@ -282,6 +283,22 @@ export const musicGainAt = (p: Project, item: AudioItem, t: number, depth = 0.75
   const duck = duckRanges(p, depth).some((r) => t >= r.start && t < r.end)
   return duck ? item.volume * (1 - depth) : item.volume
 }
+
+/** Style de titre réutilisable (V3b), stocké en kv. */
+export interface TitleStyle {
+  id: string
+  name: string
+  size: number
+  color: string
+  bg: string | null
+  x: number
+  y: number
+}
+
+export const SPEEDS = [0.5, 1, 2] as const
+
+/** Position dans la source pour un clip à l'instant local (vitesse incluse). */
+export const sourcePos = (c: Clip, local: number): number => c.in + local * (c.speed ?? 1)
 
 export const validateProject = (raw: unknown): Project => {
   if (!raw || typeof raw !== 'object') throw new Error('Projet illisible')

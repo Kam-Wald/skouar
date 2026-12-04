@@ -57,3 +57,9 @@ thèmes jour/nuit ; tactile. Résultats consignés dans la PR du lot.
 **V3a réalisé** : passerelles « Envoyer vers Trameflash 🎬 » — `src/shared/handoff.ts` (boîte de réception localStorage, dataURL avec garde-fou ~2,2 Mo, repli téléchargement pour les gros fichiers) ; boutons dans **Tres** (croquis SVG), **Skeud** (par image) et **Klevet** (export WAV) ; **boîte de réception** en accueil Trameflash qui importe le média dans le projet « Reçus de Skouar » et l'ouvre.
 
 **V3b/V3c en cours** : styles de titres réutilisables, vitesse (ralenti/accéléré), arrêt sur image ; évaluation transcription locale.
+
+**V3b réalisé** : styles de titres réutilisables (kv `tf:titleStyles`, « Enregistrer comme style » / « Appliquer un style » dans l'inspecteur), **vitesse par clip** (×0,5 / ×1 / ×2 via `sourcePos` au rendu et `playbackRate` en aperçu — le son de la vidéo source n'étant pas ré-échantillonné, la hauteur de la voix change en accéléré : documenté), **arrêt sur image** (capture de la frame à la tête de lecture → image PNG en bibliothèque + clip ajouté).
+
+**V3c — transcription locale : évaluée et non retenue en l'état.** Un modèle de speech-to-text local (type whisper.wasm) représente plusieurs dizaines à plus de 100 Mo et un temps de calcul conséquent sur mobile ; incompatible avec la cible « léger, hors ligne, rapide » de Skouar. Les sous-titres restent manuels ou importés (.srt, V2a). Réévaluation possible si un modèle < 20 Mo de qualité suffisante est identifié.
+
+**Limitation connue documentée** : le rendu V0/V1 n'inclut pas le son des vidéos sources (seules les pistes audio dédiées sont mixées) — à traiter en priorité si le montage avec son d'origine est demandé.

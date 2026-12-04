@@ -1,5 +1,5 @@
 // Moteur de rendu/export Trameflash V0 — 100 % local : canvas 2D + WebAudio + MediaRecorder.
-import { FORMAT_SIZE, clipAt, fxToCssFilter, musicGainAt, totalDuration, type Clip, type MediaMeta, type Project } from './model'
+import { FORMAT_SIZE, clipAt, fxToCssFilter, musicGainAt, sourcePos, totalDuration, type Clip, type MediaMeta, type Project } from './model'
 
 export interface ExportCaps {
   webmVp9: boolean
@@ -146,7 +146,7 @@ export async function renderProject(
       ctx.filter = fxToCssFilter(clip.fx)
       if (src?.meta.kind === 'video') {
         const v = videos.get(clip.mediaId)
-        if (v) { await seekVideo(v, Math.min(clip.in + local, (src.meta.duration ?? clip.in + local + 1) - 0.05)); drawCover(ctx, v, width, height, clip.crop) }
+        if (v) { await seekVideo(v, Math.min(sourcePos(clip, local), (src.meta.duration ?? sourcePos(clip, local) + 1) - 0.05)); drawCover(ctx, v, width, height, clip.crop) }
       } else if (src?.meta.kind === 'image') {
         const img = images.get(clip.mediaId)
         if (img) drawCover(ctx, img, width, height, clip.crop)

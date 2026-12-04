@@ -285,3 +285,23 @@ describe('V3a — passerelles handoff vers Trameflash', () => {
     localStorage.clear()
   })
 })
+
+describe('trameflash V3b — vitesse, styles de titres', () => {
+  it('sourcePos applique la vitesse', async () => {
+    const { sourcePos } = await import('../src/apps/trameflash/model')
+    const c = { id: 'c', mediaId: 'v', start: 0, in: 2, dur: 10, speed: 2 }
+    expect(sourcePos(c, 3)).toBe(8) // 2 + 3*2
+    expect(sourcePos({ ...c, speed: undefined }, 3)).toBe(5)
+    expect(sourcePos({ ...c, speed: 0.5 }, 4)).toBe(4)
+  })
+
+  it('styles de titres : save/list en kv', async () => {
+    const store = await import('../src/apps/trameflash/store')
+    await store.clearAllTables()
+    expect(await store.listTitleStyles()).toEqual([])
+    await store.saveTitleStyles([{ id: 's1', name: 'Gros titre', size: 96, color: '#fff', bg: null, x: 0.5, y: 0.8 }])
+    const list = await store.listTitleStyles()
+    expect(list).toHaveLength(1)
+    expect(list[0].name).toBe('Gros titre')
+  })
+})
