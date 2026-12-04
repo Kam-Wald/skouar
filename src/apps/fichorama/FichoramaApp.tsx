@@ -290,7 +290,7 @@ export default function FichoramaApp() {
       status={sheets.length + (sheets.length === 1 ? ' fiche' : ' fiches')}
       sidebarStart={{
         home: { onClick: () => setView({ kind: 'home' }), current: view.kind === 'home' },
-        create: selectedCat ? <button type="button" className="app-sidebar-link" onClick={() => setSheetModal({ categoryId: selectedCat.id })}>Nouvelle fiche</button> : <button type="button" className="app-sidebar-link" aria-label="Nouvelle catégorie" onClick={() => setCatModal({})}>Nouvelle catégorie</button>
+        create: selectedCat ? <button type="button" className="app-sidebar-link" onClick={() => setSheetModal({ categoryId: selectedCat.id })}>Nouvelle fiche</button> : <button type="button" className="app-sidebar-link" aria-label="Nouvelle catégorie" onClick={() => setCatModal({})}>Ajouter une catégorie</button>
       }}
       sidebar={sidebar}
       commands={commands}
