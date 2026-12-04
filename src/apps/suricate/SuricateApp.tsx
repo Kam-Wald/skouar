@@ -15,6 +15,7 @@ import SuiviView from './views/SuiviView'
 import SanteView from './views/SanteView'
 import AlimentationView from './views/AlimentationView'
 import SoigneursView from './views/SoigneursView'
+import AnimalForm from './parts/AnimalForm'
 import ConsultView from './parts/ConsultView'
 import { askNotifPermission } from './fx'
 import { tickReminders } from './reminders'
@@ -59,6 +60,7 @@ export default function SuricateApp(): JSX.Element {
   const [view, setView] = useState<View>('aujourdhui')
   const [data, setData] = useState<SrData | null>(null)
   const [currentId, setCurrentId] = useState<string | null>(null)
+  const [animalForm, setAnimalForm] = useState<{ initial?: SrAnimal } | null>(null)
   const [quickOpen, setQuickOpen] = useState(false)
   const [noteOpen, setNoteOpen] = useState(false)
   const [santeFocus, setSanteFocus] = useState(false)
@@ -82,6 +84,18 @@ export default function SuricateApp(): JSX.Element {
     setCurrentId(cur && d.animals.some((x) => x.id === cur) ? cur : d.animals[0]?.id ?? null)
     setReady(true)
   }, [])
+
+  const newAnimal = (): void => setAnimalForm({})
+
+  const saveAnimal = async (animal: SrAnimal): Promise<void> => {
+    await put<SrAnimal>('animals', animal)
+    await kv.saveKV('ui:animal', animal.id)
+    await reload()
+    setCurrentId(animal.id)
+    setView('animaux')
+    setAnimalForm(null)
+    notify(animalForm?.initial ? `${animal.name} mis à jour` : `${animal.name} créé`)
+  }
 
   useEffect(() => {
     void reload()
@@ -312,7 +326,10 @@ export default function SuricateApp(): JSX.Element {
   }
 
   return (
-    <AppShell appId="suricate" appName={meta.name} logo={meta.logo ?? ''} sidebarStart={{ home: { onClick: () => setView('aujourdhui'), current: view === 'aujourdhui' } }} sidebar={sidebar} sidebarClass="sr-sidebar" mainClass="sr-main" commands={commands}>
+    <AppShell appId="suricate" appName={meta.name} logo={meta.logo ?? ''} sidebarStart={{
+        home: { onClick: () => setView('aujourdhui'), current: view === 'aujourdhui' },
+        create: <button type="button" className="app-sidebar-link" onClick={newAnimal}>Nouveau compagnon</button>
+      }} sidebar={sidebar} sidebarClass="sr-sidebar" mainClass="sr-main" commands={commands}>
       {view === 'aujourdhui' ? (
         <AujourdhuiView
           data={data}
@@ -323,6 +340,7 @@ export default function SuricateApp(): JSX.Element {
             setView('animaux')
           }}
           onGoView={(v) => setView(v)}
+          onNewAnimal={newAnimal}
           onGoSignals={() => { setSanteFocus(true); setView('sante') }}
         />
       ) : view === 'animaux' ? (
@@ -334,6 +352,8 @@ export default function SuricateApp(): JSX.Element {
             setCurrentId(id)
             if (id) void kv.saveKV('ui:animal', id)
           }}
+          onNewAnimal={newAnimal}
+          onEditAnimal={(initial) => setAnimalForm({ initial })}
           onGoSuivi={() => setView('suivi')}
           onNote={() => setNoteOpen(true)}
           onConsult={() => {
@@ -374,6 +394,7 @@ export default function SuricateApp(): JSX.Element {
             setCurrentId(id)
             void kv.saveKV('ui:animal', id)
           }}
+          onNewAnimal={newAnimal}
           onGoView={(v) => setView(v)}
         />
       ) : (
@@ -472,6 +493,7 @@ export default function SuricateApp(): JSX.Element {
           </div>
         </div>
       )}
+      {animalForm && <AnimalForm initial={animalForm.initial} onSave={saveAnimal} onCancel={() => setAnimalForm(null)} />}
     </AppShell>
   )
 }

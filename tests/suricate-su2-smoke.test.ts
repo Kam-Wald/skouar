@@ -84,9 +84,9 @@ describe('Suricate — SU2 (smoke jsdom, CDC §6/§7)', () => {
 
   it('animaux : création guidée (formulaire), carte, fiche (courbe SVG, sections), édition, suppression + Annuler', async () => {
     const { React, root, div, store, btn, go } = await renderApp()
-    await go('Vue Animaux')
-    await click(React, btn('Nouveau compagnon')!)
+    await click(React, btn('Créer le premier compagnon')!)
     await flush(React, 250)
+    expect(div.querySelector('[role="dialog"][aria-label="Nouveau compagnon"]')).toBeTruthy()
     await React.act(async () => {
       setInput(div.querySelector('input[aria-label="Nom du compagnon"]') as HTMLInputElement, 'Moustique')
       setSelect(div.querySelector('select[aria-label="Espèce"]') as HTMLSelectElement, 'chat')
