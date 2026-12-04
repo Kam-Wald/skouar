@@ -34,7 +34,7 @@ export async function detectCaps(): Promise<Caps> {
     caps.heicDecode = false
   }
   try {
-    await import('lamejs')
+    await import('./mp3Encoder')
     caps.mp3Encode = true
   } catch {
     caps.mp3Encode = false

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { FileUp, File as FileIcon } from 'lucide-react'
 import '../../styles/14-tassou.css'
 import AppShell from '../../shared/AppShell'
 import { CommandPalette, useCmdK, type PaletteCommand } from '../../shared/CommandPalette'
@@ -11,14 +12,14 @@ import { zipFiles } from '../../shared/zip'
 import { detectFile, formatLabel, type Detection } from './detect'
 import { findTarget, matrixFor, QUALITY_LABELS, type Caps, type QualityLevel, type TargetDef } from './matrix'
 import { detectCaps } from './caps'
-import { BUILTIN_PROFILES, USE_CASES, profileAppliesTo, type BuiltinProfile } from './profiles'
+import { BUILTIN_PROFILES, profileAppliesTo, type BuiltinProfile } from './profiles'
 import { backupFileName, exportData } from './io'
 import { runConversion } from './engine'
 import type { Background } from './images'
 import { outputName } from './naming'
 import Comparator from './Comparator'
 import SettingsPanel from './SettingsPanel'
-import { db, DEFAULT_SETTINGS, HISTORY_LIMIT, kv, type Profile, type RecentJob, type TassouSettings } from './store'
+import { db, DEFAULT_SETTINGS, kv, type Profile, type TassouSettings } from './store'
 
 const app = apps.find((a) => a.id === 'tassou')!
 
@@ -66,77 +67,14 @@ const fmtSize = (n: number): string => {
   return `${(n / (1024 * 1024)).toFixed(2)} Mo`
 }
 
-const samplePngFile = async (): Promise<File> => {
-  const c = document.createElement('canvas')
-  c.width = 64
-  c.height = 64
-  const ctx = c.getContext('2d')!
-  const g = ctx.createLinearGradient(0, 0, 64, 64)
-  g.addColorStop(0, '#0d9488')
-  g.addColorStop(1, '#99f6e4')
-  ctx.fillStyle = g
-  ctx.fillRect(0, 0, 64, 64)
-  ctx.fillStyle = '#ffffff'
-  ctx.font = 'bold 28px sans-serif'
-  ctx.fillText('T', 22, 42)
-  const blob = await new Promise<Blob>((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('canvas'))), 'image/png'))
-  return new File([blob], 'exemple-tassou.png', { type: 'image/png' })
-}
-
-const sampleCsvFile = (): File =>
-  new File(['id;nom;prix\n00123;Café;3,50\n00124;"Thé\nvert";4,20\n'], 'exemple-tassou.csv', { type: 'text/csv' })
-
-const sampleZipFile = async (): Promise<File> => {
-  const blob = await zipFiles([
-    { name: 'dossier/note.txt', data: 'Bonjour Tassou\n' },
-    { name: 'dossier/sous/autre.txt', data: 'Deuxi�me fichier\n' }
-  ])
-  return new File([blob], 'exemple-tassou.zip', { type: 'application/zip' })
-}
-
-const sampleWavFile = (): File => {
-  const rate = 8000
-  const n = 1600
-  const data = new Uint8Array(44 + n * 2)
-  const w = (o: number, s: string): void => {
-    for (let i = 0; i < s.length; i++) data[o + i] = s.charCodeAt(i)
-  }
-  w(0, 'RIFF')
-  new DataView(data.buffer).setUint32(4, 36 + n * 2, true)
-  w(8, 'WAVE')
-  w(12, 'fmt ')
-  new DataView(data.buffer).setUint32(16, 16, true)
-  new DataView(data.buffer).setUint16(20, 1, true)
-  new DataView(data.buffer).setUint16(22, 1, true)
-  new DataView(data.buffer).setUint32(24, rate, true)
-  new DataView(data.buffer).setUint32(28, rate * 2, true)
-  new DataView(data.buffer).setUint16(32, 2, true)
-  new DataView(data.buffer).setUint16(34, 16, true)
-  w(36, 'data')
-  new DataView(data.buffer).setUint32(40, n * 2, true)
-  for (let i = 0; i < n; i++) {
-    new DataView(data.buffer).setInt16(44 + i * 2, Math.round(Math.sin((i / rate) * 2 * Math.PI * 440) * 12000), true)
-  }
-  return new File([data], 'exemple-tassou.wav', { type: 'audio/wav' })
-}
-
-const EXAMPLES: { label: string; kind: string; make: () => Promise<File> | File }[] = [
-  { label: 'Image PNG exemple', kind: 'image', make: samplePngFile },
-  { label: 'CSV exemple', kind: 'document', make: sampleCsvFile },
-  { label: 'ZIP exemple', kind: 'archive', make: sampleZipFile },
-  { label: 'Audio WAV exemple', kind: 'audio', make: sampleWavFile }
-]
-
 export default function TassouApp() {
   const [queue, setQueue] = useState<QueueItem[]>([])
   const [settings, setSettings] = useState<TassouSettings | null>(null)
   const [profiles, setProfiles] = useState<Profile[]>([])
-  const [history, setHistory] = useState<RecentJob[]>([])
   const [caps, setCaps] = useState<Caps | null>(null)
   const [q, setQ] = useState('')
   const [palOpen, setPalOpen] = useState(false)
   useCmdK(true, () => setPalOpen((o) => !o))
-  const [searchScope, setSearchScope] = useState<'queue' | 'history'>('queue')
   const [dragOver, setDragOver] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
 
@@ -157,11 +95,6 @@ export default function TassouApp() {
       .toArray()
       .then((p) => alive && setProfiles(p))
       .catch(() => alive && notify('Lecture des profils impossible — liste vide en mémoire'))
-    db.table<RecentJob, string>('recentJobs')
-      .reverse()
-      .sortBy('createdAt')
-      .then((h) => alive && setHistory(h.slice(-50).reverse()))
-      .catch(() => alive && setHistory([]))
     detectCaps().then((c) => alive && setCaps(c))
     return () => {
       alive = false
@@ -186,9 +119,8 @@ export default function TassouApp() {
   }, [queue])
 
   useEffect(() => {
-    return onCmd<{ type: 'search'; scope: 'queue' | 'history'; q: string }>('tassou', (d) => {
+    return onCmd<{ type: 'search'; q: string }>('tassou', (d) => {
       if (d.type === 'search') {
-        setSearchScope(d.scope)
         setQ(d.q)
       }
     })
@@ -227,7 +159,8 @@ export default function TassouApp() {
         continue
       }
       const m = matrixFor(det, caps ?? undefined)
-      const target = m.targets[0]?.id ?? settings?.lastTarget[det.format ?? ''] ?? ''
+      const previous = settings?.lastTarget[det.format ?? '']
+      const target = (previous && findTarget(m.source, previous) ? previous : undefined) ?? m.targets[0]?.id ?? m.source?.recompress?.id ?? ''
       setQueue((prev) => [
         ...prev,
         { id: uid(), file: f, name: f.name, size: f.size, det, targetId: target, quality: 'balanced', sizeTargetKo: '', compress: false, stripMeta: settings?.stripMeta ?? true, background: 'white', bitrate: 128, status: 'pending' }
@@ -246,6 +179,9 @@ export default function TassouApp() {
       return prev.filter((x) => x.id !== id)
     })
   const clearQueue = (): void => {
+    if (batchRunning || queue.some((it) => it.status === 'processing')) return
+    setProfileDraft({})
+    setQ('')
     setQueue((prev) => {
       for (const it of prev) if (it.result) for (const f of it.result.results) URL.revokeObjectURL(f.url)
       return []
@@ -255,52 +191,39 @@ export default function TassouApp() {
   const [comparator, setComparator] = useState<{ beforeUrl: string; item: QueueItem } | null>(null)
   const [batchRunning, setBatchRunning] = useState(false)
   const cancelRef = useRef(false)
-  const abortedRef = useRef<Set<string>>(new Set())
-  const [profileDraft, setProfileDraft] = useState('')
+  const activeJobs = useRef(new Map<string, { cancelled: boolean }>())
+  const [profileDraft, setProfileDraft] = useState<Record<string, string>>({})
 
-  const pushHistory = async (h: Omit<RecentJob, 'id' | 'createdAt'>): Promise<void> => {
-    const entry: RecentJob = { ...h, id: uid(), createdAt: Date.now() }
-    try {
-      await db.table<RecentJob, string>('recentJobs').put(entry)
-      const all = await db.table<RecentJob, string>('recentJobs').orderBy('createdAt').toArray()
-      if (all.length > HISTORY_LIMIT) {
-        const excess = all.slice(0, all.length - HISTORY_LIMIT)
-        await db.table<RecentJob, string>('recentJobs').bulkDelete(excess.map((e) => e.id))
-      }
-      setHistory((prev) => [entry, ...prev].slice(0, HISTORY_LIMIT))
-    } catch {
-      notify('Historique non persisté (IDB indisponible) — conservé en mémoire')
-      setHistory((prev) => [entry, ...prev].slice(0, HISTORY_LIMIT))
-    }
-  }
-
-  const runItem = async (it: QueueItem): Promise<void> => {
+  const runItem = async (it: QueueItem): Promise<boolean | undefined> => {
     const m = matrixFor(it.det, caps ?? undefined)
     const target = findTarget(m.source, it.targetId)
     if (!target) {
       patchItem(it.id, { status: 'error', error: 'Cible indisponible pour ce fichier' })
-      return
+      return false
     }
+    const job = { cancelled: false }
+    activeJobs.current.set(it.id, job)
     patchItem(it.id, { status: 'processing', error: undefined })
     try {
       const sizeTargetBytes = it.sizeTargetKo.trim() ? Math.max(1, Number(it.sizeTargetKo)) * 1024 : undefined
       const r = await runConversion(it.file, it.det, target, { quality: it.compress || target.quality ? it.quality : 'balanced', sizeTargetBytes, background: it.background, bitrate: it.bitrate }, caps ?? { webpEncode: true, avifDecode: true, mp3Encode: true, oggEncode: false, heicDecode: true, compressionStream: true })
+      if (job.cancelled) return
       const ext = r.outFormat === 'jpeg' ? 'jpg' : r.outFormat
-      const results: OutFile[] = r.files.map((f, i) => {
+      const results: OutFile[] = r.files.map((f) => {
         const name = f.name || outputName(it.name, ext, { prefix: settings?.namingPrefix, suffix: settings?.namingSuffix, numbering: settings?.numbering && r.files.length === 1 })
         return { name: r.files.length > 1 ? f.name : name, blob: f.blob, url: URL.createObjectURL(f.blob), size: f.blob.size }
       })
-      const total = results.reduce((a, x) => a + x.size, 0)
-      if (abortedRef.current.has(it.id)) return
       const result: JobResult = { results, outFormat: r.outFormat, targetReached: r.targetReached, trials: r.trials, info: r.info }
       patchItem(it.id, { status: 'done', result })
-      await pushHistory({ name: it.name, fromFormat: it.det.format ?? '', toFormat: r.outFormat, fromSize: it.size, toSize: total, status: 'done' })
       notify(`« ${it.name} » converti en ${r.outFormat.toUpperCase()}${r.files.length > 1 ? ` (${r.files.length} fichiers)` : ''}`)
+      return true
     } catch (e) {
-      if (abortedRef.current.has(it.id)) return
+      if (job.cancelled) return
       const msg = e instanceof Error ? e.message : 'Conversion impossible'
       patchItem(it.id, { status: 'error', error: msg })
-      await pushHistory({ name: it.name, fromFormat: it.det.format ?? '', toFormat: target.id, fromSize: it.size, toSize: 0, status: 'error', note: msg })
+      return false
+    } finally {
+      if (activeJobs.current.get(it.id) === job) activeJobs.current.delete(it.id)
     }
   }
 
@@ -348,26 +271,27 @@ export default function TassouApp() {
   }
 
   const runAll = async (): Promise<void> => {
-    if (batchRunning) return
+    if (batchRunning || queue.some((it) => it.status === 'processing')) return
     setBatchRunning(true)
     cancelRef.current = false
-    const pending = queue.filter((it) => it.status === 'pending')
+    const pending = queue.filter((it) => it.status === 'pending' && it.targetId)
     let ok = 0
     let ko = 0
     for (const it of pending) {
       if (cancelRef.current) break
-      await runItem(it)
-      const cur = queue.find((x) => x.id === it.id)
-      if (cur?.status === 'done') ok++
-      else if (cur?.status === 'error') ko++
+      const success = await runItem(it)
+      if (success === true) ok++
+      if (success === false) ko++
     }
     setBatchRunning(false)
     notify(`Lot terminé : ${ok} réussi(s)${ko ? `, ${ko} échec(s)` : ''}${cancelRef.current ? ' — annulé' : ''}`)
   }
 
   const cancelItem = (id: string): void => {
-    abortedRef.current.add(id)
+    const job = activeJobs.current.get(id)
     cancelRef.current = true
+    if (!job) return
+    job.cancelled = true
     patchItem(id, { status: 'cancelled' })
   }
 
@@ -383,12 +307,12 @@ export default function TassouApp() {
     })
   }
 
-  const saveCustomProfile = async (): Promise<void> => {
-    const it = queue.find((x) => x.status === 'pending') ?? queue[0]
-    if (!it || !profileDraft.trim()) return
+  const saveCustomProfile = async (it: QueueItem): Promise<void> => {
+    const name = profileDraft[it.id]?.trim()
+    if (!it.targetId || !name) return
     const p: Profile = {
       id: uid(),
-      name: profileDraft.trim(),
+      name,
       sourceKind: it.det.kind === 'unknown' || it.det.kind === 'refused' ? 'any' : it.det.kind,
       targetId: it.targetId,
       options: { quality: it.quality, sizeTargetKo: it.sizeTargetKo ? Number(it.sizeTargetKo) : undefined, stripMeta: it.stripMeta, bitrate: it.bitrate },
@@ -397,7 +321,7 @@ export default function TassouApp() {
     try {
       await db.table<Profile, string>('profiles').put(p)
       setProfiles((prev) => [p, ...prev])
-      setProfileDraft('')
+      setProfileDraft((prev) => ({ ...prev, [it.id]: '' }))
       notify(`Profil « ${p.name} » enregistré`)
     } catch {
       notify('Profil non persisté (IDB indisponible)')
@@ -414,47 +338,31 @@ export default function TassouApp() {
     }
   }
 
-  const applyProfile = (p: BuiltinProfile): void => {
-    setQueue((prev) =>
-      prev.map((it) => {
-        if (it.status !== 'pending' || !profileAppliesTo(p, it.det)) return it
-        const m = matrixFor(it.det, caps ?? undefined)
-        const target = findTarget(m.source, p.targetId)
-        if (!target) return it
-        return { ...it, targetId: target.id, quality: (p.options.quality as QualityLevel) ?? it.quality, sizeTargetKo: p.options.sizeTargetKo != null ? String(p.options.sizeTargetKo) : it.sizeTargetKo, stripMeta: typeof p.options.stripMeta === 'boolean' ? p.options.stripMeta : it.stripMeta, bitrate: typeof p.options.bitrate === 'number' ? p.options.bitrate : it.bitrate }
-      })
-    )
-    notify(`Profil « ${p.name} » appliqué aux fichiers compatibles`)
+  const applyProfile = (it: QueueItem, profile: BuiltinProfile): void => {
+    const target = findTarget(matrixFor(it.det, caps ?? undefined).source, profile.targetId)
+    if (!target || !profileAppliesTo(profile, it.det) || it.status !== 'pending') return
+    const { quality, sizeTargetKo, stripMeta, bitrate } = profile.options
+    patchItem(it.id, {
+      targetId: target.id,
+      quality: (quality as QualityLevel | undefined) ?? it.quality,
+      sizeTargetKo: sizeTargetKo != null ? String(sizeTargetKo) : it.sizeTargetKo,
+      stripMeta: typeof stripMeta === 'boolean' ? stripMeta : it.stripMeta,
+      bitrate: typeof bitrate === 'number' ? bitrate : it.bitrate
+    })
+    notify(`Profil « ${profile.name} » appliqué`)
   }
 
   const qLower = q.trim().toLowerCase()
   const queueFiltered = useMemo(
-    () => (qLower && searchScope === 'queue' ? queue.filter((it) => it.name.toLowerCase().includes(qLower) || (it.det.label ?? '').toLowerCase().includes(qLower)) : queue),
-    [queue, qLower, searchScope]
+    () => qLower ? queue.filter((it) => it.name.toLowerCase().includes(qLower) || (it.det.label ?? '').toLowerCase().includes(qLower)) : queue,
+    [queue, qLower]
   )
-  const historyFiltered = useMemo(
-    () => (qLower && searchScope === 'history' ? history.filter((h) => h.name.toLowerCase().includes(qLower) || h.toFormat.toLowerCase().includes(qLower)) : history),
-    [history, qLower, searchScope]
-  )
-
-  const clearHistory = async (): Promise<void> => {
-    try {
-      await db.table<RecentJob, string>('recentJobs').clear()
-      setHistory([])
-      notify('Historique effacé')
-    } catch {
-      notify('Effacement impossible (IDB indisponible)')
-    }
-  }
+  const hasResults = queue.some((it) => it.status === 'done' && it.result?.results.length)
 
   const commands: AppCommands = {
     search: [
-      { id: 'queue', label: 'Dans la file Tassou', placeholder: 'Nom ou format…', run: (s) => dispatchCmd('tassou', { type: 'search', scope: 'queue', q: s }) },
-      { id: 'history', label: "Dans l'historique Tassou", placeholder: 'Nom ou format…', run: (s) => dispatchCmd('tassou', { type: 'search', scope: 'history', q: s }) }
+      { id: 'queue', label: 'Dans la file Tassou', placeholder: 'Nom ou format…', run: (s) => dispatchCmd('tassou', { type: 'search', q: s }) }
     ],
-    contentExports: queue.some((it) => it.status === 'done' && it.result?.results.length)
-      ? [{ id: 'results', label: 'Exporter les résultats disponibles (ZIP)', run: downloadBatch }]
-      : [],
     backups: settings
       ? [
           {
@@ -463,7 +371,7 @@ export default function TassouApp() {
             hint: backupFileName(),
             run: () => {
               try {
-                const blob = new Blob([exportData(profiles, history, settings)], { type: 'application/json' })
+                const blob = new Blob([exportData(profiles, [], settings)], { type: 'application/json' })
                 const a = document.createElement('a')
                 a.href = URL.createObjectURL(blob)
                 a.download = backupFileName()
@@ -482,9 +390,9 @@ export default function TassouApp() {
         title: 'Tassou',
         items: [
           { keys: 'glisser-déposer', label: 'ajouter des fichiers à la file' },
-          { keys: 'Ctrl+F', label: 'rechercher dans la file ou l’historique' },
+          { keys: 'Ctrl+F', label: 'rechercher dans la file' },
           { keys: 'Échap', label: 'fermer l’interface active' },
-          { keys: 'Entrée', label: 'lancer la conversion depuis le formulaire prêt' }
+          { keys: 'Convertir tout', label: 'traiter les fichiers prêts dans l’ordre de la file' }
         ]
       },
       {
@@ -502,26 +410,13 @@ export default function TassouApp() {
   const paletteCommands: PaletteCommand[] = (() => {
     const cmds: PaletteCommand[] = [
       { id: 'import', label: 'Importer des fichiers à convertir/compresser', icon: '📥', keywords: 'ajouter ouvrir', run: () => inputRef.current?.click() },
-      { id: 'clear-queue', label: 'Vider la file de conversion', icon: '🧹', keywords: 'supprimer tout', run: () => clearQueue() },
-      { id: 'clear-history', label: 'Vider l’historique des conversions', icon: '🗑', keywords: 'supprimer effacer', run: () => void clearHistory() }
+      { id: 'clear-queue', label: 'Vider la file de conversion', icon: '🧹', keywords: 'supprimer tout', run: clearQueue }
     ]
-    for (const s of commands.search ?? []) cmds.push({ id: `search-${s.id}`, label: s.label, icon: '🔍', run: () => s.run('') })
-    for (const e of commands.contentExports ?? []) cmds.push({ id: `exp-${e.id}`, label: e.label, icon: '⬇', run: e.run })
+    if (hasResults) cmds.push({ id: 'export-results', label: 'Exporter les résultats (ZIP)', icon: '⬇', run: downloadBatch })
+    for (const action of commands.search ?? []) cmds.push({ id: `search-${action.id}`, label: action.label, icon: '🔍', run: () => action.run('') })
     for (const b of commands.backups ?? []) cmds.push({ id: `bak-${b.id}`, label: b.label, icon: '⬇', hint: b.hint, run: b.run })
     return cmds
   })()
-
-  const sidebar = (
-    <>
-      <p className="tassou-side-label">File</p>
-      <p className="tassou-side-hint">{queue.length} fichier(s) — {fmtSize(queue.reduce((a, it) => a + it.size, 0))}</p>
-      <button type="button" className="tassou-side-btn" disabled={!queue.length} onClick={clearQueue}>
-        Vider la file
-      </button>
-      <p className="tassou-side-label">Historique</p>
-      <p className="tassou-side-hint">{history.length} conversion(s) mémorisée(s) (50 max)</p>
-    </>
-  )
 
   return (
     <AppShell
@@ -530,10 +425,16 @@ export default function TassouApp() {
       logo={app.logo!}
       commands={commands}
       sidebarStart={{
+        home: { onClick: () => { setQ(''); document.getElementById('tassou-title')?.focus() }, current: true },
         import: <button type="button" className="app-sidebar-link" aria-label="Parcourir…" onClick={() => inputRef.current?.click()}>Importer des fichiers</button>
       }}
-      sidebar={sidebar}
-      settingsPanel={settings ? <SettingsPanel settings={settings} onSettings={onSettings} onClearHistory={() => void clearHistory()} /> : undefined}
+      settingsPanel={settings ? <SettingsPanel settings={settings} onSettings={onSettings} onRestore={async () => {
+        const [savedProfiles, savedSettings] = await Promise.all([db.table<Profile, string>('profiles').toArray(), kv.loadKV<Partial<TassouSettings>>('settings')])
+        setProfiles(savedProfiles)
+        const restored = { ...DEFAULT_SETTINGS, ...savedSettings }
+        setSettings(restored)
+        saveAppSettings('tassou', restored)
+      }} /> : undefined}
     >
       <input
         ref={inputRef}
@@ -547,313 +448,196 @@ export default function TassouApp() {
         }}
       />
       <section
-        className={`tassou-drop skouar-drop-zone${dragOver ? ' over' : ''}`}
-        data-drop-target=""
+        className={`tassou-workspace${dragOver ? ' is-dragging' : ''}`}
+        aria-labelledby="tassou-title"
         onDragOver={(e) => {
+          if (!e.dataTransfer.types.includes('Files')) return
           e.preventDefault()
           setDragOver(true)
         }}
-        onDragLeave={() => setDragOver(false)}
+        onDragLeave={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragOver(false)
+        }}
         onDrop={(e) => {
           e.preventDefault()
           setDragOver(false)
           void addFiles(e.dataTransfer.files)
         }}
       >
-        <div className="tassou-drop-inner">
-          <p className="tassou-drop-title">Dépose tes fichiers ici</p>
-          <p className="tassou-drop-sub">ou</p>
-          <button type="button" className="tassou-btn primary" onClick={() => inputRef.current?.click()}>
-            Parcourir
-          </button>
-          {!queue.length && (
-            <div className="tassou-cats" aria-label="Catégories et exemples">
-              {['Image', 'Audio', 'Document', 'Archive'].map((c) => (
-                <div key={c} className="tassou-cat">
-                  <span className="tassou-cat-name">{c}</span>
-                </div>
-              ))}
-              <div className="tassou-examples">
-                {EXAMPLES.map((ex) => (
-                  <button
-                    key={ex.label}
-                    type="button"
-                    className="tassou-example"
-                    onClick={() => void Promise.resolve(ex.make()).then((f) => void addFiles([f]))}
-                  >
-                    {ex.label}
-                  </button>
-                ))}
+        <h1 id="tassou-title" tabIndex={-1}>Convertir des fichiers</h1>
+        {queue.length === 0 ? (
+          <>
+            <div className="tassou-drop skouar-drop-zone" data-drop-target="">
+              <div className="tassou-drop-inner">
+                <FileUp size={36} strokeWidth={1.5} aria-hidden />
+                <p className="tassou-drop-title">Dépose tes fichiers ici</p>
+                <button type="button" className="tassou-btn primary" onClick={() => inputRef.current?.click()}>
+                  Choisir des fichiers
+                </button>
               </div>
             </div>
-          )}
-        </div>
-      </section>
-
-      <section className="tassou-profiles" aria-label="Profils">
-        {profiles.map((p) => (
-          <span key={p.id} className="tassou-profile-chip custom">
-            <button type="button" title={`Appliquer « ${p.name} »`} onClick={() => applyProfile({ id: p.id, name: p.name, label: p.name, sourceKind: p.sourceKind, targetId: p.targetId, options: p.options })}>
-              {p.name}
-            </button>
-            <button type="button" className="tassou-profile-del" aria-label={`Supprimer le profil ${p.name}`} onClick={() => void deleteProfile(p.id)}>
-              ×
-            </button>
-          </span>
-        ))}
-        {BUILTIN_PROFILES.map((p) => (
-          <button key={p.id} type="button" className="tassou-profile-chip" title={p.label} onClick={() => applyProfile(p)}>
-            {p.name}
-          </button>
-        ))}
-        <span className="tassou-profile-save">
-          <input
-            type="text"
-            value={profileDraft}
-            placeholder="Nom du profil perso…"
-            aria-label="Nom du profil personnalisé"
-            onChange={(e) => setProfileDraft(e.target.value)}
-          />
-          <button type="button" className="tassou-btn ghost" disabled={!profileDraft.trim() || !queue.length} onClick={() => void saveCustomProfile()}>
-            Enregistrer comme profil
-          </button>
-        </span>
-      </section>
-      {queue.some((x) => x.status === 'pending') && (
-        <section className="tassou-usecases" aria-label="Pour quoi faire ?">
-          <p className="tassou-side-label">Pour quoi faire ?</p>
-          <div className="tassou-usecase-row">
-            {USE_CASES.map((u) => {
-              const p = BUILTIN_PROFILES.find((b) => b.id === u.profileId)
-              return (
-                <button
-                  key={u.id}
-                  type="button"
-                  className="tassou-usecase"
-                  title={u.explanation}
-                  disabled={!p}
-                  onClick={() => p && applyProfile(p)}
-                >
-                  <strong>{u.name}</strong>
-                  <span>{u.label}</span>
+            <p className="tassou-drop-sub">Images, audio, documents et archives</p>
+          </>
+        ) : (
+          <section className="tassou-queue" aria-label="File de conversion">
+            <div className="tassou-queue-head">
+              <div className="tassou-queue-actions">
+                <button type="button" className="tassou-btn ghost" onClick={() => inputRef.current?.click()}>+ Ajouter des fichiers</button>
+                <button type="button" className="tassou-btn primary" disabled={!queue.some((it) => it.status === 'pending' && it.targetId) || batchRunning || queue.some((it) => it.status === 'processing')} onClick={() => void runAll()}>
+                  {batchRunning ? 'Conversion en cours…' : 'Convertir tout'}
                 </button>
-              )
-            })}
-          </div>
-        </section>
-      )}
-
-      <section className="tassou-queue" aria-label="File de conversion">
-        <div className="tassou-queue-head">
-          <h2>File</h2>
-          <span className="tassou-queue-actions">
-            <button type="button" className="tassou-btn primary" disabled={!queue.some((x) => x.status === 'pending') || batchRunning} onClick={() => void runAll()}>
-              {batchRunning ? 'Conversion en cours…' : 'Convertir tout'}
-            </button>
-            {batchRunning && (
-              <button type="button" className="tassou-btn" onClick={() => cancelItem(queue.find((x) => x.status === 'processing')?.id ?? '')}>
-                Annuler
-              </button>
-            )}
-            <button type="button" className="tassou-btn ghost" disabled={!queue.length} onClick={clearQueue}>
-              Vider la file
-            </button>
-          </span>
-        </div>
-        {!queueFiltered.length && <p className="tassou-empty">{queue.length ? 'Aucun fichier ne correspond à la recherche.' : 'Aucun fichier déposé pour l’instant.'}</p>}
-        <ul className="tassou-list">
-          {queueFiltered.map((it) => {
-            const m = matrixFor(it.det, caps ?? undefined)
-            const target = findTarget(m.source, it.targetId)
-            return (
-              <li key={it.id} className={`tassou-item st-${it.status}`}>
-                <div className="tassou-item-main">
-                  <span className="tassou-item-name" title={it.name}>
-                    {it.name}
-                  </span>
-                  <span className="tassou-item-meta">
-                    {it.det.label} · {fmtSize(it.size)}
-                    {it.det.status === 'extension-mismatch' && <em className="tassou-warn"> — {it.det.detail}</em>}
-                  </span>
-                </div>
-                {it.status === 'error' ? (
-                  <p className="tassou-item-error">{it.error}</p>
-                ) : it.status === 'done' && it.result ? (
-                  <div className="tassou-item-controls">
-                    <span className="tassou-item-meta">
-                      → {it.result.outFormat.toUpperCase()} · {it.result.results.length > 1 ? `${it.result.results.length} fichiers · ` : ''}
-                      {fmtSize(it.result.results.reduce((a, f) => a + f.size, 0))}
-                      {it.result.info && <> · {it.result.info}</>}
-                      {it.result.results.reduce((a, f) => a + f.size, 0) < it.size ? (
-                        <strong className="tassou-gain"> −{Math.round((1 - it.result.results.reduce((a, f) => a + f.size, 0) / it.size) * 100)}%</strong>
-                      ) : (
-                        <em className="tassou-warn"> la sortie grossit</em>
-                      )}
-                    </span>
-                    {!it.result.targetReached && (
-                      <p className="tassou-item-error">Taille cible non atteinte — poids obtenu : {fmtSize(it.result.results.reduce((a, f) => a + f.size, 0))} ({it.result.trials} essais)</p>
-                    )}
-                    {it.result.results.length === 1 ? (
-                      <button type="button" className="tassou-btn primary" onClick={() => download(it)}>
-                        Télécharger
-                      </button>
-                    ) : (
-                      <button type="button" className="tassou-btn primary" onClick={() => void downloadZip(it)}>
-                        Télécharger le ZIP
-                      </button>
-                    )}
-                    {it.det.kind === 'image' && it.result.results.length === 1 && (
-                      <button type="button" className="tassou-btn" onClick={() => openComparator(it)}>
-                        Comparer
-                      </button>
-                    )}
-                    <button type="button" className="tassou-btn ghost" onClick={() => removeItem(it.id)}>
-                      Retirer
-                    </button>
-                  </div>
-                ) : (
-                  <div
-                    className="tassou-item-controls"
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' && it.status === 'pending' && it.targetId) {
-                        e.preventDefault()
-                        void runItem(it)
-                      }
-                    }}
-                  >
-                    <label className="tassou-field">
-                      <span>Cible</span>
-                      <select
-                        value={it.targetId}
-                        disabled={!m.targets.length}
-                        onChange={(e) => {
-                          patchItem(it.id, { targetId: e.target.value })
-                          if (settings && it.det.format) onSettings({ lastTarget: { ...settings.lastTarget, [it.det.format]: e.target.value } })
-                        }}
-                      >
-                        {!m.targets.length && <option value="">Indisponible sur cet appareil</option>}
-                        {m.targets.map((t) => (
-                          <option key={t.id} value={t.id}>
-                            {t.label}
-                          </option>
-                        ))}
-                        {m.source?.recompress && <option value={m.source.recompress.id}>{m.source.recompress.label}</option>}
-                      </select>
-                    </label>
-                    {target?.quality && (
-                      <>
-                        <label className="tassou-field">
-                          <span>Compresser en même temps</span>
-                          <input type="checkbox" checked={it.compress} onChange={(e) => patchItem(it.id, { compress: e.target.checked })} />
-                        </label>
-                        <label className="tassou-field">
-                          <span>Niveau</span>
-                          <select value={it.quality} onChange={(e) => patchItem(it.id, { quality: e.target.value as QualityLevel })}>
-                            {(Object.keys(QUALITY_LABELS) as QualityLevel[]).map((k) => (
-                              <option key={k} value={k}>
-                                {QUALITY_LABELS[k]}
-                              </option>
-                            ))}
-                          </select>
-                        </label>
-                      </>
-                    )}
-                    {target?.sizeTarget && (
-                      <label className="tassou-field">
-                        <span>Taille cible (Ko)</span>
-                        <input
-                          type="number"
-                          min={1}
-                          inputMode="numeric"
-                          value={it.sizeTargetKo}
-                          placeholder="ex. 500"
-                          onChange={(e) => patchItem(it.id, { sizeTargetKo: e.target.value })}
-                        />
-                      </label>
-                    )}
-                    {target?.stripMeta && (
-                      <label className="tassou-field check">
-                        <input type="checkbox" checked={it.stripMeta} onChange={(e) => patchItem(it.id, { stripMeta: e.target.checked })} />
-                        <span>Retirer EXIF et localisation</span>
-                      </label>
-                    )}
-                    {target?.id === 'jpeg' && (
-                      <label className="tassou-field">
-                        <span>Fond (transparence)</span>
-                        <select value={it.background} onChange={(e) => patchItem(it.id, { background: e.target.value as Background })}>
-                          <option value="white">Blanc</option>
-                          <option value="black">Noir</option>
-                        </select>
-                      </label>
-                    )}
-                    {it.status === 'processing' ? (
-                      <button type="button" className="tassou-btn" onClick={() => cancelItem(it.id)}>
-                        Annuler
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        className="tassou-btn primary"
-                        disabled={!it.targetId}
-                        onClick={() => void runItem(it)}
-                      >
-                        Convertir (Entrée)
-                      </button>
-                    )}
-                    {it.status === 'pending' && (
-                      <>
-                        <button type="button" className="tassou-btn ghost" aria-label="Monter dans la file" onClick={() => moveItem(it.id, -1)}>
-                          ↑
-                        </button>
-                        <button type="button" className="tassou-btn ghost" aria-label="Descendre dans la file" onClick={() => moveItem(it.id, 1)}>
-                          ↓
-                        </button>
-                      </>
-                    )}
-                    <button type="button" className="tassou-btn ghost" onClick={() => removeItem(it.id)}>
-                      Retirer
-                    </button>
-                  </div>
-                )}
-                {target && target.announcements.length > 0 && (
-                  <ul className="tassou-announce">
-                    {target.announcements.map((a) => (
-                      <li key={a}>{a}</li>
-                    ))}
-                  </ul>
-                )}
-                <p className="tassou-status" data-status={it.status}>
-                  {it.status === 'pending' ? 'En attente' : it.status === 'processing' ? 'En traitement' : it.status === 'done' ? 'Terminé' : it.status === 'error' ? 'Échec' : 'Annulé'}
-                </p>
-              </li>
-            )
-          })}
-        </ul>
-      </section>
-
-      <section className="tassou-history" aria-label="Historique des conversions">
-        <div className="tassou-queue-head">
-          <h2>Historique</h2>
-          <button type="button" className="tassou-btn ghost" disabled={!history.length} onClick={() => void clearHistory()}>
-            Effacer l’historique
-          </button>
-        </div>
-        <p className="tassou-side-hint">Les noms de fichiers font partie des données locales et des sauvegardes. Le retéléchargement d’un résultat n’est possible que dans la session en cours.</p>
-        {!historyFiltered.length && <p className="tassou-empty">{history.length ? 'Aucune entrée ne correspond à la recherche.' : 'Aucune conversion mémorisée pour l’instant — les 50 dernières apparaîtront ici.'}</p>}
-        <ul className="tassou-list">
-          {historyFiltered.map((h) => (
-            <li key={h.id} className="tassou-item st-done">
-              <div className="tassou-item-main">
-                <span className="tassou-item-name" title={h.name}>
-                  {h.name}
-                </span>
-                <span className="tassou-item-meta">
-                  {formatLabel(h.fromFormat)} → {formatLabel(h.toFormat)} · {fmtSize(h.fromSize)} → {fmtSize(h.toSize)} · {new Date(h.createdAt).toLocaleString('fr-FR')}
-                </span>
+                {batchRunning && <button type="button" className="tassou-btn" onClick={() => cancelItem(queue.find((it) => it.status === 'processing')?.id ?? '')}>Annuler le lot</button>}
               </div>
-            </li>
-          ))}
-        </ul>
+              <button type="button" className="tassou-btn ghost" disabled={batchRunning || queue.some((it) => it.status === 'processing')} onClick={clearQueue}>Vider la file</button>
+            </div>
+            {!queueFiltered.length && <p className="tassou-empty">Aucun fichier ne correspond à la recherche.</p>}
+            <ul className="tassou-list">
+              {queueFiltered.map((it) => {
+                const matrix = matrixFor(it.det, caps ?? undefined)
+                const target = findTarget(matrix.source, it.targetId)
+                const available = [...matrix.targets, ...(matrix.source?.recompress ? [matrix.source.recompress] : [])]
+                const compatibleProfiles = [...BUILTIN_PROFILES, ...profiles.map((profile) => ({ ...profile, label: profile.name }))].filter(
+                  (profile) => profileAppliesTo(profile, it.det) && available.some((candidate) => candidate.id === profile.targetId)
+                )
+                const result = it.result
+                const processing = it.status === 'processing'
+                const pending = it.status === 'pending'
+                const status = pending ? (target ? 'Prêt' : 'Indisponible') : processing ? 'En cours' : it.status === 'done' ? 'Terminé' : it.status === 'error' ? 'Échec' : 'Annulé'
+                return (
+                  <li key={it.id} className={`tassou-item st-${it.status}`}>
+                    <div className="tassou-row">
+                      <div className="tassou-item-main">
+                        <FileIcon size={18} aria-hidden />
+                        <span className="tassou-item-name" title={it.name}>{it.name}</span>
+                      </div>
+                      <div className="tassou-format">
+                        <span>{formatLabel(it.det.format ?? '')}</span>
+                        {(result || available.length > 0) && <span aria-hidden>→</span>}
+                        {result ? <strong>{formatLabel(result.outFormat)}</strong> : available.length > 0 && (
+                          <select
+                            aria-label={`Format de sortie pour ${it.name}`}
+                            value={it.targetId}
+                            disabled={!pending || batchRunning}
+                            onChange={(e) => {
+                              patchItem(it.id, { targetId: e.target.value })
+                              if (settings && it.det.format) onSettings({ lastTarget: { ...settings.lastTarget, [it.det.format]: e.target.value } })
+                            }}
+                          >
+                            {available.map((candidate) => <option key={candidate.id} value={candidate.id}>{candidate.label}</option>)}
+                          </select>
+                        )}
+                      </div>
+                      <p className="tassou-status" data-status={it.status} role="status">{status}</p>
+                      <div className="tassou-row-actions">
+                        {result && (
+                          <>
+                            <button type="button" className="tassou-btn" onClick={() => result.results.length === 1 ? download(it) : void downloadZip(it)}>
+                              {result.results.length === 1 ? 'Télécharger' : 'Télécharger le ZIP'}
+                            </button>
+                            {it.det.kind === 'image' && result.results.length === 1 && <button type="button" className="tassou-btn ghost" onClick={() => openComparator(it)}>Comparer</button>}
+                          </>
+                        )}
+                        {(pending || it.status === 'cancelled' || it.status === 'error') && target && <button type="button" className="tassou-btn ghost" disabled={batchRunning || queue.some((job) => job.status === 'processing')} onClick={() => void runItem(it)}>{pending ? 'Convertir' : 'Réessayer'}</button>}
+                        {processing ? (
+                          <button type="button" className="tassou-btn ghost" onClick={() => cancelItem(it.id)}>Annuler</button>
+                        ) : (
+                          <button type="button" className="tassou-btn ghost" aria-label={`Retirer ${it.name}`} disabled={batchRunning} onClick={() => removeItem(it.id)}>Retirer</button>
+                        )}
+                      </div>
+                    </div>
+                    {it.error && <p className="tassou-item-error">{it.error}</p>}
+                    {it.det.status === 'extension-mismatch' && <p className="tassou-warn">{it.det.detail}</p>}
+                    {result && (!result.targetReached || result.info) && (
+                      <p className="tassou-item-meta">
+                        {result.info}
+                        {!result.targetReached && ` Taille cible non atteinte · ${fmtSize(result.results.reduce((total, file) => total + file.size, 0))} après ${result.trials} essais.`}
+                      </p>
+                    )}
+                    {pending && (
+                      <details className="tassou-details">
+                        <summary>Options</summary>
+                        <fieldset className="tassou-item-controls" disabled={batchRunning}>
+                          {target?.quality && (
+                            <>
+                              <label className="tassou-field">
+                                <span>Compresser en même temps</span>
+                                <input type="checkbox" checked={it.compress} onChange={(e) => patchItem(it.id, { compress: e.target.checked })} />
+                              </label>
+                              <label className="tassou-field">
+                                <span>Niveau</span>
+                                <select value={it.quality} onChange={(e) => patchItem(it.id, { quality: e.target.value as QualityLevel })}>
+                                  {(Object.keys(QUALITY_LABELS) as QualityLevel[]).map((k) => (
+                                    <option key={k} value={k}>
+                                      {QUALITY_LABELS[k]}
+                                    </option>
+                                  ))}
+                                </select>
+                              </label>
+                            </>
+                          )}
+                          {target?.sizeTarget && (
+                            <label className="tassou-field">
+                              <span>Taille cible (Ko)</span>
+                              <input
+                                type="number"
+                                min={1}
+                                inputMode="numeric"
+                                value={it.sizeTargetKo}
+                                placeholder="ex. 500"
+                                onChange={(e) => patchItem(it.id, { sizeTargetKo: e.target.value })}
+                              />
+                            </label>
+                          )}
+                          {target?.stripMeta && (
+                            <label className="tassou-field check">
+                              <input type="checkbox" checked={it.stripMeta} onChange={(e) => patchItem(it.id, { stripMeta: e.target.checked })} />
+                              <span>Retirer EXIF et localisation</span>
+                            </label>
+                          )}
+                          {target?.id === 'jpeg' && (
+                            <label className="tassou-field">
+                              <span>Fond (transparence)</span>
+                              <select value={it.background} onChange={(e) => patchItem(it.id, { background: e.target.value as Background })}>
+                                <option value="white">Blanc</option>
+                                <option value="black">Noir</option>
+                              </select>
+                            </label>
+                          )}
+                          {target?.announcements.length ? (
+                            <ul className="tassou-announce">{target.announcements.map((announcement) => <li key={announcement}>{announcement}</li>)}</ul>
+                          ) : null}
+                          {compatibleProfiles.length > 0 && (
+                            <label className="tassou-field">
+                              <span>Appliquer un profil</span>
+                              <select value="" onChange={(e) => {
+                                const profile = compatibleProfiles.find((entry) => entry.id === e.target.value)
+                                if (profile) applyProfile(it, profile)
+                              }}>
+                                <option value="" disabled>Choisir un profil</option>
+                                {compatibleProfiles.map((profile) => <option key={profile.id} value={profile.id}>{profile.name}</option>)}
+                              </select>
+                            </label>
+                          )}
+                          <label className="tassou-field">
+                            <span>Nom du profil personnalisé</span>
+                            <input value={profileDraft[it.id] ?? ''} onChange={(e) => setProfileDraft((prev) => ({ ...prev, [it.id]: e.target.value }))} />
+                          </label>
+                          <button type="button" className="tassou-btn ghost" disabled={!it.targetId || !profileDraft[it.id]?.trim()} onClick={() => void saveCustomProfile(it)}>Enregistrer le profil</button>
+                          {compatibleProfiles.filter((profile) => profiles.some((saved) => saved.id === profile.id)).map((profile) => (
+                            <button key={profile.id} type="button" className="tassou-btn ghost" onClick={() => void deleteProfile(profile.id)}>Supprimer le profil « {profile.name} »</button>
+                          ))}
+                          <button type="button" className="tassou-btn ghost" aria-label="Monter dans la file" onClick={() => moveItem(it.id, -1)}>↑</button>
+                          <button type="button" className="tassou-btn ghost" aria-label="Descendre dans la file" onClick={() => moveItem(it.id, 1)}>↓</button>
+                        </fieldset>
+                      </details>
+                    )}
+                  </li>
+                )
+              })}
+            </ul>
+            {hasResults && <button type="button" className="tassou-btn ghost tassou-batch-export" onClick={() => void downloadBatch().catch(() => notify('Export ZIP impossible'))}>Exporter les résultats (ZIP)</button>}
+          </section>
+        )}
       </section>
       {comparator && comparator.item.result && (
         <Comparator

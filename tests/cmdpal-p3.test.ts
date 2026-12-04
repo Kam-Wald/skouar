@@ -79,7 +79,7 @@ describe('Ctrl+K — lot P3 (Racine, Suricate, Tassou)', () => {
     div.remove()
   })
 
-  it('Tassou : Ctrl+K ouvre la palette (import, file, historique)', async () => {
+  it('Tassou : Ctrl+K ouvre la palette (import et file)', async () => {
     const { React, root, div } = await boot('/app/tassou', '../src/apps/tassou/TassouApp', '../src/apps/tassou/store')
     await ctrlK(React)
     const p = pal(div)
@@ -87,7 +87,7 @@ describe('Ctrl+K — lot P3 (Racine, Suricate, Tassou)', () => {
     const text = p!.textContent ?? ''
     expect(text).toContain('Importer des fichiers')
     expect(text).toContain('Vider la file')
-    expect(text).toContain('historique')
+    expect(text).not.toContain('historique')
     await React.act(async () => { root.unmount() })
     div.remove()
   })
