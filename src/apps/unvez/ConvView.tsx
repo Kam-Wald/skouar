@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ArrowDownUp, Bookmark } from 'lucide-react'
+import { ArrowDownUp, Bookmark, Copy } from 'lucide-react'
 import { onCmd } from '../../shared/cmdbar'
+import { notify } from '../../shared/notify'
 import { allUnits, families, findFamily, findUnit } from './units'
 import { allConversions, factorLabel, formatFR, fromBase, parseAmount, parseDuration, toBase } from './logic'
 import type { UnvezSettings } from './store'
@@ -84,8 +85,18 @@ export default function ConvView({ settings, onSettings, seed, onSaveMemo }: Pro
 
   const rows = base === null ? [] : allConversions(fam, base)
 
+  const copyResult = async (): Promise<void> => {
+    try {
+      await navigator.clipboard.writeText(bText)
+      notify('Résultat copié')
+    } catch {
+      notify('Copie impossible')
+    }
+  }
+
   return (
-    <section className="unvez-view unvez-conv">
+    <section className="unvez-view unvez-conv" aria-labelledby="unvez-conv-title">
+      <h1 id="unvez-conv-title" className="unvez-tool-title">Conversion d’unités</h1>
       <label className="conv-top">
         Type de mesure
         <select aria-label="Famille d'unités" value={fam.id} onChange={(e) => pickFamily(e.target.value)}>
@@ -113,25 +124,28 @@ export default function ConvView({ settings, onSettings, seed, onSaveMemo }: Pro
         </ul>
       )}
       <div className="conv-pair">
-        <div className="conv-field">
-          <input aria-label="Valeur source" inputMode="decimal" value={aText} placeholder="0" onChange={(e) => setAText(e.target.value)} />
-          <select aria-label="Unité source" value={from.id} onChange={(e) => setFromId(e.target.value)}>
-            {fam.units.map((u) => (
-              <option key={u.id} value={u.id}>{u.symbol} — {u.label}</option>
-            ))}
-          </select>
-        </div>
+        <label className="conv-label" htmlFor="unvez-source">Valeur de départ</label>
+        <input id="unvez-source" aria-label="Valeur source" inputMode="decimal" value={aText} placeholder="0" onChange={(e) => setAText(e.target.value)} />
+        <select id="unvez-source-unit" aria-label="Unité source" value={from.id} onChange={(e) => setFromId(e.target.value)}>
+          {fam.units.map((u) => (
+            <option key={u.id} value={u.id}>{u.label} ({u.symbol})</option>
+          ))}
+        </select>
         <button type="button" className="conv-swap" aria-label="Échanger source et cible" title="Inverser les unités" onClick={swap}>
           <ArrowDownUp size={19} aria-hidden />
         </button>
-        <div className="conv-field">
-          <input aria-label="Valeur convertie" value={bText} placeholder="—" readOnly />
-          <select aria-label="Unité cible" value={to.id} onChange={(e) => setToId(e.target.value)}>
-            {fam.units.map((u) => (
-              <option key={u.id} value={u.id}>{u.symbol} — {u.label}</option>
-            ))}
-          </select>
+        <label className="conv-label" htmlFor="unvez-result">Résultat</label>
+        <div className="conv-output">
+          <input id="unvez-result" aria-label="Valeur convertie" value={bText} placeholder="—" readOnly />
+          <button type="button" className="conv-copy" aria-label="Copier le résultat" title="Copier le résultat" disabled={!bText} onClick={() => void copyResult()}>
+            <Copy size={16} aria-hidden />
+          </button>
         </div>
+        <select id="unvez-target-unit" aria-label="Unité cible" value={to.id} onChange={(e) => setToId(e.target.value)}>
+          {fam.units.map((u) => (
+            <option key={u.id} value={u.id}>{u.label} ({u.symbol})</option>
+          ))}
+        </select>
       </div>
       <p className="conv-formula">
         {factorLabel(fam, from, to)}

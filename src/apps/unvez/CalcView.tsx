@@ -205,16 +205,19 @@ export default function CalcView({ settings, onSettings, seed, onSaveMemo }: Pro
   const sci = settings.sci !== false
 
   return (
-    <section className="unvez-view unvez-calc">
+    <section className={`unvez-view unvez-calc${tab === 'sci' ? ' unvez-calc-sci' : ''}`} aria-labelledby="unvez-calc-title">
+      <h1 id="unvez-calc-title" className="unvez-tool-title">Calculatrice</h1>
       <div className="calc-tabs">
-        <button type="button" className={`unvez-btn${tab === 'simple' ? ' active' : ''}`} aria-pressed={tab === 'simple'} onClick={() => setTab('simple')}>
-          Simple
-        </button>
-        {sci && (
-          <button type="button" className={`unvez-btn${tab === 'sci' ? ' active' : ''}`} aria-pressed={tab === 'sci'} onClick={() => setTab('sci')}>
-            Scientifique
+        <div className="calc-variants" role="group" aria-label="Type de calculatrice">
+          <button type="button" className={`unvez-btn${tab === 'simple' ? ' active' : ''}`} aria-pressed={tab === 'simple'} onClick={() => setTab('simple')}>
+            Simple
           </button>
-        )}
+          {sci && (
+            <button type="button" className={`unvez-btn${tab === 'sci' ? ' active' : ''}`} aria-pressed={tab === 'sci'} onClick={() => setTab('sci')}>
+              Scientifique
+            </button>
+          )}
+        </div>
         {tab === 'sci' && (
           <span className="calc-mode" role="group" aria-label="Mode d'angle">
             {(['DEG', 'RAD', 'GRAD'] as const).map((m) => (
@@ -225,17 +228,6 @@ export default function CalcView({ settings, onSettings, seed, onSaveMemo }: Pro
           </span>
         )}
       </div>
-      <ol className="calc-tape" aria-label="Historique des calculs">
-        {tape.length === 0 && <li className="unvez-empty">Aucun calcul pour l’instant.</li>}
-        {tape.map((t, i) => (
-          <li key={`${t.raw}-${i}`}>
-            <button type="button" className="calc-tape-row" onClick={() => reuseTape(t)} title="Réutiliser ce résultat">
-              <small>{t.expr} =</small>
-              <strong>{t.result}</strong>
-            </button>
-          </li>
-        ))}
-      </ol>
       <div className="calc-display">
         <div className="calc-expr">{justEval && expr ? `${expr} =` : ' '}</div>
         <div className="calc-out" aria-live="polite">{display}</div>
@@ -288,6 +280,17 @@ export default function CalcView({ settings, onSettings, seed, onSaveMemo }: Pro
           </button>
         ))}
       </div>
+      <ol className="calc-tape" aria-label="Historique des calculs">
+        {tape.length === 0 && <li className="unvez-empty">Aucun calcul pour l’instant.</li>}
+        {tape.map((t, i) => (
+          <li key={`${t.raw}-${i}`}>
+            <button type="button" className="calc-tape-row" onClick={() => reuseTape(t)} title="Réutiliser ce résultat">
+              <small>{t.expr} =</small>
+              <strong>{t.result}</strong>
+            </button>
+          </li>
+        ))}
+      </ol>
     </section>
   )
 }
