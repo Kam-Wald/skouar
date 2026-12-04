@@ -10,13 +10,14 @@ import GraphView from '../parts/GraphView'
 import { buildGraph, sortEvents } from '../graph'
 
 interface Props {
+  section: 'plan' | 'fiches'
   state: SkridState
   updateDoc: (id: string, patch: Partial<SkridDoc>) => void
   setState: (fn: (s: SkridState) => SkridState) => void
   openDoc: (id: string) => void
 }
 
-export default function EccrivainView({ state, updateDoc, setState, openDoc }: Props): JSX.Element {
+export default function EccrivainView({ section, state, updateDoc, setState, openDoc }: Props): JSX.Element {
   const [dragId, setDragId] = useState<string | null>(null)
   const [overId, setOverId] = useState<string | null>(null)
   const [confirmDel, setConfirmDel] = useState<string | null>(null)
@@ -263,7 +264,7 @@ export default function EccrivainView({ state, updateDoc, setState, openDoc }: P
 
   return (
     <div className="skrid-ecrivain">
-      <section className="skrid-card">
+      {section === 'plan' && (<section className="skrid-card">
         <div className="skrid-card-head">
           <h2 className="skrid-card-title">🖋️ Plan du livre — {state.bookTitle}</h2>
           <div className="skrid-card-actions">
@@ -312,9 +313,9 @@ export default function EccrivainView({ state, updateDoc, setState, openDoc }: P
         )}
         <ul className="skrid-plan">{plan.map((d) => renderRow(d, 0))}</ul>
         {plan.length === 0 && <p className="skrid-hint">Aucune page — crée un chapitre ou une page depuis la vue Document.</p>}
-      </section>
+      </section>)}
 
-      <section className="skrid-card">
+      {section === 'fiches' && (<section className="skrid-card">
         <div className="skrid-card-head">
           <h2 className="skrid-card-title">🗂️ Fiches & mémos ({annexes.length})</h2>
           <div className="skrid-card-actions">
@@ -383,7 +384,7 @@ export default function EccrivainView({ state, updateDoc, setState, openDoc }: P
           ))}
           {annexes.length === 0 && <p className="skrid-hint">Aucune fiche ni mémo — crée-en un ci-dessus.</p>}
         </div>
-      </section>
+      </section>)}
 
       {pdfOpen && (
         <div className="skrid-pop-backdrop">

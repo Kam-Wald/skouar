@@ -37,13 +37,7 @@ import DocumentView from './views/DocumentView'
 import EccrivainView from './views/EcrivainView'
 import StatsView from './views/StatsView'
 
-type View = 'doc' | 'ecrivain' | 'stats'
-
-const VIEWS: { id: View; label: string; icon: string; stub: string }[] = [
-  { id: 'doc', label: 'Document', icon: '📄', stub: '' },
-  { id: 'ecrivain', label: 'Écrivain', icon: '🖋️', stub: '' },
-  { id: 'stats', label: 'Stats', icon: '📊', stub: '' }
-]
+type View = 'doc' | 'ecrivain' | 'fiches' | 'stats'
 
 export default function SkridApp(): JSX.Element {
   const [st, setSt] = useState<SkridState | null>(null)
@@ -280,6 +274,14 @@ export default function SkridApp(): JSX.Element {
     notify(mode === 'doc' ? 'Nouveau document créé' : 'Nouvelle page créée 📄')
   }, [mode])
 
+  const addFiche = useCallback(() => {
+    const fiche = createDoc('Nouvelle fiche')
+    fiche.kind = 'fiche'
+    fiche.ficheType = 'perso'
+    setSt((state) => state ? { ...state, docs: [...state.docs, fiche], currentId: fiche.id, tabs: openTab(tabsOf(state.tabs), fiche.id) } : state)
+    setView('doc')
+  }, [])
+
   const openDoc = useCallback(
     (id: string) => {
       const cur = stRef.current?.docs.find((d) => d.id === stRef.current?.currentId)
@@ -472,8 +474,9 @@ export default function SkridApp(): JSX.Element {
   if (!st) return <AppSkeleton />
 
   const docs = orderedDocs(st.docs)
-  const current = st.docs.find((d) => d.id === st.currentId) ?? docs[0] ?? null
-  const activeView = VIEWS.find((v) => v.id === view) ?? VIEWS[0]
+  const textDocs = docs.filter((doc) => doc.kind !== 'fiche' && doc.kind !== 'memo')
+  const editableDocs = mode === 'roman' ? docs : textDocs
+  const current = editableDocs.find((doc) => doc.id === st.currentId) ?? editableDocs[0] ?? null
 
   // Commandes réels de la barre commune (lot 4) — les recherches/exports de page
   // sont exécutés dans DocumentView via le bus skouar:cmd:skrid.
@@ -579,23 +582,16 @@ export default function SkridApp(): JSX.Element {
         <button type="button" className="app-sidebar-link" aria-label="Nouvelle page" onClick={addPage}>
           ＋ Nouvelle page
         </button>
-        <nav className="skrid-views" aria-label="Vues de Skrid">
-          {VIEWS.map((v) => (
-            <button
-              key={v.id}
-              type="button"
-              className="app-sidebar-link"
-              aria-label={`Vue ${v.label}`}
-              aria-current={view === v.id ? 'page' : undefined}
-              onClick={() => setView(v.id)}
-            >
-              <span aria-hidden>{v.icon}</span> {v.label}
-            </button>
-          ))}
+        <nav className="skrid-views" aria-label="Outils du roman">
+          <button type="button" className="app-sidebar-link" aria-label="Fiches et mémos" aria-current={view === 'fiches' ? 'page' : undefined}
+            onClick={() => setView('fiches')}>Fiches et mémos</button>
+          <button type="button" className="app-sidebar-link" aria-label="Créer une fiche" onClick={addFiche}>Créer une fiche</button>
+          <button type="button" className="app-sidebar-link" aria-label="Statistiques" aria-current={view === 'stats' ? 'page' : undefined}
+            onClick={() => setView('stats')}>Statistiques</button>
         </nav>
       </div>}
       <div className="skrid-page-list" role="list" aria-label={mode === 'roman' ? "Pages du livre" : "Documents"}>
-        {docs.map((d) => (
+        {textDocs.map((d) => (
           <div key={d.id} className={`skrid-page-row${current?.id === d.id ? ' active' : ''}`} role="listitem">
             <button
               type="button"
@@ -628,7 +624,7 @@ export default function SkridApp(): JSX.Element {
             </span>
           </div>
         ))}
-        {docs.length === 0 && <p className="skrid-hint">Aucune page — crée-en une avec le bouton du haut.</p>}
+        {textDocs.length === 0 && <p className="skrid-hint">Aucune page — crée-en une avec le bouton du haut.</p>}
       </div>
       {confirmDelBook && st && (
         <p className="skrid-hint skrid-del-book-hint">
@@ -671,7 +667,7 @@ export default function SkridApp(): JSX.Element {
       logo={`${import.meta.env.BASE_URL}app-icons/skrid.svg`}
       contextTitle={mode === 'roman' ? st.bookTitle : undefined}
       sidebarStart={{
-        home: { onClick: () => setView(mode === 'roman' ? 'ecrivain' : 'doc') },
+        home: { ariaLabel: 'Accueil', onClick: () => setView(mode === 'roman' ? 'ecrivain' : 'doc'), current: mode === 'roman' ? view === 'ecrivain' : view === 'doc' },
         create: mode === 'roman' ? <button type="button" className="app-sidebar-link" aria-label="Nouveau livre" onClick={onNewBook}>Nouveau livre</button> : <button type="button" className="app-sidebar-link" aria-label="Nouveau document" onClick={addPage}>Nouveau document</button>,
         import: <button type="button" className="app-sidebar-link" onClick={() => openFileRef.current?.click()}>Importer un document</button>
       }}
@@ -682,7 +678,13 @@ export default function SkridApp(): JSX.Element {
     >
       <div className="skrid-mode-toggle" role="group" aria-label="Mode d’utilisation de Skrid">
         <button type="button" className={mode === 'doc' ? 'active' : ''} aria-pressed={mode === 'doc'}
-          onClick={() => setModeState('doc')} title="Traitement de texte simple">Document</button>
+          onClick={() => {
+            if (mode === 'doc') return
+            setModeState('doc')
+            const selected = textDocs.find((doc) => doc.id === st.currentId) ?? textDocs[0]
+            if (selected) openDoc(selected.id)
+            else setView('doc')
+          }} title="Traitement de texte simple">Document</button>
         <button type="button" className={mode === 'roman' ? 'active' : ''} aria-pressed={mode === 'roman'}
           onClick={() => { if (mode !== 'roman') { setModeState('roman'); setView('ecrivain') } }} title="Roman complet (fiches, graphe, stats)">Roman</button>
       </div>
@@ -704,20 +706,19 @@ export default function SkridApp(): JSX.Element {
             tabs={st.tabs}
             dirty={dirty}
             onCloseTab={closeTabCb}
-            onPinTab={pinTabCb}
+            onPinTab={mode === 'roman' ? pinTabCb : undefined}
+            tabDocs={editableDocs}
             onReorderTabs={reorderTabsCb}
             onReopenTab={reopenTabCb}
           />
-        ) : view === 'ecrivain' ? (
-          <EccrivainView state={st} updateDoc={updateDoc} setState={setState} openDoc={openDoc} />
+        ) : view === 'ecrivain' || view === 'fiches' ? (
+          <EccrivainView section={view === 'fiches' ? 'fiches' : 'plan'} state={st} updateDoc={updateDoc} setState={setState} openDoc={openDoc} />
         ) : view === 'stats' ? (
           <StatsView state={st} />
         ) : (
           <div className="skrid-doc-stub">
-            <h1 className="skrid-doc-title">
-              <span aria-hidden>{activeView.icon}</span> {activeView.label}
-            </h1>
-            <p className="skrid-hint">{activeView.stub}</p>
+            <h1 className="skrid-doc-title">Aucun document ouvert</h1>
+            <p className="skrid-hint">Ouvre un document depuis la barre latérale ou crée-en un.</p>
           </div>
         )}
       </div>

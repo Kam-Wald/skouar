@@ -224,7 +224,7 @@ describe('Skrid — S5 (smoke jsdom, CDC §5.B/§6.B/§6.H/§7)', () => {
 
   it('commentaire en marge (sélection → 💬 → popover → supprimer) + @mention insérée et cliquable', async () => {
     const { React, root, div, store, btn, go, tab } = await renderApp()
-    await go('Vue Écrivain')
+    await go('Fiches et mémos')
     await go('Nouvelle fiche')
     await flush(React, 300)
     await go('Ouvrir la page Chapitre 1')

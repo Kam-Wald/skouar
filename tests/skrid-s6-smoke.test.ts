@@ -287,7 +287,7 @@ describe('Skrid — S6 (smoke jsdom, CDC §5.A/§6.A/§6.C/§6.D/§6.F/§6.G/§8
       })
     }
     const { React, root, div, store, btn, go } = await renderApp(seed)
-    await go('Vue Écrivain')
+    await go('Fiches et mémos')
     await click(React, btn('Afficher la chronologie des événements')!)
     await flush(React, 300)
     const items = Array.from(div.querySelectorAll('.skrid-tl-list .skrid-ver-row')) as HTMLButtonElement[]
@@ -299,7 +299,7 @@ describe('Skrid — S6 (smoke jsdom, CDC §5.A/§6.A/§6.C/§6.D/§6.F/§6.G/§8
     let st = await state(store)
     expect(st.currentId).toBe('e1')
 
-    await go('Vue Écrivain')
+    await go('Fiches et mémos')
     await click(React, btn('Afficher la carte des relations')!)
     await flush(React, 400)
     const svg = div.querySelector('svg.skrid-graph') as SVGElement

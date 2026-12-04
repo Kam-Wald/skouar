@@ -71,7 +71,8 @@ interface Props {
   tabs?: SkridTabs
   dirty: Record<string, boolean>
   onCloseTab: (id: string) => void
-  onPinTab: (id: string) => void
+  tabDocs: SkridDoc[]
+  onPinTab?: (id: string) => void
   onReorderTabs: (fromId: string, toId: string) => void
   onReopenTab: (id: string) => void
 }
@@ -92,7 +93,7 @@ const downloadBlob = (blob: Blob, filename: string): void => {
   setTimeout(() => URL.revokeObjectURL(url), 4000)
 }
 
-export default function DocumentView({ cmdSearch, state, current, updateDoc, bumpDaily, undo, redo, savedAt, saveStatus, openDoc, setState, onImport, tabs, dirty, onCloseTab, onPinTab, onReorderTabs, onReopenTab }: Props): JSX.Element {
+export default function DocumentView({ cmdSearch, state, current, updateDoc, bumpDaily, undo, redo, savedAt, saveStatus, openDoc, setState, onImport, tabs, dirty, onCloseTab, onPinTab, tabDocs, onReorderTabs, onReopenTab }: Props): JSX.Element {
   const editorRef = useRef<HTMLDivElement>(null)
   const imgRef = useRef<HTMLInputElement>(null)
   const impRef = useRef<HTMLInputElement>(null)
@@ -821,7 +822,7 @@ export default function DocumentView({ cmdSearch, state, current, updateDoc, bum
     <div
       className={`skrid-doc${mode === 'focus' ? ' skrid-mode-focus' : ''}${mode === 'read' ? ' skrid-mode-read' : ''}${tw ? ' skrid-tw' : ''}`}
     >
-      <DocTabs docs={state.docs} tabs={tabs} currentId={current.id} dirty={dirty} onOpen={openDoc} onClose={onCloseTab} onPin={onPinTab} onReorder={onReorderTabs} onReopen={onReopenTab} />
+      <DocTabs docs={tabDocs} tabs={tabs} currentId={current.id} dirty={dirty} onOpen={openDoc} onClose={onCloseTab} onPin={onPinTab} onReorder={onReorderTabs} onReopen={onReopenTab} />
       <Ribbon api={api} collapsed={collapsed} onToggleCollapse={() => setCollapsed((c) => !c)} />
       <div className="skrid-chap-nav">
         <button type="button" className="skrid-mini" aria-label="Page précédente" disabled={chapIdx <= 0} onClick={() => goChapter(-1)}>
