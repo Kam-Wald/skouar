@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import '../../styles/13-skeud.css'
 import AppShell, { AppSkeleton } from '../../shared/AppShell'
 import { notify } from '../../shared/notify'
+import { sendBlobToTrameflash } from '../../shared/handoff'
 import { openPhotoViewer, type ViewerItem } from '../../shared/PhotoViewer'
 import { useDismiss } from '../../shared/useDismiss'
 import { snapshotBeforeImport } from '../../shared/backup'
@@ -526,6 +527,13 @@ export default function SkeudApp(): JSX.Element {
               </label>
               <button type="button" className="sk-thumb-img" aria-label={`Ouvrir ${img.name}`} onClick={() => setCur(img.id)}>
                 {urlOf(img.blob) ? <img src={urlOf(img.blob)} alt="" /> : <span aria-hidden>🖼</span>}
+              </button>
+              <button type="button" className="sk-thumb-zoom" aria-label={`Envoyer ${img.name} vers Trameflash`} title="Envoyer vers Trameflash 🎬"
+                onClick={async () => {
+                  const r = await sendBlobToTrameflash(img.blob, img.name, 'skeud')
+                  notify(r.stored ? 'Envoyé dans la boîte de réception de Trameflash 🎬' : `${img.name} téléchargé — importe-le dans Trameflash`)
+                }}>
+                🎬
               </button>
               <button type="button" className="sk-thumb-zoom" aria-label={`Voir en grand ${img.name}`} title="Voir en grand" onClick={() => viewLarge(img)}>
                 🔍

@@ -1,3 +1,4 @@
+import { sendBlobToTrameflash } from '../../shared/handoff'
 import { useMemo, useState } from 'react'
 import { encodeMp3, encodeWav } from '../tassou/audio'
 import type { Caps } from '../tassou/matrix'
@@ -43,7 +44,7 @@ export default function ExportDialog({ projectName, edit, sources, sampleRate, c
   const [names, setNames] = useState<string[]>(() => excerpts.map((e, i) => `${i + 1} — ${e.label}`))
   const [busy, setBusy] = useState(false)
 
-  const doWav = (r: { channels: Float32Array[]; frames: number } | null, name: string): void => {
+  const doWav = async (r: { channels: Float32Array[]; frames: number } | null, name: string): Promise<void> => {
     if (!r || !r.frames) {
       notify('Rien à exporter sur cette plage')
       return
@@ -51,6 +52,8 @@ export default function ExportDialog({ projectName, edit, sources, sampleRate, c
     const buf = pcmToBuffer(r.channels, sampleRate)
     downloadBlob(encodeWav(buf), name)
     notify(`Export WAV téléchargé — ${fmtTime(r.frames / sampleRate)}`)
+    const r2 = await sendBlobToTrameflash(encodeWav(pcmToBuffer(r.channels, sampleRate)), name, 'klevet')
+    notify(r2.stored ? 'Aussi envoyé dans la boîte de réception de Trameflash 🎬' : 'WAV téléchargé — importe-le dans Trameflash (trop lourd)')
   }
 
   const doMp3 = async (): Promise<void> => {
