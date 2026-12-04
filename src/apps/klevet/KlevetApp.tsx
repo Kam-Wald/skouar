@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import '../../styles/17-klevet.css'
 import AppShell from '../../shared/AppShell'
+import { CommandPalette, useCmdK, type PaletteCommand } from '../../shared/CommandPalette'
 import { notify } from '../../shared/notify'
 import { uid } from '../../shared/db'
 import { apps } from '../registry'
@@ -53,6 +54,8 @@ const safeName = (s: string): string => s.replace(/[\\/:*?"<>|]/g, '_').trim() |
 
 export default function KlevetApp() {
   const [view, setView] = useState<'home' | 'editor' | 'record'>('home')
+  const [palOpen, setPalOpen] = useState(false)
+  useCmdK(true, () => setPalOpen((o) => !o))
   const [projects, setProjects] = useState<ProjectRow[]>([])
   const [open, setOpen] = useState<OpenState | null>(null)
   const [q, setQ] = useState('')
@@ -280,6 +283,19 @@ export default function KlevetApp() {
     ]
   }
 
+  const paletteCommands: PaletteCommand[] = (() => {
+    const cmds: PaletteCommand[] = [
+      { id: 'home', label: 'Accueil Klevet', icon: '🏠', run: () => setView('home') },
+      { id: 'record', label: 'Nouvel enregistrement (micro)', icon: '🎙', keywords: 'créer capturer prise', run: () => setView('record') },
+      { id: 'import-audio', label: 'Ouvrir un fichier audio', icon: '📥', keywords: 'importer wav mp3', run: () => importRef.current?.click() },
+      { id: 'import-pkg', label: 'Importer un projet (.klevet.zip)', icon: '🗜', keywords: 'restaurer sauvegarde', run: () => importRefPkg.current?.click() },
+      ...projects.slice(0, 8).map((p) => ({ id: `proj-${p.id}`, label: `Ouvrir « ${p.name} » dans l’éditeur`, icon: '🎛', run: () => void openInEditor(p) }))
+    ]
+    for (const s of commands.search ?? []) cmds.push({ id: `search-${s.id}`, label: s.label, icon: '🔍', run: () => s.run('') })
+    for (const e of commands.contentExports ?? []) cmds.push({ id: `exp-${e.id}`, label: e.label, icon: '⬇', hint: e.hint, run: e.run })
+    return cmds
+  })()
+
   const sidebar = (
     <>
       <p className="kl-side-label">Projets récents</p>
@@ -384,6 +400,7 @@ export default function KlevetApp() {
           }}
         />
       )}
+      {palOpen && <CommandPalette commands={paletteCommands} onClose={() => setPalOpen(false)} title="Commandes Klevet" />}
     </AppShell>
   )
 }

@@ -141,7 +141,7 @@ describe('Kod — recherche + navigation + palette (smoke jsdom, CDC §8/§6.K)'
 
     await key(React, window, { key: 'k', ctrlKey: true })
     await flush(React, 40)
-    setInput(input(div, 'Palette de commandes (Ctrl+K)'), 'trier')
+    setInput(div.querySelector('input.skpal-input') as HTMLInputElement, 'trier')
     await flush(React, 40)
     const sortBtn = btn(div, 'Trier les lignes (A → Z)')
     expect(sortBtn).toBeTruthy()

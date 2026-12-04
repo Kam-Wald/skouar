@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Play, Pause, Scissors, Trash2, Plus, Download, Film, Music, Type, Image as ImageIcon, Mic } from 'lucide-react'
 import AppShell from '../../shared/AppShell'
+import { CommandPalette, useCmdK, type PaletteCommand } from '../../shared/CommandPalette'
 import { notify } from '../../shared/notify'
 import { apps } from '../registry'
 import {
@@ -83,6 +84,8 @@ export default function TrameflashApp(): JSX.Element {
   const [zoom, setZoom] = useState(40) // px par seconde
   const [exporting, setExporting] = useState<RenderProgress | null>(null)
   const [homeQuery, setHomeQuery] = useState('')
+  const [palOpen, setPalOpen] = useState(false)
+  useCmdK(true, () => setPalOpen((o) => !o))
   const [inbox, setInbox] = useState<HandoffItem[]>(() => listHandoffs('trameflash'))
   const [titleStyles, setTitleStyles] = useState<TitleStyle[]>([])
   useEffect(() => { void listTitleStyles().then(setTitleStyles) }, [])
@@ -211,6 +214,18 @@ export default function TrameflashApp(): JSX.Element {
       abortRef.current = null
     }
   }
+
+  const paletteCommands: PaletteCommand[] = (() => {
+    const cmds: PaletteCommand[] = [
+      { id: 'home', label: 'Accueil Trameflash', icon: '🏠', run: () => { setView('home'); setProject(null) } },
+      { id: 'new', label: 'Nouveau projet', icon: '➕', keywords: 'créer', run: () => void create() },
+      { id: 'import', label: 'Importer un projet (.trameflash.zip)', icon: '📥', keywords: 'ouvrir restaurer sauvegarde', run: () => fileRef.current?.click() },
+      { id: 'search', label: 'Rechercher un projet', icon: '🔍', keywords: 'trouver filtrer', run: () => { setView('home'); setHomeQuery('') } },
+      ...(view === 'editor' && project ? [{ id: 'export', label: `Exporter la vidéo « ${project.name} »`, icon: '⬇', keywords: 'rendre télécharger mp4 webm', run: () => void doExport() }] : []),
+      ...projects.filter((p) => !p.parentId).slice(0, 8).map((p) => ({ id: `proj-${p.id}`, label: `Ouvrir le projet « ${p.name} »`, icon: '🎬', run: () => void openProject(p.id) }))
+    ]
+    return cmds
+  })()
 
   // --- Aperçu ---
   const previewRef = useRef<HTMLDivElement>(null)
@@ -650,6 +665,7 @@ export default function TrameflashApp(): JSX.Element {
           </div>
         </section>
       )}
+      {palOpen && <CommandPalette commands={paletteCommands} onClose={() => setPalOpen(false)} title="Commandes Trameflash" />}
     </AppShell>
   )
 }

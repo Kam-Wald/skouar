@@ -35,7 +35,7 @@ export function CommandPalette({ commands, onClose, placeholder = 'Une commandeâ
   useDismiss(POP_KEY, true, () => onClose())
 
   const results = useMemo(
-    () => fuzzyRank(query, commands, (c) => `${c.label} ${c.keywords ?? ''}`.trim()).slice(0, 12),
+    () => fuzzyRank(query, commands, (c) => `${c.label} ${c.keywords ?? ''}`.trim()).slice(0, 20),
     [query, commands]
   )
 
@@ -93,6 +93,7 @@ export function CommandPalette({ commands, onClose, placeholder = 'Une commandeâ
               type="button"
               role="option"
               id={`skpal-opt-${cmd.id}`}
+              aria-label={cmd.label}
               aria-selected={i === index}
               className="skpal-item"
               onClick={() => run(cmd)}

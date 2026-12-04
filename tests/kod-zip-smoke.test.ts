@@ -154,9 +154,9 @@ describe('Kod — ZIP + extraits + modèles + comparer (smoke jsdom, CDC §13/§
 
     await key(React, window, { key: 'k', ctrlKey: true })
     await flush(React, 40)
-    setInput(div.querySelector('input[aria-label="Palette de commandes (Ctrl+K)"]') as HTMLInputElement, 'log')
+    setInput(div.querySelector('input.skpal-input') as HTMLInputElement, 'log')
     await flush(React, 40)
-    await key(React, div.querySelector('input[aria-label="Palette de commandes (Ctrl+K)"]') as HTMLInputElement, { key: 'Enter' })
+    await key(React, div.querySelector('input.skpal-input') as HTMLInputElement, { key: 'Enter' })
     await flush(React, 100)
     const ta = div.querySelector('textarea[aria-label="Éditeur — app.ts"]') as HTMLTextAreaElement
     expect(ta.value).toBe('console.log()' + APP)
