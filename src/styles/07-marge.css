@@ -815,3 +815,168 @@
 .marge-ocr-matches{ list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:4px; max-height:180px; overflow:auto; }
 .marge-ocr-match{ width:100%; text-align:left; border:1px solid var(--border); background:var(--panel-2); color:var(--text); border-radius:8px; padding:5px 8px; font-size:11.5px; cursor:pointer; }
 .marge-ocr-match:hover{ border-color:var(--accent); }
+
+.marge-workspace {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-width: 0;
+  gap: 8px;
+}
+.marge-reader-toolbar,
+.marge-reader-group {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.marge-reader-toolbar {
+  position: relative;
+  z-index: 20;
+  flex: none;
+  padding: 6px 8px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+}
+.marge-reader-title {
+  max-width: min(320px, 100%);
+  padding-inline: 5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.marge-reader-group {
+  border-inline-start: 1px solid var(--border);
+  padding-inline-start: 6px;
+}
+.marge-reader-group .marge-page-in { width: 3.5rem; }
+.marge-reader-toolbar .db-btn { min-height: 31px; }
+.marge-reader-toolbar .db-btn[aria-expanded='true'] { background: var(--accent-soft); }
+.marge-reader-body,
+.marge-reader-stage {
+  display: flex;
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+}
+.marge-reader-body {
+  border-radius: 10px;
+  background: var(--panel-2);
+}
+.marge-reader-stage { padding-inline-start: 57px; }
+.marge-reader-viewport {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.marge-reader-viewport .marge-pages:not(.two) {
+  align-items: safe center;
+}
+.marge-reader-palette {
+  position: absolute;
+  z-index: 15;
+  inset-block-start: 12px;
+  inset-inline-start: 8px;
+}
+.marge-palette-tools {
+  display: grid;
+  gap: 3px;
+  justify-items: stretch;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  background: var(--panel);
+  box-shadow: var(--shadow);
+}
+.marge-reader-palette .marge-tool {
+  display: grid;
+  place-items: center;
+  min-height: 35px;
+  padding: 3px;
+  border-color: transparent;
+  background: transparent;
+  font-size: .66rem;
+}
+.marge-reader-palette .marge-tool:is(:hover, .active) {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.marge-reader-menu { position: relative; }
+.marge-reader-pop {
+  position: absolute;
+  inset-inline-start: calc(100% + 6px);
+  inset-block-start: 0;
+  width: max-content;
+  max-width: min(320px, calc(100vw - 80px));
+  min-width: 130px;
+  max-height: min(65dvh, 500px);
+  overflow: auto;
+  padding: 10px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
+  border-radius: 10px;
+}
+.marge-reader-pop[hidden],
+.marge-reader-panel[hidden] { display: none; }
+.marge-display-pop {
+  inset-block-start: calc(100% + 5px);
+  inset-inline-start: auto;
+  inset-inline-end: 0;
+  display: grid;
+  gap: 4px;
+}
+.marge-signpad-cv { max-width: 100%; touch-action: none; }
+.marge-sign-pop { width: min(310px, calc(100vw - 80px)); }
+.marge-reader-panel {
+  flex: 0 0 min(290px, 37%);
+  min-width: 0;
+  padding: 12px;
+  overflow: auto;
+  background: var(--panel);
+  border-inline-start: 1px solid var(--border);
+}
+.marge-panel-close { float: inline-end; }
+@media (max-width: 740px) {
+  .marge-reader-stage { padding: 0 0 48px; }
+  .marge-reader-palette {
+    inset: auto 5px 5px;
+  }
+  .marge-palette-tools {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .marge-reader-palette .marge-tool { min-width: 34px; }
+  .marge-reader-palette .marge-reader-pop {
+    inset: auto 0 calc(100% + 6px);
+    margin-inline: auto;
+  }
+  .marge-reader-panel {
+    position: absolute;
+    z-index: 16;
+    inset: auto 0 0;
+    max-height: min(45dvh, 450px);
+    width: 100%;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    box-shadow: var(--shadow);
+  }
+  .marge-reader-viewport .marge-pages { padding-inline: 8px; }
+  .marge-display-pop { inset-inline: 0 auto; }
+}
+.marge-sign-new {
+  margin-block-start: 8px;
+}
+.marge-sign-new summary {
+  cursor: pointer;
+  font-weight: 600;
+  padding: 6px 0;
+}
+@media (min-width: 741px) {
+  .marge-reader-palette .marge-sign-pop { inset-block-start: min(105px, 16dvh); }
+}

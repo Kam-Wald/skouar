@@ -5,7 +5,7 @@ import { PDFDocument } from 'pdf-lib'
 import AppShell from '../../shared/AppShell'
 import CompareView from './CompareView'
 import DocPages from './DocPages'
-import DocSidebar from './DocSidebar'
+import DocWorkspace from './DocWorkspace'
 import FolderBar from './FolderBar'
 import LibraryView from './LibraryView'
 import PagesManager from './PagesManager'
@@ -52,7 +52,7 @@ export default function MargeApp() {
   const [cur, setCur] = useState<MargeDoc | null>(null)
   const [cmp, setCmp] = useState<[MargeDoc, MargeDoc] | null>(null)
   const [pagesMgr, setPagesMgr] = useState<MargeDoc | null>(null)
-  const mainRef = useRef<HTMLElement>(null)
+  const mainRef = useRef<HTMLDivElement>(null)
   const v = useDocViewer(view === 'view' ? cur : null, { noFind: true })
   const fileRef = useRef<HTMLInputElement>(null)
   const [params, setParams] = useSearchParams()
@@ -268,7 +268,7 @@ export default function MargeApp() {
   }
 
   // Commandes réelles de la barre commune (lot 4) : recherche (lecteur ou bibliothèque)
-  // pilotée directement ici ; les exports du PDF ouvert sont exécutés dans DocSidebar
+  // pilotée directement ici ; les exports du PDF ouvert sont exécutés dans DocWorkspace
   // via le bus skouar:cmd:marge pour réutiliser ses fonctions existantes.
   const commands: AppCommands = (() => {
     const search: CmdSearchScope[] = []
@@ -313,7 +313,7 @@ export default function MargeApp() {
         {
           title: 'Annotations',
           items: [
-            { keys: 'touche de l’outil', label: 'sélectionner l’outil d’annotation (barre latérale)' },
+            { keys: 'touche de l’outil', label: 'sélectionner l’outil d’annotation (palette du PDF)' },
             { keys: 'clic sur la page', label: 'poser l’annotation avec l’outil actif' }
           ]
         }
@@ -329,7 +329,6 @@ export default function MargeApp() {
       commands={commands}
       className={`marge-app${dragOver ? ' drag-over' : ''}`}
       mainClass="marge-main"
-      mainRef={mainRef}
       onDragOver={(e) => {
         e.preventDefault()
         setDragOver(true)
@@ -341,50 +340,25 @@ export default function MargeApp() {
         import: <button type="button" className="app-sidebar-link" onClick={() => fileRef.current?.click()}>Importer des PDF</button>
       }}
       sidebar={
-        view === 'view' && cur ? (
-          <DocSidebar
-            doc={cur}
-            v={v}
-            onClose={closeFile}
-            onSaveForm={(b) => void saveForm(b)}
-            onOpenPages={() => cur && setPagesMgr(cur)}
-            onToast={(msg, action) => setToast({ key: Date.now(), msg, action })}
-          />
-        ) : view === 'cmp' ? (
-          <div className="marge-side">
-            <button className="db-btn marge-side-btn" onClick={closeCompare}>
-              ← Bibliothèque
-            </button>
-          </div>
-        ) : (
-        <>
           <FolderBar
             folders={folders}
             docs={docs}
             folderSel={folderSel}
             dragDocId={dragDocId}
-            onSelect={setFolderSel}
+            onSelect={(id) => { if (view === 'cmp') closeCompare(); else if (view === 'view') closeFile(); setFolderSel(id) }}
             onDropDoc={(fid) => void dropDoc(fid)}
             onCreate={(n, i, c) => void createFolder(n, i, c)}
             onDeleteFolder={(id) => void removeFolder(id)}
           />
-          <div className="marge-side-actions">
-            <p className="marge-empty">
-              {docs.length} document{docs.length > 1 ? 's' : ''} PDF · {mergeSel.length} sélectionné{mergeSel.length > 1 ? 's' : ''}
-            </p>
-            <button className="db-btn marge-side-btn skouar-drop-zone" onClick={() => fileRef.current?.click()}>
-              Déposer ou choisir un PDF
-            </button>
-            <button className="db-btn marge-side-btn" disabled={mergeSel.length < 2} onClick={() => void mergeSelected()}>
-              📚 Fusionner la sélection ({mergeSel.length})
-            </button>
-          </div>
-        </>
-        )
       }
     >
       {view === 'view' && cur ? (
-        <DocPages doc={cur} v={v} mainRef={mainRef} />
+        <DocWorkspace key={cur.id} doc={cur} v={v} viewportRef={mainRef}
+          onSaveForm={(bytes) => void saveForm(bytes)}
+          onOpenPages={() => setPagesMgr(cur)}
+          onToast={(msg, action) => setToast({ key: Date.now(), msg, action })}>
+          <DocPages doc={cur} v={v} mainRef={mainRef} />
+        </DocWorkspace>
       ) : view === 'cmp' && cmp ? (
         <CompareView a={cmp[0]} b={cmp[1]} onClose={closeCompare} />
       ) : (
@@ -405,7 +379,6 @@ export default function MargeApp() {
         onDuplicate={(d) => void duplicate(d)}
         onDragDocStart={setDragDocId}
         onOpen={openFile}
-        onOpenPages={(d) => setPagesMgr(d)}
         onCompare={openCompare}
       />
       )}

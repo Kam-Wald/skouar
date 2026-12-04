@@ -174,8 +174,9 @@ describe('Marge S10b — PNG, numérotation, comparaison (smoke jsdom)', () => {
 
       // page courante (1) → a-p1.png
       await React.act(async () => {
-        ;(div.querySelector('.marge-png-btn') as HTMLButtonElement).click()
+        ;(div.querySelector('.cmdbar button[aria-label="Exporter"]') as HTMLButtonElement).click()
       })
+      await React.act(async () => { btnByText(div, 'Exporter la page 1 en PNG').click() })
       await until(React, () => downloads.includes('a-p1.png'))
 
       // page 2 via le champ de navigation → a-p2.png
@@ -183,8 +184,9 @@ describe('Marge S10b — PNG, numérotation, comparaison (smoke jsdom)', () => {
         setVal(div.querySelector('.marge-page-in') as HTMLInputElement, '2')
       })
       await React.act(async () => {
-        ;(div.querySelector('.marge-png-btn') as HTMLButtonElement).click()
+        ;(div.querySelector('.cmdbar button[aria-label="Exporter"]') as HTMLButtonElement).click()
       })
+      await React.act(async () => { btnByText(div, 'Exporter la page 2 en PNG').click() })
       await until(React, () => downloads.includes('a-p2.png'))
 
       // panneau pages : ⬇ sur la vignette p.3 → a-p3.png
@@ -210,8 +212,10 @@ describe('Marge S10b — PNG, numérotation, comparaison (smoke jsdom)', () => {
       const { listDocs } = await import('../src/apps/marge/store')
       await until(React, () => div.querySelectorAll('.marge-card').length === 2)
       await React.act(async () => {
-        ;(cardOf(div, 'a.pdf').querySelector('.marge-card-pages') as HTMLButtonElement).click()
+        cardOf(div, 'a.pdf').click()
       })
+      await until(React, () => !!div.querySelector('.marge-reader-toolbar'))
+      await React.act(async () => { btnByText(div, 'Organiser les pages').click() })
       await until(React, () => !!div.querySelector('.marge-pm'))
       await React.act(async () => {
         setVal(div.querySelector('.marge-pm-numstart') as HTMLInputElement, '5')

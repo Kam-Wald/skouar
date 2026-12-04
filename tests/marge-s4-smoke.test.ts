@@ -157,7 +157,7 @@ describe('Marge S4 — visionneuse et navigation (smoke jsdom)', () => {
         ;(div.querySelector('.marge-card') as HTMLElement).click()
       })
       await until(React, () => !!pageIn(div))
-      const zoomSel = () => div.querySelector('.marge-viewopts select') as HTMLSelectElement
+      const zoomSel = () => div.querySelector('select[aria-label="Zoom"]') as HTMLSelectElement
       await React.act(async () => {
         setSelect(zoomSel(), '1.5')
       })
@@ -165,20 +165,21 @@ describe('Marge S4 — visionneuse et navigation (smoke jsdom)', () => {
       await React.act(async () => {
         window.dispatchEvent(new KeyboardEvent('keydown', { key: '+' }))
       })
-      await until(React, () => Number(zoomSel().value) > 1.5 || (div.querySelector('.marge-viewopts select') as HTMLSelectElement).value !== '1.5')
+      await until(React, () => Number(zoomSel().value) > 1.5 || (div.querySelector('select[aria-label="Zoom"]') as HTMLSelectElement).value !== '1.5')
       await React.act(async () => {
-        btnByText(div, '2 pages').click()
+        btnByText(div, 'Affichage').click()
+        btnByText(div, 'Deux pages').click()
       })
       await until(React, () => !!div.querySelector('.marge-pages.two'))
       expect(localStorage.getItem('skouar:marge:2p')).toBe('1')
       await React.act(async () => {
-        btnByText(div, 'Rotation +90°').click()
+        btnByText(div, 'Rotation à droite').click()
       })
       const { listDocs } = await import('../src/apps/marge/store')
       await until(React, () => false, 300)
       expect((await listDocs())[0].rotation).toBe(90)
       await React.act(async () => {
-        btnByText(div, 'Mode nuit').click()
+        btnByText(div, 'Inverser les couleurs du PDF').click()
       })
       await until(React, () => !!div.querySelector('.marge-pages.night'))
       expect(localStorage.getItem('skouar:marge:night')).toBe('1')
@@ -196,6 +197,7 @@ describe('Marge S4 — visionneuse et navigation (smoke jsdom)', () => {
         ;(div.querySelector('.marge-card') as HTMLElement).click()
       })
       await until(React, () => !!pageIn(div) && pageIn(div).value === '3')
+      await React.act(async () => { btnByText(div, 'Vignettes').click() })
       const outline = () => div.querySelector('.marge-outline-item') as HTMLButtonElement
       await until(React, () => !!outline())
       expect(outline().textContent).toContain('Chapitre 1')
@@ -205,7 +207,7 @@ describe('Marge S4 — visionneuse et navigation (smoke jsdom)', () => {
       await until(React, () => pageIn(div).value === '3')
       await until(React, () => div.querySelectorAll('.marge-thumb').length === 5)
       await React.act(async () => {
-        btnByText(div, 'présenter').click()
+        btnByText(div, 'Présenter').click()
       })
       await until(React, () => !!div.querySelector('.marge-present'))
       await React.act(async () => {
@@ -220,7 +222,7 @@ describe('Marge S4 — visionneuse et navigation (smoke jsdom)', () => {
       await until(React, () => false, 1200)
       expect((await listDocs())[0].lastPage).toBe(4)
       await React.act(async () => {
-        btnByText(div, 'Bibliothèque').click()
+        btnByText(div, 'Accueil').click()
       })
       await until(React, () => !!div.querySelector('.marge-lib'))
     } finally {
