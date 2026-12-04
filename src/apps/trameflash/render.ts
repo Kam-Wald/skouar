@@ -164,6 +164,23 @@ export async function renderProject(
         await drawClipFrame(c, c.local)
       }
     }
+    // Sous-titres incrustés (V2a)
+    for (const sub of project.subtitles) {
+      if (t < sub.start || t >= sub.start + sub.dur) continue
+      const fs = (44 / 1080) * height
+      ctx.font = `600 ${fs}px system-ui, sans-serif`
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'middle'
+      const lines = sub.text.split('\n')
+      const y0 = height * 0.9 - (lines.length - 1) * fs * 0.7
+      for (const [i, line] of lines.entries()) {
+        const w = ctx.measureText(line).width + fs * 0.7
+        ctx.fillStyle = 'rgba(0,0,0,0.65)'
+        ctx.fillRect(width / 2 - w / 2, y0 + i * fs * 1.3 - fs * 0.75, w, fs * 1.5)
+        ctx.fillStyle = '#fff'
+        ctx.fillText(line, width / 2, y0 + i * fs * 1.3)
+      }
+    }
     // Titres incrustés
     for (const ti of project.titles) {
       if (t < ti.start || t >= ti.start + ti.dur) continue

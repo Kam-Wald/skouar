@@ -172,3 +172,28 @@ describe('trameflash V1b1 — réglages image, filtres, transitions', () => {
     expect(maxTransitionOut(q, q.clips[0], 30)).toBe(3) // min(10, 8, 20, 3) = 3
   })
 })
+
+describe('trameflash V2a — sous-titres + .srt', () => {
+  it('exportSrt / parseSrt aller-retour, tolérance virgule/point', async () => {
+    const { newProject, addSubtitle, exportSrt, parseSrt, removeClip } = await import('../src/apps/trameflash/model')
+    let p = newProject('x')
+    p = addSubtitle(p, 1.5)
+    p = { ...p, subtitles: [{ id: 's1', start: 1.5, dur: 2.25, text: 'Bonjour' }, { id: 's2', start: 4, dur: 1, text: 'le monde' }] }
+    const srt = exportSrt(p)
+    expect(srt).toContain('00:00:01,500 --> 00:00:03,750')
+    expect(srt).toContain('Bonjour')
+    const back = parseSrt(srt.replace(/,/g, '.')) // tolère le point
+    expect(back).toHaveLength(2)
+    expect(back[0].start).toBeCloseTo(1.5)
+    expect(back[0].dur).toBeCloseTo(2.25)
+    expect(back[1].text).toBe('le monde')
+  })
+
+  it('removeClip ripple décale aussi les sous-titres', async () => {
+    const { newProject, addClip, addSubtitle, removeClip } = await import('../src/apps/trameflash/model')
+    let p = addClip(newProject('x'), video)
+    p = addSubtitle(p, 15)
+    const q = removeClip(p, p.clips[0].id, true)
+    expect(q.subtitles[0].start).toBe(0) // sous-titre dans la zone supprimée = ramené au point de coupe
+  })
+})
