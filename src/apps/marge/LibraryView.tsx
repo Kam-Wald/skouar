@@ -19,7 +19,6 @@ interface Props {
   onDelete: (doc: MargeDoc) => void
   onDuplicate: (doc: MargeDoc) => void
   onDragDocStart: (id: string) => void
-  onOpenPages?: (doc: MargeDoc) => void
 }
 
 export default function LibraryView({
@@ -38,7 +37,6 @@ export default function LibraryView({
   onDelete,
   onDuplicate,
   onDragDocStart,
-  onOpenPages
 }: Props) {
   const [editId, setEditId] = useState<string | null>(null)
   const [draft, setDraft] = useState('')
@@ -142,18 +140,6 @@ export default function LibraryView({
                 </span>
               </div>
               <div className="marge-card-tools">
-                {onOpenPages && (
-                  <button
-                    className="marge-card-pages"
-                    title="Gérer les pages (réordonner, extraire, insérer… → nouveau document)"
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      onOpenPages(d)
-                    }}
-                  >
-                    🗒
-                  </button>
-                )}
                 <button
                   className="marge-card-dup"
                   title="Dupliquer (copie de travail)"

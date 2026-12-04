@@ -222,7 +222,7 @@ export default function TresApp() {
 
   const commands: AppCommands = {
     search: [{ id: 'projects', label: 'Dans les projets Tres', placeholder: 'Nom de projet…', run: (s) => dispatchCmd('tres', { type: 'search', q: s }) }],
-    exports: open
+    contentExports: view !== 'home' && open
       ? open.kind === 'sketch'
         ? [
             { id: 'png', label: 'Exporter le croquis en PNG', run: () => dispatchCmd('tres', { type: 'export-png' }) },
@@ -234,8 +234,7 @@ export default function TresApp() {
             { id: 'pdf', label: 'Exporter la planche en PDF (cadres ordonnés)', run: () => dispatchCmd('tres', { type: 'export-pdf' }) },
             { id: 'pkg', label: 'Exporter le projet éditable (.tres.zip)', run: () => dispatchCmd('tres', { type: 'export-package' }) }
           ]
-      : [{ id: 'none', label: 'Aucun rendu à exporter pour l’instant', run: () => notify('Ouvre un projet pour exporter') }],
-    backups: [],
+      : [],
     help: [
       {
         title: 'Croquis',

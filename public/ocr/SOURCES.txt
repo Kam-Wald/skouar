@@ -1,4 +1,4 @@
 Sources OCR (versions fixées) :
 - worker.min.js : tesseract.js 5.1.1 (MIT)
-- tesseract-core-lstm.wasm : tesseract.js-core 5.x (Apache-2.0)
+- tesseract-core-lstm.wasm.js : tesseract.js-core 5.1.1 (Apache-2.0)
 - fra.traineddata.gz : @tesseract.js-data/fra 1.0.0 (pack 4.0.0, tessdata, Apache-2.0)

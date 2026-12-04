@@ -499,7 +499,7 @@ export default function SkridApp(): JSX.Element {
             }
           ]
         : []
-    const exports: AppCommands['exports'] = []
+    const exports: AppCommands['contentExports'] = []
     if (view === 'doc' && cur) {
       const t = cur.title.trim() || 'Sans titre'
       exports.push(
@@ -522,8 +522,7 @@ export default function SkridApp(): JSX.Element {
     })
     return {
       search,
-      exports,
-      backups: [],
+      contentExports: exports,
       help: SKRID_HELP
     }
   })()
@@ -675,6 +674,7 @@ export default function SkridApp(): JSX.Element {
       sidebarClass="skrid-sidebar"
       mainClass="blocs-main skrid-main"
       commands={commands}
+      beforeBackup={flushSave}
     >
       <div className="skrid-mode-toggle" role="group" aria-label="Mode d’utilisation de Skrid">
         <button type="button" className={mode === 'doc' ? 'active' : ''} aria-pressed={mode === 'doc'}

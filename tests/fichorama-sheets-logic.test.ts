@@ -43,13 +43,13 @@ describe('fichorama — fiches (CDC 4)', () => {
   })
 
   it('sortSheets : note (défaut), date, titre, favoris', () => {
-    const a = makeSheet('c1', 'Alpha', 5, {}, '', false, null)
-    const b = makeSheet('c1', 'Beta', 9, {}, '', true, null)
-    const c = makeSheet('c1', 'Gamma', 9, {}, '', false, null)
+    const a = { ...makeSheet('c1', 'Alpha', 5, {}, '', false, null), createdAt: 4 }
+    const b = { ...makeSheet('c1', 'Beta', 9, {}, '', true, null), createdAt: 3 }
+    const c = { ...makeSheet('c1', 'Gamma', 9, {}, '', false, null), createdAt: 2 }
     expect(sortSheets([a, b, c], 'note').map((s) => s.title)).toEqual(['Beta', 'Gamma', 'Alpha'])
     expect(sortSheets([a, b, c], 'fav').map((s) => s.title)).toEqual(['Beta', 'Gamma', 'Alpha'])
     expect(sortSheets([a, b, c], 'titre').map((s) => s.title)).toEqual(['Alpha', 'Beta', 'Gamma'])
-    expect(sortSheets([a, b, c], 'date').length).toBe(3)
+    expect(sortSheets([c, a, b], 'date').map((s) => s.title)).toEqual(['Alpha', 'Beta', 'Gamma'])
   })
 
   it('searchSheets : plein texte titre + commentaire (7.C)', () => {

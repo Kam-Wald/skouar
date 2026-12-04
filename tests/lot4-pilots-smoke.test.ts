@@ -85,7 +85,7 @@ async function until(React: typeof import('react'), fn: () => boolean, ms = 3000
 }
 
 const cmdBtn = (div: HTMLElement, label: string): HTMLElement | null => div.querySelector(`.cmdbar [aria-label="${label}"]`)
-const CMD_LABELS = ['Accueil Skouar', 'Rechercher', 'Exporter', 'Aide', 'Réglages']
+const CMD_LABELS = ['Accueil Skouar', 'Rechercher', 'Sauvegarder les données', 'Aide', 'Réglages']
 
 async function renderWith(App: React.ComponentType, path = '/app/x') {
   const React = await import('react')
@@ -167,14 +167,11 @@ describe('lot 4 — pilotes Skrid / Marge / Unvez + lanceur', () => {
       await key(React, document, { key: 'Escape' })
       await flush(React, 60)
 
-      // critère : exports précis (page courante + livre)
-      await click(React, cmdBtn(div, 'Exporter')!)
-      await flush(React)
-      panel = div.querySelector('.cmdpanel') as HTMLElement
-      expect(panel.textContent).toContain('Exporter la page')
-      expect(panel.textContent).toContain('en PDF')
-      expect(panel.textContent).toContain('Exporter tout le livre')
-      expect(panel.textContent).toContain('Sauvegarde de toute la suite (ZIP)')
+      await click(React, div.querySelector<HTMLButtonElement>('main .content-export-trigger')!)
+      const exports = div.querySelector('.content-export-panel')
+      expect(exports?.textContent).toContain('Exporter la page')
+      expect(exports?.textContent).toContain('en PDF')
+      expect(exports?.textContent).toContain('Exporter tout le livre')
       await key(React, document, { key: 'Escape' })
       await flush(React, 60)
 
@@ -232,11 +229,12 @@ describe('lot 4 — pilotes Skrid / Marge / Unvez + lanceur', () => {
       // critère 3 : panneau export utilisable quand aucun PDF n'est ouvert
       await key(React, document, { key: 'Escape' })
       await flush(React, 60)
-      await click(React, cmdBtn(div, 'Exporter')!)
+      await click(React, cmdBtn(div, 'Sauvegarder les données')!)
       await flush(React)
       panel = div.querySelector('.cmdpanel') as HTMLElement
-      expect(panel.textContent).toContain('Aucun contenu à exporter dans cette vue')
-      expect(panel.textContent).toContain('Sauvegarde de toute la suite (ZIP)')
+      expect(div.querySelector('main .content-export-trigger')).toBeNull()
+      expect(panel.textContent).toContain('Sauvegarder les données de Marge')
+      expect(panel.textContent).toContain('Sauvegarder toutes les données de Skouar')
       await key(React, document, { key: 'Escape' })
       await flush(React, 60)
 
@@ -252,13 +250,12 @@ describe('lot 4 — pilotes Skrid / Marge / Unvez + lanceur', () => {
       expect(panel.textContent).toContain('Dans mes annotations')
       await key(React, document, { key: 'Escape' })
       await flush(React, 60)
-      await click(React, cmdBtn(div, 'Exporter')!)
+      const exportButton = div.querySelector<HTMLButtonElement>('.marge-reader-toolbar .content-export-trigger')!
+      await click(React, exportButton)
       await flush(React)
-      panel = div.querySelector('.cmdpanel') as HTMLElement
+      panel = div.querySelector('.content-export-panel') as HTMLElement
       expect(panel.textContent).toContain('Exporter ce PDF annoté')
-      expect(panel.textContent).toContain('rapport 2026-annote.pdf')
       expect(panel.textContent).toContain('Télécharger le PDF original')
-      // l'export JSON passe bien par le bus skouar:cmd:marge → DocSidebar
       const objSpy = vi.fn(() => 'blob:fake')
       URL.createObjectURL = objSpy as unknown as typeof URL.createObjectURL
       const jsonItem = Array.from(panel.querySelectorAll('.cmd-item')).find((b) => b.textContent?.includes('(JSON)')) as HTMLButtonElement
@@ -266,7 +263,7 @@ describe('lot 4 — pilotes Skrid / Marge / Unvez + lanceur', () => {
       await flush(React, 120)
       expect(objSpy).toHaveBeenCalled()
       expect(div.querySelector('.cmdpanel')).toBeNull()
-      expect(document.activeElement).toBe(cmdBtn(div, 'Exporter'))
+      expect(document.activeElement).toBe(exportButton)
     } finally {
       await React.act(async () => {
         root.unmount()
@@ -300,10 +297,10 @@ describe('lot 4 — pilotes Skrid / Marge / Unvez + lanceur', () => {
       // critère 4 : panneau export utilisable même sans rien à exporter + sauvegarde de l'app
       await key(React, document, { key: 'Escape' })
       await flush(React, 60)
-      await click(React, cmdBtn(div, 'Exporter')!)
+      await click(React, cmdBtn(div, 'Sauvegarder les données')!)
       await flush(React)
       panel = div.querySelector('.cmdpanel') as HTMLElement
-      expect(panel.textContent).toContain('Aucun contenu à exporter dans cette vue')
+      expect(panel.textContent).toContain('Sauvegarder les données de Unvez')
       expect(panel.textContent).toContain('Exporter mes données Unvez (JSON restaurable)')
       expect(panel.textContent).toContain('.json')
       await key(React, document, { key: 'Escape' })

@@ -5,9 +5,12 @@ import ThemeButton from './ThemeButton'
 import { SettingsDialog } from './Settings'
 import { SidebarResizer, useSidebarWidth } from './useSidebarWidth'
 import { useDismiss } from './useDismiss'
+import { APP_DB_MAP } from './db'
+import { notify } from './notify'
+import ContentExportMenu from './ContentExportMenu'
 import type { AppCommands } from './cmdbar'
 import HelpList, { COMMON_HELP } from './HelpList'
-import { House, Search, ArrowUpFromLine, LifeBuoy, PanelLeft, SlidersHorizontal } from 'lucide-react'
+import { House, Search, Archive, LifeBuoy, PanelLeft, SlidersHorizontal } from 'lucide-react'
 
 export function AppSkeleton(): JSX.Element {
   return (
@@ -26,7 +29,7 @@ type CmdPanel = 'search' | 'export' | 'help' | 'settings'
 
 const PANEL_LABEL: Record<CmdPanel, string> = {
   search: 'Rechercher',
-  export: 'Exporter',
+  export: 'Sauvegarder les données',
   help: 'Aide',
   settings: 'Réglages'
 }
@@ -53,6 +56,7 @@ interface AppShellProps extends Omit<HTMLAttributes<HTMLDivElement>, 'children'>
   settingsPanel?: ReactNode
   /** commandes réelles de l'app courante (recherches, exports, aide) pour la barre commune */
   commands?: AppCommands
+  beforeBackup?: () => Promise<boolean | void>
   /** l'app gère déjà Ctrl+F globalement elle-même (ex. Kod) : la barre ne s'ouvre pas */
   nativeFind?: boolean
   children: ReactNode
@@ -75,6 +79,7 @@ export default function AppShell({
   mainRef,
   settingsPanel,
   commands,
+  beforeBackup,
   nativeFind = false,
   className,
   style,
@@ -96,6 +101,21 @@ export default function AppShell({
   const [searchScopeId, setSearchScopeId] = useState('')
   const [searchQ, setSearchQ] = useState('')
   const openedRef = useRef<CmdPanel | null>(null)
+  const backupInProgress = useRef(false)
+  const saveData = async (target?: string): Promise<void> => {
+    if (backupInProgress.current) return
+    backupInProgress.current = true
+    try {
+      if (await beforeBackup?.() === false) return
+      const { downloadBackup } = await import('./backup')
+      await downloadBackup(target)
+      notify('Sauvegarde exportée')
+    } catch {
+      notify('Export de la sauvegarde impossible')
+    } finally {
+      backupInProgress.current = false
+    }
+  }
   const searchBtnRef = useRef<HTMLButtonElement>(null)
   const exportBtnRef = useRef<HTMLButtonElement>(null)
   const helpBtnRef = useRef<HTMLButtonElement>(null)
@@ -225,12 +245,12 @@ export default function AppShell({
                 ref={exportBtnRef}
                 type="button"
                 className={`cmd-btn${panel === 'export' ? ' active' : ''}`}
-                aria-label="Exporter"
+                aria-label={PANEL_LABEL.export}
                 aria-expanded={panel === 'export'}
-                title="Exporter le contenu courant ou sauvegarder l'appli"
+                title={PANEL_LABEL.export}
                 onClick={() => toggleCmd('export')}
               >
-                <ArrowUpFromLine size={20} aria-hidden />
+                <Archive size={20} aria-hidden />
               </button>
               <button
                 ref={helpBtnRef}
@@ -307,46 +327,28 @@ export default function AppShell({
               )}
               {panel === 'export' && (
                 <>
-                  <h3 className="cmd-panel-title">Exporter le contenu courant</h3>
-                  {(commands?.exports ?? []).length === 0 ? (
-                    <p className="cmd-empty">Aucun contenu à exporter dans cette vue.</p>
-                  ) : (
-                    (commands?.exports ?? []).map((x) => (
-                      <button
-                        key={x.id}
-                        type="button"
-                        className="cmd-item"
-                        onClick={() => {
-                          x.run()
-                          closeCmd()
-                        }}
-                      >
-                        <span>{x.label}</span>
-                        {x.hint && <span className="cmd-item-hint">{x.hint}</span>}
-                      </button>
-                    ))
+                  <h3 className="cmd-panel-title">Sauvegarder les données</h3>
+                  {Object.hasOwn(APP_DB_MAP, appId) && (
+                    <button type="button" className="cmd-item" onClick={() => { closeCmd(); void saveData(appId) }}>
+                      Sauvegarder les données de {appName}
+                    </button>
                   )}
-                  <div className="cmd-sep" />
-                  <h3 className="cmd-panel-title">Sauvegarde de l’appli (restaurable)</h3>
-                  {(commands?.backups ?? []).length === 0 ? (
-                    <p className="cmd-empty">Pas de sauvegarde propre à cette appli — la sauvegarde de toute la suite se fait dans les réglages.</p>
-                  ) : (
-                    (commands?.backups ?? []).map((b) => (
-                      <button
-                        key={b.id}
-                        type="button"
-                        className="cmd-item"
-                        onClick={() => {
-                          b.run()
-                          closeCmd()
-                        }}
-                      >
-                        <span>{b.label}</span>
-                        {b.hint && <span className="cmd-item-hint">{b.hint}</span>}
+                  <button type="button" className="cmd-item" onClick={() => { closeCmd(); void saveData() }}>
+                    Sauvegarder toutes les données de Skouar
+                  </button>
+                  <p className="cmd-hint">Archives ZIP restaurables depuis Réglages → Général.</p>
+                  {!!commands?.backups?.length && <details className="cmd-backup-formats">
+                    <summary>Autres formats de sauvegarde de {appName}</summary>
+                    {commands.backups.map((action) => (
+                      <button key={action.id} type="button" className="cmd-item" onClick={async () => {
+                        closeCmd()
+                        try { await action.run() } catch { notify('Export impossible') }
+                      }}>
+                        <span>{action.label}</span>
+                        {action.hint && <span className="cmd-item-hint">{action.hint}</span>}
                       </button>
-                    ))
-                  )}
-                  <p className="cmd-hint">Sauvegarde de toute la suite (ZIP) : ⚙️ Réglages → onglet « 🌐 Général ».</p>
+                    ))}
+                  </details>}
                 </>
               )}
               {panel === 'help' && (
@@ -407,6 +409,11 @@ export default function AppShell({
         </>
       )}
       <main className={mainClass + ' blocs-work-area'} ref={mainRef}>
+        {!!commands?.contentExports?.length && (
+          <div className="app-content-actions" aria-label="Actions du contenu">
+            <ContentExportMenu actions={commands.contentExports} />
+          </div>
+        )}
         {children}
       </main>
       {!hideChrome && status && <footer className="blocs-status">{status}</footer>}

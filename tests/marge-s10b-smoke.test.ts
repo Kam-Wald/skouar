@@ -141,7 +141,7 @@ const cardOf = (div: HTMLElement, title: string) =>
 import { inflateSync } from 'node:zlib'
 import { PDFArray, PDFDocument, PDFName, PDFRawStream } from 'pdf-lib'
 
-async function pageContent(bytes: Uint8Array, n: number): Promise<string> {
+async function pageContent(bytes: ArrayBuffer, n: number): Promise<string> {
   const doc = await PDFDocument.load(bytes)
   const page = doc.getPages()[n - 1]
   const c = page.node.Contents()
@@ -174,8 +174,9 @@ describe('Marge S10b — PNG, numérotation, comparaison (smoke jsdom)', () => {
 
       // page courante (1) → a-p1.png
       await React.act(async () => {
-        ;(div.querySelector('.marge-png-btn') as HTMLButtonElement).click()
+        ;(div.querySelector('.marge-reader-toolbar .content-export-trigger') as HTMLButtonElement).click()
       })
+      await React.act(async () => { btnByText(div, 'Exporter la page 1 en PNG').click() })
       await until(React, () => downloads.includes('a-p1.png'))
 
       // page 2 via le champ de navigation → a-p2.png
@@ -183,8 +184,9 @@ describe('Marge S10b — PNG, numérotation, comparaison (smoke jsdom)', () => {
         setVal(div.querySelector('.marge-page-in') as HTMLInputElement, '2')
       })
       await React.act(async () => {
-        ;(div.querySelector('.marge-png-btn') as HTMLButtonElement).click()
+        ;(div.querySelector('.marge-reader-toolbar .content-export-trigger') as HTMLButtonElement).click()
       })
+      await React.act(async () => { btnByText(div, 'Exporter la page 2 en PNG').click() })
       await until(React, () => downloads.includes('a-p2.png'))
 
       // panneau pages : ⬇ sur la vignette p.3 → a-p3.png
@@ -210,8 +212,10 @@ describe('Marge S10b — PNG, numérotation, comparaison (smoke jsdom)', () => {
       const { listDocs } = await import('../src/apps/marge/store')
       await until(React, () => div.querySelectorAll('.marge-card').length === 2)
       await React.act(async () => {
-        ;(cardOf(div, 'a.pdf').querySelector('.marge-card-pages') as HTMLButtonElement).click()
+        cardOf(div, 'a.pdf').click()
       })
+      await until(React, () => !!div.querySelector('.marge-reader-toolbar'))
+      await React.act(async () => { btnByText(div, 'Organiser les pages').click() })
       await until(React, () => !!div.querySelector('.marge-pm'))
       await React.act(async () => {
         setVal(div.querySelector('.marge-pm-numstart') as HTMLInputElement, '5')
@@ -224,11 +228,12 @@ describe('Marge S10b — PNG, numérotation, comparaison (smoke jsdom)', () => {
       await settle(React)
       const num = (await listDocs()).find((d) => d.title.includes('-numerote'))!
       expect(num.pages).toBe(4)
-      expect(await pageContent(new Uint8Array(await num.data.arrayBuffer()), 1)).toContain(hexLabel('5'))
-      expect(await pageContent(new Uint8Array(await num.data.arrayBuffer()), 4)).toContain(hexLabel('8'))
+      expect(await pageContent(await num.data.arrayBuffer(), 1)).toContain(hexLabel('5'))
+      expect(await pageContent(await num.data.arrayBuffer(), 4)).toContain(hexLabel('8'))
       // l'original n'a pas de numéros
       const a = (await listDocs()).find((d) => d.title === 'a.pdf')!
-      expect(await pageContent(new Uint8Array(await a.data.arrayBuffer()), 1)).not.toContain(hexLabel('5'))
+      expect(Buffer.from(await a.data.arrayBuffer()).subarray(0, 5).toString()).toBe('%PDF-')
+      expect(await pageContent(await a.data.arrayBuffer(), 1)).not.toContain(hexLabel('5'))
     } finally {
       root.unmount()
       div.remove()

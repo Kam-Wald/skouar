@@ -209,7 +209,8 @@ export default function SketchView({ projectId, drawingId, settings, onRenamed, 
   }, [selected, persist, readOnly])
 
   useEffect(() => {
-    return onCmd<{ type: 'export-svg' }>('tres', () => {
+    return onCmd<{ type: string }>('tres', (command) => {
+      if (command.type !== 'export-svg') return
       const h = histRef.current
       if (!h) return
       const blob = new Blob([drawingToSvg(h.present, !includeStudy)], { type: 'image/svg+xml' })
@@ -223,7 +224,8 @@ export default function SketchView({ projectId, drawingId, settings, onRenamed, 
   }, [includeStudy])
 
   useEffect(() => {
-    return onCmd<{ type: 'export-to-trameflash' }>('tres', async () => {
+    return onCmd<{ type: string }>('tres', async (command) => {
+      if (command.type !== 'export-to-trameflash') return
       const h = histRef.current
       if (!h) return
       const blob = new Blob([drawingToSvg(h.present, !includeStudy)], { type: 'image/svg+xml' })
@@ -235,7 +237,8 @@ export default function SketchView({ projectId, drawingId, settings, onRenamed, 
   }, [includeStudy])
 
   useEffect(() => {
-    return onCmd<{ type: 'export-png' }>('tres', () => {
+    return onCmd<{ type: string }>('tres', (command) => {
+      if (command.type !== 'export-png') return
       const h = histRef.current
       if (!h) return
       void renderPng(h.present, 2, true, !includeStudy, images).then((blob) => {
@@ -245,9 +248,9 @@ export default function SketchView({ projectId, drawingId, settings, onRenamed, 
         a.click()
         setTimeout(() => URL.revokeObjectURL(a.href), 4000)
         notify('PNG exporté')
-      })
+      }).catch(() => notify('Export PNG impossible'))
     })
-  }, [])
+  }, [includeStudy, images])
 
   const toLocal = (e: PointerEvent | React.PointerEvent): Vec => {
     const canvas = canvasRef.current!

@@ -137,8 +137,10 @@ async function docWidths(titlePart: string): Promise<number[]> {
 async function openPagesMgrFromCard(React: any, div: HTMLElement, title: string) {
   await React.act(async () => {
     const card = Array.from(div.querySelectorAll('.marge-card')).find((c) => c.textContent?.includes(title)) as HTMLElement
-    ;(card.querySelector('.marge-card-pages') as HTMLButtonElement).click()
+    card?.click()
   })
+  await until(React, () => !!div.querySelector('.marge-reader-toolbar'))
+  await React.act(async () => { btnByText(div, 'Organiser les pages').click() })
   await until(React, () => !!div.querySelector('.marge-pm'))
 }
 
@@ -171,7 +173,7 @@ describe('Marge S10 — gestion des pages (smoke jsdom)', () => {
       await React.act(async () => {
         ;(div.querySelector('.toast button') as HTMLButtonElement).click()
       })
-      await until(React, () => !div.querySelector('.toast') && (div.querySelectorAll('.marge-card').length === 2))
+      await until(React, () => !div.querySelector('.toast') && !!div.querySelector('.marge-reader-toolbar'))
       await settle(React)
       expect((await listDocs()).length).toBe(2)
 

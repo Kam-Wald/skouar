@@ -332,6 +332,7 @@ export default function KarnetoApp() {
       appName="Karneto"
       logo={LOGO}
       onLeave={flush}
+      beforeBackup={flush}
       hideChrome={focus}
       mainClass="blocs-main kn-main"
       contextTitle={current?.title}
@@ -349,7 +350,7 @@ export default function KarnetoApp() {
           { id: 'page', label: 'Dans cette page', run: (value) => { setScope('page'); setQuery(value); setMatchAt(0) } },
           { id: 'workspace', label: 'Dans Karneto', run: (value) => { setScope('workspace'); setQuery(value); setMatchAt(0) } }
         ],
-        exports: current ? (['md', 'html', 'pdf'] as const).map((format) => ({
+        contentExports: view === 'page' && current ? (['md', 'html', 'pdf'] as const).map((format) => ({
           id: format, label: `Exporter cette page en ${format === 'md' ? 'Markdown' : format.toUpperCase()}`,
           run: () => void import('./pageFiles').then(({ exportPage }) => exportPage(current, format)).catch(() => setError('Export impossible.'))
         })) : [],

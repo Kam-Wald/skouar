@@ -25,7 +25,6 @@ interface Props {
   onOpenFile: (id: string) => void
   onImportFiles: (files: File[]) => void
   gitDirty: Set<string>
-  onExportZip: () => void
   onImportZip: (files: File[]) => void
   onCompareFiles: (a: string, b: string) => void
 }
@@ -276,9 +275,6 @@ export default function Sidebar(props: Props): JSX.Element {
           </button>
           <button type="button" className={`kd-mini${showTrash ? ' active' : ''}`} aria-label="Corbeille" aria-pressed={showTrash} onClick={() => setShowTrash(!showTrash)}>
             🗑 {trash.length > 0 ? `(${trash.length})` : ''}
-          </button>
-          <button type="button" className="kd-mini" aria-label="Exporter le projet (.zip)" title="Exporter le projet en ZIP (corbeille exclue)" onClick={() => props.onExportZip()}>
-            📦
           </button>
           <button type="button" className="kd-mini" aria-label="Importer un projet (.zip)" title="Importer un ZIP : crée un nouveau projet (jamais d'écrasement)" onClick={() => zipInputRef.current?.click()}>
             📥

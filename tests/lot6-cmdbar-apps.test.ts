@@ -100,7 +100,7 @@ const unmount = async (React: typeof import('react'), root: import('react-dom/cl
 }
 
 const cmdBtn = (div: HTMLElement, label: string): HTMLElement | null => div.querySelector(`.cmdbar [aria-label="${label}"]`)
-const CMD_LABELS = ['Accueil Skouar', 'Rechercher', 'Exporter', 'Aide', 'Réglages']
+const CMD_LABELS = ['Accueil Skouar', 'Rechercher', 'Sauvegarder les données', 'Aide', 'Réglages']
 
 const dropDb = (name: string): Promise<void> =>
   new Promise((res) => {
@@ -111,7 +111,7 @@ const dropDb = (name: string): Promise<void> =>
     setTimeout(() => res(), 1500)
   })
 
-async function checkCommon(React: typeof import('react'), div: HTMLElement, appTitle: string, searchLabel: string, exportLabel: string): Promise<void> {
+async function checkCommon(React: typeof import('react'), div: HTMLElement, appTitle: string, searchLabel: string): Promise<void> {
   // critère 1 : les 5 commandes identiques, mêmes positions
   expect(Array.from(div.querySelectorAll('.cmdbar .cmd-btn')).map((b) => b.getAttribute('aria-label'))).toEqual(CMD_LABELS)
 
@@ -130,11 +130,11 @@ async function checkCommon(React: typeof import('react'), div: HTMLElement, appT
   expect(document.activeElement).toBe(cmdBtn(div, 'Rechercher'))
 
   // 📤 : panneau avec les possibilités réelles de l'app
-  await click(React, cmdBtn(div, 'Exporter')!)
+  await click(React, cmdBtn(div, 'Sauvegarder les données')!)
   await until(React, () => !!div.querySelector('.cmdpanel'))
   panel = div.querySelector('.cmdpanel') as HTMLElement
-  expect(panel.textContent).toContain(exportLabel)
-  expect(panel.textContent).toContain('Sauvegarde de toute la suite (ZIP)')
+  expect(panel.textContent).toContain(`Sauvegarder les données de ${appTitle}`)
+  expect(panel.textContent).toContain('Sauvegarder toutes les données de Skouar')
   await key(React, document, { key: 'Escape' })
   await until(React, () => !div.querySelector('.cmdpanel'))
 
@@ -167,7 +167,7 @@ describe('lot 6 — barre commune généralisée aux 7 apps restantes', () => {
     const { React, root, div } = await renderWith(TaolApp, '/app/taol')
     try {
       await until(React, () => !!div.querySelector('.tl-grid-wrap'))
-      await checkCommon(React, div, 'Taol', 'Dans la feuille', 'Exporter la feuille')
+      await checkCommon(React, div, 'Taol', 'Dans la feuille')
       // la frappe est partie dans la vraie barre de recherche Taol
       await click(React, cmdBtn(div, 'Rechercher')!)
       await until(React, () => !!div.querySelector('.cmdpanel'))
@@ -202,7 +202,7 @@ describe('lot 6 — barre commune généralisée aux 7 apps restantes', () => {
     const { React, root, div } = await renderWith(SkeudApp, '/app/skeud')
     try {
       await until(React, () => !!div.querySelector('.cmdbar'))
-      await checkCommon(React, div, 'Skeud', 'Dans la bibliothèque', 'ZIP restaurable')
+      await checkCommon(React, div, 'Skeud', 'Dans la bibliothèque')
       await click(React, cmdBtn(div, 'Rechercher')!)
       await until(React, () => !!div.querySelector('.cmdpanel'))
       const input = div.querySelector('.cmdpanel .cmd-input') as HTMLInputElement
@@ -222,7 +222,7 @@ describe('lot 6 — barre commune généralisée aux 7 apps restantes', () => {
     const { React, root, div } = await renderWith(KodApp, '/app/kod')
     try {
       await until(React, () => !!div.querySelector('.cmdbar'))
-      await checkCommon(React, div, 'Kod', 'Dans tout le projet', 'ZIP restaurable')
+      await checkCommon(React, div, 'Kod', 'Dans tout le projet')
       await click(React, cmdBtn(div, 'Rechercher')!)
       await until(React, () => !!div.querySelector('.cmdpanel'))
       const input = div.querySelector('.cmdpanel .cmd-input') as HTMLInputElement
@@ -243,7 +243,7 @@ describe('lot 6 — barre commune généralisée aux 7 apps restantes', () => {
     const { React, root, div } = await renderWith(CockpitApp, '/app/cockpit')
     try {
       await until(React, () => !!div.querySelector('.cmdbar'))
-      await checkCommon(React, div, 'Cockpit', 'palette', 'JSON restaurable')
+      await checkCommon(React, div, 'Cockpit', 'palette')
       await click(React, cmdBtn(div, 'Rechercher')!)
       await until(React, () => !!div.querySelector('.cmdpanel'))
       const input = div.querySelector('.cmdpanel .cmd-input') as HTMLInputElement
@@ -269,7 +269,7 @@ describe('lot 6 — barre commune généralisée aux 7 apps restantes', () => {
     const { React, root, div } = await renderWith(FichoramaApp, '/app/fichorama')
     try {
       await until(React, () => !!div.querySelector('.cmdbar'))
-      await checkCommon(React, div, 'Fichorama', 'Recherche globale', 'JSON restaurable')
+      await checkCommon(React, div, 'Fichorama', 'Recherche globale')
       await click(React, cmdBtn(div, 'Rechercher')!)
       await until(React, () => !!div.querySelector('.cmdpanel'))
       const input = div.querySelector('.cmdpanel .cmd-input') as HTMLInputElement
@@ -289,7 +289,7 @@ describe('lot 6 — barre commune généralisée aux 7 apps restantes', () => {
     const { React, root, div } = await renderWith(RacineApp, '/app/racine')
     try {
       await until(React, () => !!div.querySelector('.cmdbar'))
-      await checkCommon(React, div, 'Racine', 'Dans le journal', 'avec pièces jointes')
+      await checkCommon(React, div, 'Racine', 'Dans le journal')
       await click(React, cmdBtn(div, 'Rechercher')!)
       await until(React, () => !!div.querySelector('.cmdpanel'))
       const input = div.querySelector('.cmdpanel .cmd-input') as HTMLInputElement
@@ -299,7 +299,7 @@ describe('lot 6 — barre commune généralisée aux 7 apps restantes', () => {
       await until(React, () => (div.querySelector('input[aria-label="Rechercher dans les notes"]') as HTMLInputElement | null)?.value === 'note-zz')
       // le panneau export liste les 2 variantes de sauvegarde
       await key(React, document, { key: 'Escape' })
-      await click(React, cmdBtn(div, 'Exporter')!)
+      await click(React, cmdBtn(div, 'Sauvegarder les données')!)
       await until(React, () => !!div.querySelector('.cmdpanel'))
       const panel = div.querySelector('.cmdpanel') as HTMLElement
       expect(panel.textContent).toContain('sans les pièces jointes')
@@ -313,7 +313,7 @@ describe('lot 6 — barre commune généralisée aux 7 apps restantes', () => {
     const { React, root, div } = await renderWith(SuricateApp, '/app/suricate')
     try {
       await until(React, () => !!div.querySelector('.cmdbar'))
-      await checkCommon(React, div, 'Suricate', 'Dans tout l’historique', 'JSON restaurable')
+      await checkCommon(React, div, 'Suricate', 'Dans tout l’historique')
       await click(React, cmdBtn(div, 'Rechercher')!)
       await until(React, () => !!div.querySelector('.cmdpanel'))
       const input = div.querySelector('.cmdpanel .cmd-input') as HTMLInputElement

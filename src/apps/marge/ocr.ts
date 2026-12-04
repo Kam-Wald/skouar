@@ -6,9 +6,11 @@ const BASE = import.meta.env.BASE_URL
 export const OCR_CACHE = 'skouar-ocr'
 
 /** Ressources servies depuis les assets de Skouar (jamais de CDN) — versions fixées. */
+const OCR_CORE = `${BASE}ocr/tesseract-core-lstm.wasm.js`
+
 export const OCR_ASSETS = [
   { name: 'worker.min.js', url: `${BASE}ocr/worker.min.js`, approx: 124 * 1024 },
-  { name: 'tesseract-core-lstm.wasm', url: `${BASE}ocr/tesseract-core-lstm.wasm`, approx: 2859424 },
+  { name: 'tesseract-core-lstm.wasm.js', url: OCR_CORE, approx: 3938277 },
   { name: 'fra.traineddata.gz', url: `${BASE}ocr/fra.traineddata.gz`, approx: 6279601 }
 ] as const
 
@@ -86,7 +88,7 @@ export async function runOcr(docData: ArrayBuffer, opts: OcrRunOptions): Promise
   const d = await loadDoc(docData)
   const worker = await createWorker('fra', 1, {
     workerPath: `${BASE}ocr/worker.min.js`,
-    corePath: `${BASE}ocr/tesseract-core-lstm.wasm`,
+    corePath: OCR_CORE,
     langPath: `${BASE}ocr/`,
     gzip: true,
     logger: () => {}

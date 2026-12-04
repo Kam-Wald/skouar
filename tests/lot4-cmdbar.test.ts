@@ -73,7 +73,7 @@ const COMMANDS: import('../src/shared/cmdbar').AppCommands = {
     { id: 'page', label: 'Dans cette page « X »', placeholder: 'Rechercher dans la page…', run: vi.fn() },
     { id: 'book', label: 'Dans tout le livre « L »', placeholder: 'Rechercher dans le livre…', run: vi.fn() }
   ],
-  exports: [{ id: 'pdf', label: 'Exporter la page « X » en PDF', hint: 'X.pdf', run: vi.fn() }],
+  contentExports: [{ id: 'pdf', label: 'Exporter la page « X » en PDF', hint: 'X.pdf', run: vi.fn() }],
   backups: [{ id: 'zip', label: 'Sauvegarder mes données (ZIP)', hint: 'unvez.zip', run: vi.fn() }],
   help: [{ title: 'Document', items: [{ keys: 'Ctrl+F', label: 'rechercher' }] }]
 }
@@ -90,7 +90,7 @@ describe('lot 4 — barre commune (coque AppShell)', () => {
   it('critère 1 : 5 commandes identiques, mêmes positions/ordre ; accueil = lien / ; thème en haut à droite ; sidebar propre à l’app conservée', async () => {
     const { React, root, div } = await renderShell(COMMANDS)
     const btns = Array.from(div.querySelectorAll('.cmdbar .cmd-btn'))
-    expect(btns.map((b) => b.getAttribute('aria-label'))).toEqual(['Accueil Skouar', 'Rechercher', 'Exporter', 'Aide', 'Réglages'])
+    expect(btns.map((b) => b.getAttribute('aria-label'))).toEqual(['Accueil Skouar', 'Rechercher', 'Sauvegarder les données', 'Aide', 'Réglages'])
     const home = cmdBtn(div, 'Accueil Skouar') as HTMLAnchorElement
     expect(home.tagName).toBe('A')
     expect(home.getAttribute('href')).toBe('/')
@@ -154,37 +154,35 @@ describe('lot 4 — barre commune (coque AppShell)', () => {
     div.remove()
   })
 
-  it('export : contenu courant vs sauvegarde de l’app vs suite (réglages) ; item cliquable ferme le panneau et rend le focus ; états vides réels', async () => {
+  it('sépare les sauvegardes communes des exports du contenu', async () => {
     const { React, root, div } = await renderShell(COMMANDS)
-    const exportBtn = cmdBtn(div, 'Exporter') as HTMLButtonElement
-    await click(React, exportBtn)
+    const backupBtn = cmdBtn(div, 'Sauvegarder les données') as HTMLButtonElement
+    await click(React, backupBtn)
     await flush(React)
-    let panel = div.querySelector('.cmdpanel') as HTMLElement
-    expect(panel.textContent).toContain('Exporter le contenu courant')
-    expect(panel.textContent).toContain('Exporter la page « X » en PDF')
-    expect(panel.textContent).toContain('X.pdf')
-    expect(panel.textContent).toContain('Sauvegarde de l’appli (restaurable)')
+    const panel = div.querySelector('.cmdpanel') as HTMLElement
+    expect(panel.textContent).toContain('Sauvegarder les données de Unvez')
+    expect(panel.textContent).toContain('Sauvegarder toutes les données de Skouar')
+    expect(panel.textContent).not.toContain('Exporter la page')
     expect(panel.textContent).toContain('Sauvegarder mes données (ZIP)')
-    expect(panel.textContent).toContain('Sauvegarde de toute la suite (ZIP)')
-    const item = Array.from(panel.querySelectorAll('.cmd-item')).find((b) => b.textContent?.includes('Exporter la page')) as HTMLButtonElement
-    await click(React, item)
-    await flush(React, 40)
-    expect((COMMANDS.exports![0].run as ReturnType<typeof vi.fn>)).toHaveBeenCalled()
-    expect(div.querySelector('.cmdpanel')).toBeNull()
-    expect(document.activeElement).toBe(exportBtn)
-    await React.act(async () => {
-      root.unmount()
-    })
+    await key(React, document, { key: 'Escape' })
+    await flush(React, 60)
+
+    const trigger = div.querySelector<HTMLButtonElement>('main .content-export-trigger')!
+    await click(React, trigger)
+    const menu = div.querySelector<HTMLElement>('main .content-export-panel')!
+    expect(menu.textContent).toContain('Exporter la page « X » en PDF')
+    expect(menu.textContent).toContain('X.pdf')
+    await click(React, menu.querySelector('button')!)
+    expect(COMMANDS.contentExports![0].run).toHaveBeenCalled()
+    expect(div.querySelector('.content-export-panel')).toBeNull()
+    expect(document.activeElement).toBe(trigger)
+    await React.act(async () => { root.unmount() })
     div.remove()
 
-    // sans commandes d'export : le panneau reste utilisable et dit la vérité
-    const r2 = await renderShell({ search: [], exports: [], backups: [], help: [] })
-    await click(r2.React, cmdBtn(r2.div, 'Exporter') as HTMLElement)
-    await flush(r2.React)
-    const p2 = r2.div.querySelector('.cmdpanel') as HTMLElement
-    expect(p2.textContent).toContain('Aucun contenu à exporter dans cette vue')
-    expect(p2.textContent).toContain('Pas de sauvegarde propre à cette appli')
-    expect(p2.textContent).toContain('Réglages')
+    const r2 = await renderShell({ search: [], help: [] })
+    expect(r2.div.querySelector('.content-export-trigger')).toBeNull()
+    await click(r2.React, cmdBtn(r2.div, 'Sauvegarder les données')!)
+    expect(r2.div.querySelector('.cmdpanel')?.textContent).toContain('Sauvegarder toutes les données de Skouar')
     // recherche vide aussi
     await key(r2.React, document, { key: 'Escape' })
     await flush(r2.React, 60)
@@ -235,7 +233,7 @@ describe('lot 4 — barre commune (coque AppShell)', () => {
 
   it('critère 5 : les 5 commandes sont focalisables et activables au clavier (boutons natifs)', async () => {
     const { React, root, div } = await renderShell(COMMANDS)
-    for (const label of ['Accueil Skouar', 'Rechercher', 'Exporter', 'Aide', 'Réglages']) {
+    for (const label of ['Accueil Skouar', 'Rechercher', 'Sauvegarder les données', 'Aide', 'Réglages']) {
       const b = cmdBtn(div, label) as HTMLElement
       b.focus()
       expect(document.activeElement).toBe(b)
