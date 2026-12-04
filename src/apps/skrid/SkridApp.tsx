@@ -532,12 +532,16 @@ export default function SkridApp(): JSX.Element {
         <button type="button" className={mode === 'roman' ? 'active' : ''} aria-pressed={mode === 'roman'}
           onClick={() => setModeState('roman')} title="Roman complet (fiches, graphe, stats)">Roman</button>
       </div>
+      {mode === 'roman' && <>
+        <hr className="app-side-divider" />
+        <button type="button" className="skrid-side-link" onClick={() => setView('ecrivain')}>Accueil</button>
+      </>}
       <hr className="app-side-divider" />
-      {mode === 'roman' && <button type="button" className="skrid-view-btn" onClick={() => setView('ecrivain')}>Accueil</button>}
-      <hr className="app-side-divider" />
-      {mode === 'roman' && <button type="button" className="skrid-view-btn" aria-label="Nouveau livre" onClick={onNewBook}>Nouveau livre</button>}
-      <button type="button" className="skrid-view-btn" onClick={() => openFileRef.current?.click()}>Ouvrir un fichier</button>
-      <button type="button" className="skrid-view-btn" onClick={() => void flushSave()}>Enregistrer le livre</button>
+      <div className="skrid-file-actions" role="group" aria-label="Actions sur les fichiers">
+        {mode === 'roman' && <button type="button" className="skrid-side-link" aria-label="Nouveau livre" onClick={onNewBook}>Nouveau livre</button>}
+        <button type="button" className="skrid-side-link" onClick={() => openFileRef.current?.click()}>Ouvrir un fichier</button>
+        <button type="button" className="skrid-side-link" onClick={() => void flushSave()}>{mode === 'roman' ? 'Enregistrer le livre' : 'Enregistrer'}</button>
+      </div>
       <input hidden ref={openFileRef} type="file" accept=".docx,.doc,.html,.htm" onChange={(event) => {
         const file = event.target.files?.[0]
         event.target.value = ''
@@ -586,7 +590,7 @@ export default function SkridApp(): JSX.Element {
             </button>
           )}
         </div>}
-        <button type="button" className="skrid-new-page" aria-label="Nouvelle page" onClick={addPage}>
+        <button type="button" className="skrid-side-link" aria-label="Nouvelle page" onClick={addPage}>
           ＋ Nouvelle page
         </button>
         <nav className="skrid-views" aria-label="Vues de Skrid">
@@ -594,7 +598,7 @@ export default function SkridApp(): JSX.Element {
             <button
               key={v.id}
               type="button"
-              className={`skrid-view-btn${view === v.id ? ' active' : ''}`}
+              className="skrid-side-link"
               aria-label={`Vue ${v.label}`}
               aria-current={view === v.id ? 'page' : undefined}
               onClick={() => setView(v.id)}
