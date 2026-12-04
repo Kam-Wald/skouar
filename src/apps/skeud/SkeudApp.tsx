@@ -624,7 +624,7 @@ export default function SkeudApp(): JSX.Element {
         </div>
       )}
       {editor && imgs.find((i) => i.id === editor) ? (
-        <div className="sk-view">
+        <div className="sk-view sk-editor-view">
           <div className="sk-filetabs" role="tablist" aria-label="Images ouvertes dans l’éditeur">
             {tabs.map((id) => {
               const im = imgs.find((i) => i.id === id)
@@ -640,7 +640,7 @@ export default function SkeudApp(): JSX.Element {
                 </span>
               )
             })}
-            <button type="button" className="sk-btn mini" aria-label="Ouvrir une autre image dans un onglet" aria-expanded={pickOpen} onClick={() => setPickOpen((o) => !o)}>
+            <button type="button" className="sk-btn mini" data-pop="skpick" aria-label="Ouvrir une autre image dans un onglet" aria-expanded={pickOpen} onClick={() => setPickOpen((o) => !o)}>
               +
             </button>
           </div>

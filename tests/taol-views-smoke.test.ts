@@ -71,7 +71,7 @@ const setInput = (el: HTMLInputElement | HTMLTextAreaElement, value: string): vo
   el.dispatchEvent(new Event('input', { bubbles: true }))
 }
 
-const TAIL = ['Cellule A5', 'Cellule A6', 'Cellule A7', 'Cellule A8', 'Cellule A9', 'Cellule A10']
+const TAIL = Array.from({ length: 36 }, (_, index) => `Cellule A${index + 5}`)
 
 const colAOrder = (div: HTMLElement): string[] =>
   Array.from(div.querySelectorAll('.tl-grid tbody tr')).map((tr) => tr.querySelector('td button')?.getAttribute('aria-label') ?? '')
@@ -182,13 +182,13 @@ describe('Taol — vues : tri/filtres, structure, feuilles, zoom, volets figés 
       setInput(w, '120')
     })
     await flush(React, 60)
-    expect(div.querySelector('.tl-grid thead th.tl-colth')?.getAttribute('style')).toContain('width: 120px')
+    expect(div.querySelector('.tl-grid col:nth-child(2)')?.getAttribute('style')).toContain('width: 120px')
 
     await click(React, btn(div, 'Menu colonne A')!)
     await flush(React, 40)
     await click(React, btn(div, 'Ajuster la largeur de A au contenu')!)
     await flush(React, 60)
-    expect(div.querySelector('.tl-grid thead th.tl-colth')?.getAttribute('style')).toContain('width: 74px')
+    expect(div.querySelector('.tl-grid col:nth-child(2)')?.getAttribute('style')).toContain('width: 74px')
 
     await React.act(async () => {
       root.unmount()

@@ -78,7 +78,7 @@ import { createWorkbook, deleteWorkbook, duplicateWorkbook, importWorkbook, list
 import { useWbSave } from './parts/useWbSave'
 import { csvFileName, csvToSheet, diffWorkbooks, parseWorkbookFile, safeFileName, serializeWorkbook, wbSizeBytes } from './wbfile'
 import { snapshotBeforeImport } from '../../shared/backup'
-import Grid, { gridOffsets } from './parts/Grid'
+import Grid, { DEF_COL_W, HEAD_W, gridOffsets } from './parts/Grid'
 import ChartView from './parts/ChartView'
 import MonthlyPanel from './parts/MonthlyPanel'
 import FormatBar from './parts/FormatBar'
@@ -154,6 +154,7 @@ export default function TaolApp(): JSX.Element {
   const [printOpen, setPrintOpen] = useState(false)
   const [printOpts, setPrintOpts] = useState<{ orientation: 'portrait' | 'landscape'; fit: boolean; repeatHeader: boolean; zone: boolean }>({ orientation: 'portrait', fit: true, repeatHeader: true, zone: false })
   const [printZone, setPrintZone] = useState<Sel | null>(null)
+  const [ribbonOpen, setRibbonOpen] = useState(() => typeof matchMedia !== 'function' || !matchMedia('(max-width: 640px)').matches)
   const [ribbonTab, setRibbonTab] = useState<'accueil' | 'insertion' | 'donnees' | 'style' | 'affichage'>('accueil')
   const L = colMenu !== null ? indexToCol(colMenu) : ''
   const anchorRef = useRef<Sel | null>(null)
@@ -202,7 +203,23 @@ export default function TaolApp(): JSX.Element {
   const sheet: Sheet | undefined = wb ? wb.sheets.find((s) => s.id === wb.activeSheetId) ?? wb.sheets[0] : undefined
   const activeCell = wb?.activeCell ?? 'A1'
   const activeBox = boxOfKey(activeCell)
-  const dims = useMemo(() => (sheet ? gridDims(sheet) : { maxC: 7, maxR: 9 }), [sheet])
+  const gridZone = useRef<HTMLDivElement>(null)
+  const [gridWidth, setGridWidth] = useState(0)
+  const [additionalRows, setAdditionalRows] = useState<{ sheetId: string; lastRow: number } | null>(null)
+  const sheetId = sheet?.id
+  useEffect(() => {
+    if (!gridZone.current || typeof ResizeObserver === 'undefined') return
+    const resize = new ResizeObserver(([entry]) => { if (entry) setGridWidth(entry.contentRect.width) })
+    resize.observe(gridZone.current)
+    return () => resize.disconnect()
+  }, [sheetId])
+  const dims = useMemo(() => {
+    const hidden = Object.values(sheet?.hiddenCols ?? {}).filter(Boolean).length
+    const maxC = Math.max(25, Math.ceil((gridWidth / zoom - HEAD_W) / DEF_COL_W) - 1 + hidden)
+    const lastRow = additionalRows?.sheetId === sheetId ? additionalRows?.lastRow ?? 39 : 39
+    const maxR = Math.max(lastRow, activeBox?.r1 ?? 0)
+    return sheet ? gridDims(sheet, Math.max(maxC, activeBox?.c1 ?? 0), maxR) : { maxC, maxR }
+  }, [sheet, sheetId, gridWidth, zoom, additionalRows, activeBox?.c1, activeBox?.r1])
   const boxes = sel ? [sel, ...multi] : activeBox ? [activeBox] : []
   const view: ViewState = sheet ? viewOf(sheet) : emptyView()
   const displayRows = useMemo(() => {
@@ -1128,13 +1145,16 @@ export default function TaolApp(): JSX.Element {
               aria-selected={ribbonTab === id}
               aria-label={`Onglet ${label}`}
               className={`tl-ribbon-tab${ribbonTab === id ? ' active' : ''}`}
-              onClick={() => setRibbonTab(id)}
+              onClick={() => { setRibbonTab(id); setRibbonOpen(true) }}
             >
               {label}
             </button>
           ))}
+          <button type="button" className="tl-ribbon-tab tl-ribbon-toggle" aria-expanded={ribbonOpen}
+            aria-label={ribbonOpen ? 'Replier le ruban' : 'Déplier le ruban'}
+            onClick={() => setRibbonOpen(!ribbonOpen)}>{ribbonOpen ? '▴' : '▾'}</button>
         </div>
-        <div className="tl-ribbon-body">
+        <div className="tl-ribbon-body" hidden={!ribbonOpen}>
           {ribbonTab === 'accueil' && (
             <>
               <div className="tl-ribbon-row">
@@ -1287,7 +1307,7 @@ export default function TaolApp(): JSX.Element {
         onCancel={() => setEdit(null)}
       />
       {sheet ? (
-        <div className="tl-grid-zone">
+        <div className="tl-grid-zone" ref={gridZone}>
         <div className="tl-grid-zoom" style={{ zoom, fontFamily: gridFont.family || undefined, fontSize: gridFont.size } as React.CSSProperties}>
         <Grid
           sheet={sheet}
@@ -1298,7 +1318,10 @@ export default function TaolApp(): JSX.Element {
           multi={multi}
           edit={edit}
           maxC={dims.maxC}
-          maxR={dims.maxR}
+          zoom={zoom}
+          onColResize={(column, width) => patchSheet((sh) => setColWidth(sh, column, width))}
+          onColAutoFit={(column) => patchSheet((sh) => autoWidthCol(sh, column))}
+          onReachBottom={() => setAdditionalRows({ sheetId: sheet.id, lastRow: dims.maxR + 20 })}
           onCellClick={onCellClick}
           onColClick={onColClick}
           onRowClick={onRowClick}

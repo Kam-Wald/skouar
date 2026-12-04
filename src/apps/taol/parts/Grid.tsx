@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { indexToCol, keyOf, type Sheet } from '../models'
 import { fmtWithStyle, coveredBy, type Cell, type ViewState } from '../logic'
 import { selContains, type Sel } from '../grid'
@@ -15,7 +15,10 @@ interface Props {
   multi: Sel[]
   edit: { key: string; text: string } | null
   maxC: number
-  maxR: number
+  zoom: number
+  onColResize: (column: number, width: number) => void
+  onColAutoFit: (column: number) => void
+  onReachBottom: () => void
   onCellClick: (key: string, e: React.MouseEvent) => void
   onCellDbl: (key: string) => void
   onColClick: (c: number) => void
@@ -30,10 +33,14 @@ interface Props {
   onKeyDown: (e: React.KeyboardEvent) => void
 }
 
-const DEF_COL_W = 76
+export const DEF_COL_W = 76
 const DEF_ROW_H = 27
 const HEAD_H = 26
-const HEAD_W = 46
+export const HEAD_W = 52
+const MIN_COL_W = 30
+const MAX_COL_W = 400
+const clampWidth = (width: number) => Math.round(Math.max(MIN_COL_W, Math.min(MAX_COL_W, width)))
+const columnWidth = (width: number | undefined): number => width !== undefined && Number.isFinite(width) && width > 0 ? clampWidth(width) : DEF_COL_W
 
 export function gridOffsets(sh: Sheet): { colLeft: (c: number) => number; rowTop: (r: number) => number } {
   const widths = sh.widths ?? {}
@@ -41,7 +48,7 @@ export function gridOffsets(sh: Sheet): { colLeft: (c: number) => number; rowTop
   return {
     colLeft: (c: number): number => {
       let x = HEAD_W
-      for (let i = 0; i < c; i++) x += widths[i] ?? DEF_COL_W
+      for (let i = 0; i < c; i++) if (!sh.hiddenCols?.[i]) x += columnWidth(widths[i])
       return x
     },
     rowTop: (r: number): number => {
@@ -62,14 +69,19 @@ export default function Grid(props: Props): JSX.Element {
   const { sheet, view, displayRows, activeCell, sel, multi, edit, maxC, valList, printHide } = props
   const boxes = sel ? [sel, ...multi] : []
   const hiddenCols = sheet.hiddenCols ?? {}
-  const widths = sheet.widths ?? {}
+  const drag = useRef<{ column: number; pointer: number; x: number; width: number } | null>(null)
+  const [resizing, setResizing] = useState<{ column: number; width: number } | null>(null)
+  const widths = resizing ? { ...sheet.widths, [resizing.column]: resizing.width } : sheet.widths ?? {}
   const rowHeights = sheet.rowHeights ?? {}
   const freeze = view.freeze ?? null
   const visibleCols: number[] = []
   for (let c = 0; c <= maxC; c++) if (!hiddenCols[c]) visibleCols.push(c)
-  const { colLeft, rowTop } = gridOffsets(sheet)
+  const { colLeft, rowTop } = gridOffsets(resizing ? { ...sheet, widths } : sheet)
+  const tableWidth = HEAD_W + visibleCols.reduce((total, column) => total + columnWidth(widths[column]), 0)
+  const resizeAt = (start: { x: number; width: number }, clientX: number) => clampWidth(start.width + (clientX - start.x) / props.zoom)
   const wrapRef = useRef<HTMLDivElement>(null)
   const wasEditing = useRef(false)
+  const previousScrollTop = useRef(0)
   useEffect(() => {
     if (wasEditing.current && !edit) wrapRef.current?.focus()
     wasEditing.current = !!edit
@@ -86,17 +98,27 @@ export default function Grid(props: Props): JSX.Element {
       aria-rowcount={displayRows.length + 1}
       aria-colcount={visibleCols.length + 1}
       aria-activedescendant={`tl-cell-${activeCell}`}
+      onScroll={(event) => {
+        const scroller = event.currentTarget
+        const scrollingDown = scroller.scrollTop > previousScrollTop.current
+        previousScrollTop.current = scroller.scrollTop
+        if (scrollingDown && scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 72) props.onReachBottom()
+      }}
       onKeyDown={props.onKeyDown}
     >
       <span className="tl-sr" role="status" aria-live="polite">
         {`Cellule ${activeCell}${activeText ? ` : ${activeText}` : ' vide'}`}
       </span>
-      <table className="tl-grid">
+      <table className="tl-grid" style={{ width: tableWidth }}>
+        <colgroup>
+          <col style={{ width: HEAD_W }} />
+          {visibleCols.map((column) => <col key={column} style={{ width: columnWidth(widths[column]) }} />)}
+        </colgroup>
         <thead>
           <tr role="row">
             <th className="tl-corner" aria-hidden="true" />
             {visibleCols.map((c) => (
-              <th key={c} role="columnheader" style={{ width: widths[c] ?? DEF_COL_W, position: 'sticky', top: 0, zIndex: freeze ? 4 : 2 }} className="tl-colth">
+              <th key={c} role="columnheader" style={{ position: 'sticky', top: 0, zIndex: freeze ? 4 : 2 }} className="tl-colth">
                 <div className="tl-header-controls">
                   <button
                     type="button"
@@ -111,6 +133,39 @@ export default function Grid(props: Props): JSX.Element {
                     ▼
                   </button>
                 </div>
+                <span className="tl-col-resize" role="separator" aria-orientation="vertical" tabIndex={0}
+                  aria-label={`Redimensionner la colonne ${indexToCol(c)}`}
+                  aria-valuemin={MIN_COL_W} aria-valuemax={MAX_COL_W} aria-valuenow={columnWidth(widths[c])}
+                  onPointerDown={(event) => {
+                    if (event.button !== 0) return
+                    event.preventDefault()
+                    event.currentTarget.setPointerCapture(event.pointerId)
+                    drag.current = { column: c, pointer: event.pointerId, x: event.clientX, width: columnWidth(widths[c]) }
+                  }}
+                  onPointerMove={(event) => {
+                    const start = drag.current
+                    if (start?.pointer === event.pointerId) setResizing({ column: start.column, width: resizeAt(start, event.clientX) })
+                  }}
+                  onPointerUp={(event) => {
+                    const start = drag.current
+                    if (start?.pointer !== event.pointerId) return
+                    drag.current = null
+                    setResizing(null)
+                    const width = resizeAt(start, event.clientX)
+                    if (width !== start.width) props.onColResize(start.column, width)
+                  }}
+                  onLostPointerCapture={() => {
+                    drag.current = null
+                    setResizing(null)
+                  }}
+                  onDoubleClick={() => props.onColAutoFit(c)}
+                  onKeyDown={(event) => {
+                    if (!['ArrowLeft', 'ArrowRight', 'Enter'].includes(event.key)) return
+                    event.preventDefault()
+                    event.stopPropagation()
+                    if (event.key === 'Enter') props.onColAutoFit(c)
+                    else props.onColResize(c, clampWidth(columnWidth(widths[c]) + (event.key === 'ArrowLeft' ? -8 : 8)))
+                  }} />
               </th>
             ))}
           </tr>
@@ -144,7 +199,7 @@ export default function Grid(props: Props): JSX.Element {
                 const cell = sheet.cells[key]
                 const frozen = freeze && c <= freeze.c && r <= freeze.r
                 const cfRule = cfRuleAt(sheet, c, r)
-                const tdStyle: React.CSSProperties = { width: widths[c] ?? DEF_COL_W, ...borderCss(cell?.s?.borders) }
+                const tdStyle: React.CSSProperties = borderCss(cell?.s?.borders)
                 const btnStyle: React.CSSProperties = { ...textCss(cell?.s) }
                 if (cfRule) Object.assign(btnStyle, cfStyle(sheet, cfRule, c, r))
                 if (frozen) {

@@ -2,15 +2,6 @@
   accent-color: var(--accent);
   flex: none;
 }
-.sk-thumb{
-  width: 40px;
-  height: 40px;
-  object-fit: cover;
-  border-radius: 8px;
-  border: 1px solid var(--border);
-  flex: none;
-  background: var(--panel-2);
-}
 .sk-lib-meta{
   flex: 1;
   min-width: 0;
@@ -560,7 +551,7 @@
   border: 2px solid transparent;
   padding: 0;
   cursor: pointer;
-  background: var(--card);
+  background: var(--panel);
 }
 .sk-recent.active{
   border-color: var(--accent);
@@ -581,9 +572,9 @@
 }
 .sk-thumb{
   position: relative;
-  border: 1px solid var(--line);
+  border: 1px solid var(--border);
   border-radius: 10px;
-  background: var(--card);
+  background: var(--panel);
   padding: 6px;
   display: flex;
   flex-direction: column;
@@ -660,8 +651,8 @@
   gap: 6px;
   flex-wrap: wrap;
   font-size: 12px;
-  background: var(--card);
-  border: 1px solid var(--line);
+  background: var(--panel);
+  border: 1px solid var(--border);
   border-radius: 8px;
   padding: 6px 8px;
 }
@@ -709,7 +700,7 @@
   align-items: center;
   justify-content: center;
   background: var(--bg);
-  border: 1px solid var(--line);
+  border: 1px solid var(--border);
   border-radius: 12px;
   overflow: auto;
   padding: 16px;
@@ -756,8 +747,8 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  background: var(--card);
-  border: 1px solid var(--line);
+  background: var(--panel);
+  border: 1px solid var(--border);
   border-radius: 10px;
   padding: 10px 14px;
   box-shadow: 0 8px 30px rgba(0, 0, 0, 0.25);
@@ -768,8 +759,8 @@
   left: 50%;
   transform: translate(-50%, -50%);
   z-index: 80;
-  background: var(--card);
-  border: 1px solid var(--line);
+  background: var(--panel);
+  border: 1px solid var(--border);
   border-radius: 12px;
   padding: 16px;
   width: min(420px, 92vw);
@@ -800,7 +791,7 @@
   justify-content: space-between;
   gap: 8px;
   padding: 6px 0;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--border);
   font-size: 13px;
 }
 .sk-filetabs{
@@ -811,11 +802,13 @@
 }
 .sk-filetab{
   display: inline-flex;
+  min-width: 0;
+  max-width: 100%;
   align-items: center;
   gap: 2px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--border);
   border-radius: 8px 8px 0 0;
-  background: var(--card);
+  background: var(--panel);
   padding: 2px 4px 2px 10px;
 }
 .sk-filetab.active{
@@ -824,6 +817,10 @@
   color: #fff;
 }
 .sk-filetab button[role="tab"]{
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   border: none;
   background: none;
   color: inherit;
@@ -833,74 +830,140 @@
   min-height: 36px;
   padding: 4px 6px;
 }
-.sk-ribbon{
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--card);
-  overflow: hidden;
-}
-.sk-ribbon-tabs{
-  display: flex;
-  gap: 4px;
-  align-items: center;
-  padding: 6px 8px;
-  border-bottom: 1px solid var(--line);
-  flex-wrap: wrap;
-}
-.sk-ribbon-btn{
-  border: 1px solid transparent;
-  background: none;
-  color: var(--text);
-  border-radius: 8px;
-  padding: 8px 14px;
-  min-height: 44px;
-  cursor: pointer;
-  font-size: 14px;
-}
-.sk-ribbon-btn:hover{
-  background: var(--bg);
-}
-.sk-ribbon-btn.active{
-  background: var(--accent);
-  color: #fff;
-}
-.sk-ribbon-panel{
-  padding: 10px 14px;
-  min-height: 44px;
+.sk-editor-view{
+  min-height: 0;
+  min-width: 0;
+  gap: 8px;
 }
 .sk-editor{
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  flex: 1;
+  gap: 8px;
+  min-width: 0;
   min-height: 0;
+  flex: 1;
 }
 .sk-ed-head{
-  display: flex;
-  align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  flex-wrap: nowrap;
+  padding: 2px 0 6px;
 }
 .sk-ed-title{
-  font-size: 18px;
-  margin: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.sk-canvas-wrap{
   flex: 1;
-  min-height: 240px;
-  overflow: auto;
-  background:
-    repeating-conic-gradient(rgba(128, 128, 128, 0.12) 0% 25%, transparent 0% 50%) 0 0 / 22px 22px,
-    var(--bg);
-  border: 1px solid var(--line);
-  border-radius: 12px;
+  min-width: 0;
+  max-width: none;
+  margin: 0;
+  font-size: 1rem;
+  cursor: default;
+}
+.sk-ed-head .sk-btn{
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.sk-edit-workspace{
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(255px, 30%);
+  align-items: stretch;
+  min-height: 0;
+  gap: 10px;
+}
+.sk-edit-workspace.tools-collapsed{
+  grid-template-columns: minmax(0, 1fr) 100px;
+}
+.sk-edit-preview{
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  gap: 4px;
+}
+.sk-ribbon{
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--panel);
+}
+.sk-ribbon-tabs{
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  flex: none;
+  gap: 3px;
+  padding: 6px;
+  border-bottom: 1px solid var(--border);
+}
+.tools-collapsed .sk-ribbon-tabs{
+  grid-template-columns: minmax(0, 1fr);
+}
+.sk-ribbon-btn{
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 16px;
+  gap: 4px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text);
+  border-radius: 6px;
+  padding: 4px;
+  min-height: 34px;
+  cursor: pointer;
+  font-size: .79rem;
+}
+.sk-ribbon-btn svg{
+  flex: none;
+}
+.sk-ribbon-btn:hover,
+.sk-ribbon-btn.active{
+  background: var(--accent-soft);
+}
+.sk-ribbon-btn.active{
+  border-color: var(--accent);
+  font-weight: 650;
+}
+.sk-ribbon-panel{
+  min-height: 0;
+  padding: 12px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.sk-ribbon-panel .sk-input,
+.sk-ribbon-panel .sk-field,
+.sk-ribbon-panel input[type='range']{
+  min-width: 0;
+  max-width: 100%;
+}
+.sk-edit-preview .sk-canvas-wrap{
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-start;
+  padding: 10px;
+  background:
+    repeating-conic-gradient(rgba(128, 128, 128, 0.12) 0% 25%, transparent 0% 50%) 0 0 / 22px 22px,
+    var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.sk-edit-preview :is(.sk-stage, .sk-compare){
+  flex: none;
+  margin: auto;
+}
+@media (max-width: 970px) {
+  .sk-edit-workspace,
+  .sk-edit-workspace.tools-collapsed{
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(200px, 1fr) auto;
+  }
+  .sk-ribbon-panel{ max-height: min(20dvh, 180px); }
+  .tools-collapsed .sk-ribbon-tabs{
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 .sk-canvas{
   border-radius: 4px;
@@ -912,9 +975,9 @@
   align-items: center;
   gap: 14px;
   flex-wrap: wrap;
-  border: 1px solid var(--line);
+  border: 1px solid var(--border);
   border-radius: 10px;
-  background: var(--card);
+  background: var(--panel);
   padding: 6px 12px;
   font-size: 13px;
 }
@@ -932,6 +995,7 @@
 .sk-status-actions{
   margin-left: auto;
   display: inline-flex;
+  flex-wrap: wrap;
   gap: 6px;
   align-items: center;
 }
@@ -946,7 +1010,7 @@
   gap: 10px;
 }
 .sk-panel{
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--border);
   padding-top: 8px;
   display: flex;
   flex-direction: column;
@@ -963,7 +1027,7 @@
   align-items: center;
 }
 .sk-chip-btn{
-  border: 1px solid var(--line);
+  border: 1px solid var(--border);
   background: var(--bg);
   color: var(--text);
   border-radius: 999px;
@@ -999,7 +1063,7 @@
   flex-wrap: wrap;
 }
 .sk-pal-swatch{
-  border: 1px solid var(--line);
+  border: 1px solid var(--border);
   border-radius: 8px;
   min-width: 64px;
   min-height: 36px;
@@ -1050,8 +1114,8 @@
   left: 50%;
   transform: translateX(-50%);
   z-index: 90;
-  background: var(--card);
-  border: 1px solid var(--line);
+  background: var(--panel);
+  border: 1px solid var(--border);
   border-radius: 10px;
   padding: 10px 16px;
   box-shadow: 0 8px 30px rgba(0, 0, 0, 0.25);
@@ -1082,9 +1146,9 @@
   align-items: center;
   gap: 4px;
   padding: 6px 4px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--border);
   border-radius: 10px;
-  background: var(--card);
+  background: var(--panel);
   color: var(--text);
   font-size: 11px;
   line-height: 1.2;
@@ -1137,9 +1201,9 @@
   flex-wrap: wrap;
   gap: 4px;
   padding: 4px 6px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--border);
   border-radius: 8px;
-  background: var(--card);
+  background: var(--panel);
 }
 .sk-layer-row.active{
   border-color: var(--accent);
@@ -1171,7 +1235,7 @@
   min-width: 44px;
   height: 32px;
   border-radius: 8px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--border);
   color: #fff;
   font-size: 10px;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
