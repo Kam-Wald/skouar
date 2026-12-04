@@ -1,5 +1,5 @@
 import { createAppDb, kvOf, uid } from '../../shared/db'
-import type { MediaMeta, Project } from './model'
+import type { MediaMeta, Project, TitleStyle } from './model'
 
 export { uid }
 export type { MediaMeta, Project }
@@ -48,5 +48,8 @@ export const mediaUsage = (p: Project, mediaId: string): string[] => {
   if (p.audio.some((a) => a.mediaId === mediaId)) uses.push('piste audio')
   return uses
 }
+
+export const listTitleStyles = async (): Promise<TitleStyle[]> => (await kv.loadKV<TitleStyle[]>('tf:titleStyles')) ?? []
+export const saveTitleStyles = (list: TitleStyle[]): Promise<void> => kv.saveKV('tf:titleStyles', list)
 
 export const clearAllTables = (): Promise<void[]> => Promise.all([projectsT.clear(), mediaT.clear(), db.table('kv').clear()])

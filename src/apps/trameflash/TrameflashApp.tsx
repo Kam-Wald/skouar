@@ -7,9 +7,10 @@ import {
   FORMAT_SIZE, addAudio, addClip, addSubtitle, addTitle, clipAt, createVariant, defaultFx,
   exportSrt, fxToCssFilter, maxTransitionOut, moveClip, musicGainAt, newProject, parseSrt,
   removeClip, replaceClipMedia, splitClip, totalDuration,
-  type ClipFx, type FilterName, type MediaMeta, type Project
+  SPEEDS, sourcePos,
+  type ClipFx, type FilterName, type MediaMeta, type Project, type TitleStyle
 } from './model'
-import { delProject, getProject, listMedia, listProjects, mediaUsage, putMedia, putProject, delMedia, type MediaRow, uid } from './store'
+import { delProject, getProject, listMedia, listProjects, listTitleStyles, mediaUsage, putMedia, putProject, delMedia, saveTitleStyles, type MediaRow, uid } from './store'
 import { exportCaps, renderProject, type RenderProgress } from './render'
 import { estimatePackageBytes, exportProjectPackage, importProjectPackage } from './package'
 import RecorderPanel from './RecorderPanel'
@@ -83,6 +84,8 @@ export default function TrameflashApp(): JSX.Element {
   const [exporting, setExporting] = useState<RenderProgress | null>(null)
   const [homeQuery, setHomeQuery] = useState('')
   const [inbox, setInbox] = useState<HandoffItem[]>(() => listHandoffs('trameflash'))
+  const [titleStyles, setTitleStyles] = useState<TitleStyle[]>([])
+  useEffect(() => { void listTitleStyles().then(setTitleStyles) }, [])
   const [voiceOpen, setVoiceOpen] = useState(false)
   const [selSub, setSelSub] = useState<string | null>(null)
   const [burnSubs, setBurnSubs] = useState(true)
@@ -382,7 +385,7 @@ export default function TrameflashApp(): JSX.Element {
                   const m = media.find((x) => x.id === current.mediaId)
                   if (!m) return null
                   if (m.kind === 'video') return <video key={current.id} src={urlOf(m.id)} muted={false} playsInline style={{ filter: fxToCssFilter(current.fx), ...cropStyle(current.crop) }}
-                    ref={(v) => { if (v) { const target = current.in + current.local; if (Math.abs(v.currentTime - target) > 0.3 && playing) v.currentTime = target; if (playing && v.paused) void v.play().catch(() => {}); if (!playing && !v.paused) v.pause() } }}
+                    ref={(v) => { if (v) { const target = sourcePos(current, current.local); v.playbackRate = current.speed ?? 1; if (Math.abs(v.currentTime - target) > 0.3 && playing) v.currentTime = target; if (playing && v.paused) void v.play().catch(() => {}); if (!playing && !v.paused) v.pause() } }}
                     onEnded={() => setPlayhead(current.start + current.dur)} />
                   if (m.kind === 'image') return <img key={current.id} src={urlOf(m.id)} alt="" style={{ filter: fxToCssFilter(current.fx), ...cropStyle(current.crop) }} />
                   return null
@@ -488,6 +491,28 @@ export default function TrameflashApp(): JSX.Element {
                     <p className="tf-muted">{m?.name}</p>
                     <label>Début source (s)<input type="number" min={0} step={0.1} value={selectedClip.in} onChange={(e) => void save({ ...project, clips: project.clips.map((c) => c.id === selectedClip.id ? { ...c, in: Number(e.target.value) } : c) })} /></label>
                     <label>Durée (s)<input type="number" min={0.1} step={0.1} value={selectedClip.dur} onChange={(e) => void save({ ...project, clips: project.clips.map((c) => c.id === selectedClip.id ? { ...c, dur: Number(e.target.value) } : c) })} /></label>
+                    <label>Vitesse
+                      <select value={selectedClip.speed ?? 1} onChange={(e) => void save({ ...project, clips: project.clips.map((c) => c.id === selectedClip.id ? { ...c, speed: Number(e.target.value) } : c) })}>
+                        {SPEEDS.map((sp) => <option key={sp} value={sp}>{sp === 0.5 ? 'Ralenti ×0,5' : sp === 2 ? 'Accéléré ×2' : 'Normal ×1'}</option>)}
+                      </select>
+                    </label>
+                    {m?.kind === 'video' && <button type="button" className="db-btn" onClick={async () => {
+                      // arrêt sur image : capture la frame à la tête de lecture
+                      const v = document.querySelector<HTMLVideoElement>('.tf-preview video')
+                      if (!v || !v.videoWidth) { notify('Aperçu vidéo non prêt'); return }
+                      const cv = document.createElement('canvas')
+                      cv.width = v.videoWidth
+                      cv.height = v.videoHeight
+                      cv.getContext('2d')!.drawImage(v, 0, 0)
+                      const blob = await new Promise<Blob>((res) => cv.toBlob((b) => res(b!), 'image/png'))
+                      const name = `${m.name.replace(/\.[^.]+$/, '')}-image-${Math.round(playhead)}s.png`
+                      const row: MediaRow = { id: uid(), projectId: project.id, name, kind: 'image', mime: 'image/png', size: blob.size, duration: null, width: cv.width, height: cv.height, blob }
+                      await putMedia(row)
+                      let np = { ...project, clips: [...project.clips, { id: uid(), mediaId: row.id, start: totalDuration(project), in: 0, dur: 3 }] }
+                      await save(np)
+                      setMedia(await listMedia(project.id))
+                      notify('Image fixe ajoutée après la timeline')
+                    }}>⏸ Arrêt sur image ici</button>}
                     <details open>
                       <summary>Réglages d’image</summary>
                       {(() => {
@@ -568,6 +593,23 @@ export default function TrameflashApp(): JSX.Element {
                       <label>Durée (s)<input type="number" min={0.5} step={0.5} value={t.dur} onChange={(e) => void save({ ...project, titles: project.titles.map((x) => x.id === t.id ? { ...x, dur: Number(e.target.value) } : x) })} /></label>
                       <label>Taille<input type="range" min={24} max={160} value={t.size} onChange={(e) => void save({ ...project, titles: project.titles.map((x) => x.id === t.id ? { ...x, size: Number(e.target.value) } : x) })} aria-label="Taille du titre" /></label>
                       <label>Couleur<input type="color" value={t.color} onChange={(e) => void save({ ...project, titles: project.titles.map((x) => x.id === t.id ? { ...x, color: e.target.value } : x) })} /></label>
+                      <label>Style
+                        <select value="" onChange={async (e) => {
+                          const st = titleStyles.find((s2) => s2.id === e.target.value)
+                          if (st) void save({ ...project, titles: project.titles.map((x) => x.id === t.id ? { ...x, size: st.size, color: st.color, bg: st.bg, x: st.x, y: st.y } : x) })
+                        }}>
+                          <option value="">Appliquer un style…</option>
+                          {titleStyles.map((s2) => <option key={s2.id} value={s2.id}>{s2.name}</option>)}
+                        </select>
+                      </label>
+                      <button type="button" className="db-btn" onClick={async () => {
+                        const name = window.prompt('Nom du style ?', 'Style perso')
+                        if (!name) return
+                        const list = [...titleStyles, { id: uid(), name, size: t.size, color: t.color, bg: t.bg, x: t.x, y: t.y }]
+                        await saveTitleStyles(list)
+                        setTitleStyles(list)
+                        notify(`Style « ${name} » enregistré`)
+                      }}>Enregistrer comme style</button>
                       <button type="button" className="db-btn" onClick={() => void save({ ...project, titles: project.titles.filter((x) => x.id !== t.id) })}>Supprimer ce titre</button>
                     </div>
                   ))}
