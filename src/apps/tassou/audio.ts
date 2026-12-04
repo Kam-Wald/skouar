@@ -1,4 +1,5 @@
 import type { Caps } from './matrix'
+import { loadMp3Encoder } from './mp3Encoder'
 
 export interface AudioInfo {
   duration: number
@@ -78,8 +79,8 @@ export function encodeWav(buffer: AudioBuffer, targetRate?: number): Blob {
 
 export async function encodeMp3(buffer: AudioBuffer, kbps: number, caps: Caps): Promise<Blob> {
   if (!caps.mp3Encode) throw new Error('Encodeur MP3 indisponible sur cet appareil')
-  const lamejs = await import('lamejs')
-  const enc = new lamejs.Mp3Encoder(buffer.numberOfChannels, buffer.sampleRate, kbps)
+  const Mp3Encoder = await loadMp3Encoder()
+  const enc = new Mp3Encoder(buffer.numberOfChannels, buffer.sampleRate, kbps)
   const ch = buffer.numberOfChannels
   const block = 1152
   const parts: Uint8Array[] = []

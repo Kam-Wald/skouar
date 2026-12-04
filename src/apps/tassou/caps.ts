@@ -1,4 +1,5 @@
 import { DEFAULT_CAPS, type Caps } from './matrix'
+import { loadMp3Encoder } from './mp3Encoder'
 
 const TINY_AVIF =
   'data:image/avif;base64,AAAAIGZ0eXBhdmlmAAAAAGF2aWZtaWYxVm00RDBJbWFnZQ==' +
@@ -34,7 +35,7 @@ export async function detectCaps(): Promise<Caps> {
     caps.heicDecode = false
   }
   try {
-    await import('lamejs')
+    await loadMp3Encoder()
     caps.mp3Encode = true
   } catch {
     caps.mp3Encode = false
