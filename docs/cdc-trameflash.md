@@ -49,3 +49,5 @@ thèmes jour/nuit ; tactile. Résultats consignés dans la PR du lot.
 **V1b2 réalisé** : voix off au micro (`RecorderPanel`) — autorisation explicite, état d'enregistrement avec durée, aperçu audio, « Garder » (ajout piste audio à la position de lecture) ou « Recommencer », libération du micro à la fermeture.
 
 **V2a réalisé** : piste sous-titres dédiée (ajout à la tête de lecture, saisie/correction/durée dans l'inspecteur, blocs en timeline), import/export **.srt** tolérant (`exportSrt`/`parseSrt`), aperçu superposé, **incrustation à l'export** (case « Incruster les sous-titres », rendue frame par frame en bas de cadre), ripple des suppressions décale aussi les sous-titres.
+
+**V2b réalisé** : `silences.ts` — `detectSilences` (RMS 50 ms, seuil dB + durée min réglables, fusion des pauses < 0.15 s) sur buffer décodé hors ligne ; `SilencePanel` (zones listées, garder/exclure individuellement, écoute de chaque zone, « Appliquer les coupes ») ; `applySilenceCut` découpe la piste en segments conservés et **décale toute la suite (clips, titres, sous-titres) = synchro préservée**, annulable 30 s.
