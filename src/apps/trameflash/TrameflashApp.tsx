@@ -4,8 +4,9 @@ import AppShell from '../../shared/AppShell'
 import { notify } from '../../shared/notify'
 import { apps } from '../registry'
 import {
-  FORMAT_SIZE, addAudio, addClip, addTitle, clipAt, defaultFx, fxToCssFilter, maxTransitionOut,
-  moveClip, newProject, removeClip, replaceClipMedia, splitClip, totalDuration,
+  FORMAT_SIZE, addAudio, addClip, addSubtitle, addTitle, clipAt, defaultFx, exportSrt,
+  fxToCssFilter, maxTransitionOut, moveClip, newProject, parseSrt, removeClip,
+  replaceClipMedia, splitClip, totalDuration,
   type ClipFx, type FilterName, type MediaMeta, type Project
 } from './model'
 import { delProject, getProject, listMedia, listProjects, mediaUsage, putMedia, putProject, delMedia, type MediaRow, uid } from './store'
@@ -71,6 +72,9 @@ export default function TrameflashApp(): JSX.Element {
   const [exporting, setExporting] = useState<RenderProgress | null>(null)
   const [homeQuery, setHomeQuery] = useState('')
   const [voiceOpen, setVoiceOpen] = useState(false)
+  const [selSub, setSelSub] = useState<string | null>(null)
+  const [burnSubs, setBurnSubs] = useState(true)
+  const srtRef = useRef<HTMLInputElement>(null)
   const abortRef = useRef<AbortController | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
   const fileRef2 = useRef<HTMLInputElement>(null)
@@ -152,7 +156,8 @@ export default function TrameflashApp(): JSX.Element {
     abortRef.current = ctrl
     setExporting({ t: 0, total, phase: 'préparation' })
     try {
-      const blob = await renderProject(project, sources, {
+      const renderP = burnSubs || project.subtitles.length === 0 ? project : { ...project, subtitles: [] }
+      const blob = await renderProject(renderP, sources, {
         mime: caps.mime,
         signal: ctrl.signal,
         onProgress: (p) => setExporting(p)
@@ -266,7 +271,10 @@ export default function TrameflashApp(): JSX.Element {
                 Annuler ({Math.round((exporting.t / exporting.total) * 100)} %)
               </button>
             ) : (
-              <button type="button" className="db-btn primary" onClick={() => void doExport()}><Download size={15} aria-hidden /> Exporter ({exportCaps().label})</button>
+              <>
+                {project.subtitles.length > 0 && <label className="tf-burn"><input type="checkbox" checked={burnSubs} onChange={(e) => setBurnSubs(e.target.checked)} /> Incruster les sous-titres</label>}
+                <button type="button" className="db-btn primary" onClick={() => void doExport()}><Download size={15} aria-hidden /> Exporter ({exportCaps().label})</button>
+              </>
             )}
           </header>
           <div className="tf-editor-body">
@@ -309,6 +317,9 @@ export default function TrameflashApp(): JSX.Element {
                   if (m.kind === 'image') return <img key={current.id} src={urlOf(m.id)} alt="" style={{ filter: fxToCssFilter(current.fx) }} />
                   return null
                 })()}
+                {project.subtitles.filter((t) => playhead >= t.start && playhead < t.start + t.dur).map((t) => (
+                  <div key={t.id} className="tf-preview-sub">{t.text}</div>
+                ))}
                 {project.titles.filter((t) => playhead >= t.start && playhead < t.start + t.dur).map((t) => (
                   <div key={t.id} className="tf-preview-title" style={{
                     left: `${t.x * 100}%`, top: `${t.y * 100}%`, transform: 'translate(-50%,-50%)',
@@ -327,6 +338,28 @@ export default function TrameflashApp(): JSX.Element {
                   <button type="button" className="db-btn" disabled={!selClip} onClick={() => project && selClip && void save(removeClip(project, selClip, false))} title="Supprimer en laissant le vide"><Trash2 size={13} aria-hidden /> Supprimer</button>
                   <button type="button" className="db-btn" disabled={!selClip} onClick={() => project && selClip && void save(removeClip(project, selClip, true))} title="Supprimer et rapprocher les clips">Raccourcir</button>
                   <button type="button" className="db-btn" onClick={() => project && void save(addTitle(project))}><Type size={13} aria-hidden /> Titre</button>
+                  <button type="button" className="db-btn" onClick={() => project && void save(addSubtitle(project, playhead))}><span aria-hidden>💬</span> Sous-titre</button>
+                  <button type="button" className="db-btn" onClick={() => srtRef.current?.click()} title="Importer un .srt">Import .srt</button>
+                  <input hidden ref={srtRef} type="file" accept=".srt,text/plain" onChange={async (e) => {
+                    const f = e.target.files?.[0]
+                    e.target.value = ''
+                    if (!f || !project) return
+                    try {
+                      const subs = parseSrt(await f.text())
+                      void save({ ...project, subtitles: [...project.subtitles, ...subs] })
+                      notify(`${subs.length} sous-titre(s) importé(s)`)
+                    } catch { notify('Fichier .srt illisible') }
+                  }} />
+                  <button type="button" className="db-btn" disabled={!project?.subtitles.length} onClick={() => {
+                    if (!project) return
+                    const blob = new Blob([exportSrt(project)], { type: 'text/plain' })
+                    const url = URL.createObjectURL(blob)
+                    const a = document.createElement('a')
+                    a.href = url
+                    a.download = `${project.name.replace(/[^\w-]+/g, '_')}.srt`
+                    a.click()
+                    setTimeout(() => URL.revokeObjectURL(url), 60_000)
+                  }}>Export .srt</button>
                   <label className="tf-zoom">Zoom <input type="range" min={10} max={120} value={zoom} onChange={(e) => setZoom(Number(e.target.value))} aria-label="Zoom de la timeline" /></label>
                   <span className="tf-muted">{fmtTime(playhead)}</span>
                 </div>
@@ -362,6 +395,13 @@ export default function TrameflashApp(): JSX.Element {
                     <span className="tf-track-label">Titres</span>
                     {project.titles.map((t) => (
                       <span key={t.id} className="tf-clip title" style={{ left: t.start * zoom, width: Math.max(30, t.dur * zoom) }} title={t.text}>{t.text}</span>
+                    ))}
+                  </div>
+                  <div className="tf-track tf-track-subs" style={{ width: Math.max(600, total * zoom + 200) }}>
+                    <span className="tf-track-label">Sous-titres</span>
+                    {project.subtitles.map((t) => (
+                      <button key={t.id} type="button" className={`tf-clip sub${selSub === t.id ? ' selected' : ''}`} style={{ left: t.start * zoom, width: Math.max(30, t.dur * zoom) }}
+                        onClick={(e) => { e.stopPropagation(); setSelSub(t.id); setPlayhead(t.start) }} title={t.text}>{t.text}</button>
                     ))}
                   </div>
                 </div>
@@ -443,6 +483,20 @@ export default function TrameflashApp(): JSX.Element {
                   ))}
                 </div>
               )}
+              {project.subtitles.length > 0 && selSub && (() => {
+                const sub = project.subtitles.find((x) => x.id === selSub)
+                if (!sub) return null
+                const setSub = (patch: Partial<typeof sub>) => void save({ ...project, subtitles: project.subtitles.map((x) => x.id === sub.id ? { ...x, ...patch } : x) })
+                return (
+                  <div className="tf-inspect">
+                    <h3>Sous-titre</h3>
+                    <textarea rows={2} aria-label="Texte du sous-titre" value={sub.text} onChange={(e) => setSub({ text: e.target.value })} />
+                    <label>Début (s)<input type="number" min={0} step={0.1} value={sub.start} onChange={(e) => setSub({ start: Number(e.target.value) })} /></label>
+                    <label>Durée (s)<input type="number" min={0.3} step={0.1} value={sub.dur} onChange={(e) => setSub({ dur: Number(e.target.value) })} /></label>
+                    <button type="button" className="db-btn" onClick={() => void save({ ...project, subtitles: project.subtitles.filter((x) => x.id !== sub.id) })}>Supprimer ce sous-titre</button>
+                  </div>
+                )
+              })()}
               {project.audio.length > 0 && (
                 <div className="tf-inspect">
                   <h3>Pistes audio</h3>

@@ -85,3 +85,8 @@
 .tf-rec-status { font-size: .85rem; }
 .tf-rec-live { color: #dc2626; font-weight: 600; }
 .tf-rec-audio { width: 100%; }
+
+/* V2a : sous-titres */
+.tf-track-subs .tf-clip.sub { border-color: #b45309; background: rgba(180, 83, 9, .16); position: absolute; top: 6px; height: 30px; }
+.tf-preview-sub { position: absolute; left: 50%; bottom: 8%; transform: translateX(-50%); max-width: 86%; background: rgba(0,0,0,.65); color: #fff; font-size: clamp(.7rem, 2.2vw, 1.05rem); font-weight: 600; text-align: center; padding: .15em .5em; border-radius: 6px; pointer-events: none; }
+.tf-burn { display: inline-flex; align-items: center; gap: 5px; font-size: .8rem; color: var(--muted); }

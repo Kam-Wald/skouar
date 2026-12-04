@@ -74,6 +74,13 @@ export interface TitleItem {
   bg: string | null
 }
 
+export interface Subtitle {
+  id: string
+  start: number
+  dur: number
+  text: string
+}
+
 export interface Project {
   id: string
   name: string
@@ -81,6 +88,7 @@ export interface Project {
   clips: Clip[]
   audio: AudioItem[]
   titles: TitleItem[]
+  subtitles: Subtitle[]
   createdAt: number
   updatedAt: number
 }
@@ -92,12 +100,13 @@ export const newProject = (name: string, format: ProjectFormat = '16:9'): Projec
   clips: [],
   audio: [],
   titles: [],
+  subtitles: [],
   createdAt: Date.now(),
   updatedAt: Date.now()
 })
 
 export const totalDuration = (p: Project): number =>
-  Math.max(0, ...p.clips.map((c) => c.start + c.dur), ...p.audio.map((a) => a.start + a.dur), ...p.titles.map((t) => t.start + t.dur))
+  Math.max(0, ...p.clips.map((c) => c.start + c.dur), ...p.audio.map((a) => a.start + a.dur), ...p.titles.map((t) => t.start + t.dur), ...p.subtitles.map((t) => t.start + t.dur))
 
 /** Clip visible à l'instant t sur la piste vidéo principale. */
 export const clipAt = (p: Project, t: number): (Clip & { local: number }) | null => {
@@ -136,6 +145,7 @@ export function removeClip(p: Project, id: string, ripple: boolean): Project {
     clips,
     audio: p.audio.map((a) => ({ ...a, start: shift(a.start) })),
     titles: p.titles.map((t) => ({ ...t, start: shift(t.start) })),
+    subtitles: p.subtitles.map((t) => ({ ...t, start: shift(t.start) })),
     updatedAt: Date.now()
   }
 }
@@ -198,6 +208,47 @@ export const maxTransitionOut = (p: Project, clip: Clip, mediaDur: number | null
   return Math.max(0, Math.min(nextOverlap, srcLimit, 3))
 }
 
+export const addSubtitle = (p: Project, at: number): Project => {
+  const sub: Subtitle = { id: uid(), start: at, dur: 2, text: 'Sous-titre' }
+  return { ...p, subtitles: [...p.subtitles, sub], updatedAt: Date.now() }
+}
+
+const srtTime = (s: number): string => {
+  const h = Math.floor(s / 3600)
+  const m = Math.floor((s % 3600) / 60)
+  const sec = Math.floor(s % 60)
+  const ms = Math.round((s - Math.floor(s)) * 1000)
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')},${String(ms).padStart(3, '0')}`
+}
+
+export const exportSrt = (p: Project): string => {
+  const subs = [...p.subtitles].sort((a, b) => a.start - b.start)
+  return subs.map((s, i) => `${i + 1}\n${srtTime(s.start)} --> ${srtTime(s.start + s.dur)}\n${s.text.replace(/\n/g, ' ')}\n`).join('\n')
+}
+
+/** Parse .srt (tolérant : virgule ou point, retours à la ligne multiples). */
+export function parseSrt(text: string): Subtitle[] {
+  const norm = text.replace(/\r/g, '')
+  const blocks = norm.split(/\n\s*\n/).map((b) => b.trim()).filter(Boolean)
+  const subs: Subtitle[] = []
+  for (const b of blocks) {
+    const lines = b.split('\n')
+    const timeLine = lines.find((l) => l.includes('-->'))
+    if (!timeLine) continue
+    const [a, z] = timeLine.split('-->').map((x) => x.trim())
+    const toSec = (t: string): number => {
+      const m = t.trim().match(/(\d+):(\d+):(\d+)[,.](\d+)/)
+      if (!m) return 0
+      return (+m[1]) * 3600 + (+m[2]) * 60 + (+m[3]) + (+m[4]) / (m[4].length === 3 ? 1000 : 100)
+    }
+    const start = toSec(a)
+    const end = toSec(z)
+    const text2 = lines.slice(lines.indexOf(timeLine) + 1).join('\n').trim()
+    if (end > start && text2) subs.push({ id: uid(), start, dur: end - start, text: text2 })
+  }
+  return subs.sort((a, b) => a.start - b.start)
+}
+
 export const validateProject = (raw: unknown): Project => {
   if (!raw || typeof raw !== 'object') throw new Error('Projet illisible')
   const p = raw as Partial<Project>
@@ -211,6 +262,7 @@ export const validateProject = (raw: unknown): Project => {
     clips: arr(p.clips),
     audio: arr(p.audio),
     titles: arr(p.titles),
+    subtitles: arr(p.subtitles),
     createdAt: typeof p.createdAt === 'number' ? p.createdAt : Date.now(),
     updatedAt: typeof p.updatedAt === 'number' ? p.updatedAt : Date.now()
   }

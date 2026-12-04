@@ -47,3 +47,5 @@ thèmes jour/nuit ; tactile. Résultats consignés dans la PR du lot.
 **V1b1 réalisé** : réglages d'image par clip (luminosité/contraste/saturation/température), 5 filtres sobres avec intensité (`fxToCssFilter`, appliqués en aperçu CSS et au rendu canvas), « Appliquer à tous les clips » + remise à zéro, transitions **fondu enchaîné** et **fondu au noir** en sortie de clip (durée clampée par `maxTransitionOut`, marqueur en timeline, rendues dans l'export).
 
 **V1b2 réalisé** : voix off au micro (`RecorderPanel`) — autorisation explicite, état d'enregistrement avec durée, aperçu audio, « Garder » (ajout piste audio à la position de lecture) ou « Recommencer », libération du micro à la fermeture.
+
+**V2a réalisé** : piste sous-titres dédiée (ajout à la tête de lecture, saisie/correction/durée dans l'inspecteur, blocs en timeline), import/export **.srt** tolérant (`exportSrt`/`parseSrt`), aperçu superposé, **incrustation à l'export** (case « Incruster les sous-titres », rendue frame par frame en bas de cadre), ripple des suppressions décale aussi les sous-titres.
