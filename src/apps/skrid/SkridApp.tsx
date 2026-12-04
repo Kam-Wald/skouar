@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import '../../styles/11-skrid.css'
 import AppShell, { AppSkeleton } from '../../shared/AppShell'
 import { SidebarResizer, useSidebarWidth } from '../../shared/useSidebarWidth'
@@ -31,6 +31,7 @@ import type { ImportResult } from './import'
 import { closeTab, nextAfterClose, openTab, reopenTab, reorderTab, tabsOf, togglePinTab } from './tabs'
 import { getMode, useSkridMode } from './mode'
 import { exportBookPdf, pdfOptsFromState } from './pdf'
+import { CommandPalette, useCmdK, type PaletteCommand } from '../../shared/CommandPalette'
 import { dispatchCmd, type AppCommands } from '../../shared/cmdbar'
 import { SKRID_HELP } from './help'
 import DocumentView from './views/DocumentView'
@@ -53,6 +54,8 @@ export default function SkridApp(): JSX.Element {
   const delBookTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const openFileRef = useRef<HTMLInputElement>(null)
   const [view, setView] = useState<View>('doc')
+  const [palOpen, setPalOpen] = useState(false)
+  useCmdK(true, () => setPalOpen((o) => !o))
   const [mode, setModeState] = useSkridMode()
   const [savedAt, setSavedAt] = useState<number | null>(null)
   const [readError, setReadError] = useState(false)
@@ -527,6 +530,28 @@ export default function SkridApp(): JSX.Element {
     }
   })()
 
+  const paletteCommands: PaletteCommand[] = (() => {
+    const cmds: PaletteCommand[] = [
+      { id: 'view-doc', label: 'Aller à la vue Document', icon: '📄', hint: 'vue', run: () => setView('doc') },
+      { id: 'new-doc', label: mode === 'roman' ? 'Nouvelle page' : 'Nouveau document', icon: '➕', keywords: 'créer ajouter page document', run: () => addPage() },
+      { id: 'save', label: mode === 'roman' ? 'Enregistrer le livre' : 'Enregistrer', icon: '💾', run: () => void flushSave() },
+      { id: 'import', label: 'Importer un document (.docx, .html…)', icon: '📥', keywords: 'ouvrir fichier', run: () => openFileRef.current?.click() },
+      { id: 'mode', label: mode === 'doc' ? 'Passer en mode Roman (fiches, stats)' : 'Passer en mode Document (simple)', icon: '🔀', run: () => mode === 'doc' ? setModeState('roman') : setModeState('doc') }
+    ]
+    if (mode === 'roman') {
+      cmds.push(
+        { id: 'view-ecrivain', label: 'Aller à la vue Écrivain', icon: '✒️', run: () => setView('ecrivain') },
+        { id: 'view-fiches', label: 'Aller aux fiches et mémos', icon: '🗂️', run: () => setView('fiches') },
+        { id: 'view-stats', label: 'Aller aux statistiques', icon: '📊', run: () => setView('stats') },
+        { id: 'new-book', label: 'Nouveau livre', icon: '📚', keywords: 'créer', run: () => onNewBook() },
+        { id: 'new-fiche', label: 'Créer une fiche', icon: '🃏', keywords: 'nouvelle fiche perso', run: () => addFiche() }
+      )
+    }
+    for (const s of commands.search ?? []) cmds.push({ id: `search-${s.id}`, label: s.label, icon: '🔍', run: () => s.run('') })
+    for (const e of commands.contentExports ?? []) cmds.push({ id: `exp-${e.id}`, label: e.label, icon: '⬇️', hint: e.hint, run: e.run })
+    return cmds
+  })()
+
   const sidebar = (
     <div className="skrid-side" style={{ width: sideW, maxWidth: '100%' }}>
       <button type="button" className="app-sidebar-link" onClick={() => void flushSave()}>{mode === 'roman' ? 'Enregistrer le livre' : 'Enregistrer'}</button>
@@ -722,6 +747,7 @@ export default function SkridApp(): JSX.Element {
           </div>
         )}
       </div>
+      {palOpen && <CommandPalette commands={paletteCommands} onClose={() => setPalOpen(false)} title="Commandes Skrid" />}
     </AppShell>
   )
 }

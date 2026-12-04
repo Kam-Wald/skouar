@@ -6,6 +6,7 @@ import { notify } from '../../shared/notify'
 import { useDismiss } from '../../shared/useDismiss'
 import { apps } from '../registry'
 import type { AppCommands } from '../../shared/cmdbar'
+import { CommandPalette, useCmdK, type PaletteCommand } from '../../shared/CommandPalette'
 import { indexToCol, keyOf, parseKey, type Sheet, type Workbook } from './models'
 import {
   applyBorders,
@@ -139,6 +140,8 @@ export default function TaolApp(): JSX.Element {
   const [search, setSearch] = useState<{ q: string; rep: string; idx: number; showRep: boolean; scope: 'feuille' | 'classeur'; matches: { sheetId: string; col: number; row: number }[] } | null>(null)
   const [chartOpen, setChartOpen] = useState(false)
   const [monthlyOpen, setMonthlyOpen] = useState(false)
+  const [palOpen, setPalOpen] = useState(false)
+  useCmdK(true, () => setPalOpen((o) => !o))
   const [chartDraft, setChartDraft] = useState<{ type: ChartType; title: string; header: boolean; firstColLabels: boolean; seriesInRows: boolean }>({ type: 'line', title: '', header: true, firstColLabels: true, seriesInRows: false })
   const chartDrag = useRef<{ id: string; dx: number; dy: number } | null>(null)
   const [wbsOpen, setWbsOpen] = useState(false)
@@ -1044,6 +1047,24 @@ export default function TaolApp(): JSX.Element {
       }
     ]
   }
+
+  const paletteCommands: PaletteCommand[] = (() => {
+    const cmds: PaletteCommand[] = [
+      ...(['accueil', 'insertion', 'donnees', 'style', 'affichage'] as const).map((tab, i) => ({
+        id: `tab-${tab}`,
+        label: `Onglet du ruban ${['Accueil', 'Insertion', 'Données', 'Style', 'Affichage'][i]}`,
+        icon: '🗂',
+        run: () => { setRibbonTab(tab); setRibbonOpen(true) }
+      })),
+      { id: 'new-wb', label: 'Nouveau classeur', icon: '➕', keywords: 'créer workbook', run: () => void onNewWb() },
+      { id: 'new-sheet', label: 'Nouvelle feuille', icon: '📄', keywords: 'créer ajouter onglet', run: () => onNewSheet() },
+      { id: 'import', label: 'Importer un classeur (JSON)', icon: '📥', keywords: 'ouvrir fichier', run: () => importRef.current?.click() },
+      { id: 'monthly', label: 'Totaux mensuels (graphique)', icon: '📊', run: () => setMonthlyOpen(true) }
+    ]
+    for (const s of commands.search ?? []) cmds.push({ id: `search-${s.id}`, label: s.label, icon: '🔍', run: () => s.run('') })
+    for (const e of commands.contentExports ?? []) cmds.push({ id: `exp-${e.id}`, label: e.label, icon: '⬇', hint: e.hint, run: e.run })
+    return cmds
+  })()
 
   return (
     <AppShell
@@ -1955,6 +1976,7 @@ export default function TaolApp(): JSX.Element {
           {toast}
         </div>
       )}
+      {palOpen && <CommandPalette commands={paletteCommands} onClose={() => setPalOpen(false)} title="Commandes Taol" />}
     </AppShell>
   )
 }

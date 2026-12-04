@@ -13,7 +13,9 @@ import type { PageOpResult } from './pages'
 import { loadDoc } from './pdf'
 import { useDocViewer } from './viewer'
 import { ab, filterDocs, sortDocs, type SortMode } from './logic'
-import { type AppCommands, type CmdSearchScope } from '../../shared/cmdbar'
+import { type AppCommands, type CmdSearchScope, dispatchCmd } from '../../shared/cmdbar'
+import { CommandPalette, useCmdK, type PaletteCommand } from '../../shared/CommandPalette'
+import { TOOLS } from './annot'
 import {
   addDoc,
   addFolder,
@@ -49,6 +51,8 @@ export default function MargeApp() {
   const [sort, setSort] = useState<SortMode>('date')
   const [folderSel, setFolderSel] = useState<FolderSel>('all')
   const [view, setView] = useState<'lib' | 'view' | 'cmp'>('lib')
+  const [palOpen, setPalOpen] = useState(false)
+  useCmdK(true, () => setPalOpen((o) => !o))
   const [cur, setCur] = useState<MargeDoc | null>(null)
   const [cmp, setCmp] = useState<[MargeDoc, MargeDoc] | null>(null)
   const [pagesMgr, setPagesMgr] = useState<MargeDoc | null>(null)
@@ -305,6 +309,38 @@ export default function MargeApp() {
     }
   })()
 
+  const paletteCommands: PaletteCommand[] = (() => {
+    const cmds: PaletteCommand[] = [
+      { id: 'lib', label: 'Retour à la bibliothèque', icon: '🏠', keywords: 'accueil accueil documents liste', run: () => { if (view === 'cmp') closeCompare(); else closeFile() } },
+      { id: 'import', label: 'Importer des PDF', icon: '📥', keywords: 'ajouter ouvrir fichier', run: () => fileRef.current?.click() }
+    ]
+    for (const s of commands.search ?? []) cmds.push({ id: `search-${s.id}`, label: s.label, icon: '🔍', run: () => s.run('') })
+    if (view === 'view' && cur) {
+      cmds.push(
+        { id: 'pg-prev', label: 'Page précédente', icon: '‹', run: () => v.gotoPage(v.page - 1) },
+        { id: 'pg-next', label: 'Page suivante', icon: '›', run: () => v.gotoPage(v.page + 1) },
+        { id: 'zoom-in', label: 'Zoom avant', icon: '🔍+', run: () => v.zoomTo(v.scale * 1.2) },
+        { id: 'zoom-out', label: 'Zoom arrière', icon: '🔍−', run: () => v.zoomTo(v.scale / 1.2) },
+        { id: 'fit', label: 'Ajuster à la largeur', icon: '↔', run: () => { if (mainRef.current) v.fitWidth(mainRef.current.clientWidth) } },
+        { id: 'twopages', label: 'Afficher deux pages côte à côte', icon: '▦', run: () => v.toggleTwoPages() },
+        { id: 'rot-l', label: 'Pivoter à gauche', icon: '⟲', run: () => v.rotate(270) },
+        { id: 'rot-r', label: 'Pivoter à droite', icon: '⟳', run: () => v.rotate(90) },
+        { id: 'night', label: 'Inverser les couleurs (mode nuit)', icon: '🌙', run: () => v.toggleNight() },
+        { id: 'present', label: 'Mode présentation (plein écran)', icon: '⛶', run: () => v.setPresent(true) },
+        { id: 'undo', label: 'Annuler la dernière annotation', icon: '↶', hint: 'Ctrl+Z', run: () => void v.undo() },
+        { id: 'redo', label: 'Rétablir l’annotation', icon: '↷', hint: 'Ctrl+Y', run: () => void v.redo() },
+        { id: 'pages', label: 'Organiser les pages (réordonner, extraire…)', icon: '🗂', run: () => setPagesMgr(cur) },
+        ...TOOLS.map((t) => ({ id: `tool-${t.id}`, label: `Outil ${t.label}`, icon: t.icon, hint: t.key, keywords: 'annotation marquer', run: () => v.setTool(t.id) })),
+        { id: 'exp-png', label: `Exporter la page ${v.page} en PNG`, icon: '⬇', run: () => dispatchCmd('marge', { type: 'export', kind: 'png' }) },
+        { id: 'exp-orig', label: 'Télécharger le PDF original', icon: '⬇', run: () => dispatchCmd('marge', { type: 'export', kind: 'original' }) },
+        { id: 'exp-flat', label: 'Exporter ce PDF annoté', icon: '⬇', run: () => dispatchCmd('marge', { type: 'export', kind: 'pdf' }) },
+        { id: 'exp-json', label: 'Exporter annotations + notes (JSON)', icon: '⬇', run: () => dispatchCmd('marge', { type: 'export', kind: 'json' }) },
+        { id: 'exp-reading', label: 'Exporter la fiche de lecture (Markdown)', icon: '⬇', run: () => dispatchCmd('marge', { type: 'export', kind: 'reading' }) }
+      )
+    }
+    return cmds
+  })()
+
   return (
     <AppShell
       appId="marge"
@@ -380,6 +416,7 @@ export default function MargeApp() {
       {pagesMgr && (
         <PagesManager doc={pagesMgr} docs={docs} onClose={() => setPagesMgr(null)} onCreated={(t, r, s) => void onPagesCreated(t, r, s)} />
       )}
+      {palOpen && <CommandPalette commands={paletteCommands} onClose={() => setPalOpen(false)} title="Commandes Marge" />}
       {toast && (
         <div className="toast" key={toast.key}>
           <span>{toast.msg}</span>
