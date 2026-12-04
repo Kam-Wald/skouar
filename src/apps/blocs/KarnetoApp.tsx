@@ -8,7 +8,8 @@ import BlockList from './BlockList'
 import { cloneBlocks, patchTree } from './blockEditing'
 import type { Block, Page } from './types'
 import { usePageSave } from './usePageSave'
-import { QuickPalette, TemplatePicker } from './WorkspacePanels'
+import { TemplatePicker } from './WorkspacePanels'
+import { CommandPalette, useCmdK, type PaletteCommand } from '../../shared/CommandPalette'
 import { instantiateTemplate, tasksDue, workspaceGraph, workspaceSearch } from './workspaceLogic'
 import { listVersions, restoreVersion, stepHistory, type PageVersion } from './versions'
 import { descendantsOf, flattenBlocks } from './tree'
@@ -152,12 +153,10 @@ export default function KarnetoApp() {
     }
   }
 
+  useCmdK(true, () => setPaletteOpen((previous) => !previous))
   useEffect(() => {
     const listener = (event: KeyboardEvent) => {
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
-        event.preventDefault()
-        setPaletteOpen((previous) => !previous)
-      } else if (event.key === 'Escape' && focus) setFocus(false)
+      if (event.key === 'Escape' && focus) setFocus(false)
     }
     window.addEventListener('keydown', listener)
     return () => window.removeEventListener('keydown', listener)
@@ -222,6 +221,17 @@ export default function KarnetoApp() {
     setWorkspace((previous) => previous && { ...previous, pages: [...previous.pages, page], currentId: page.id })
     await choose(page.id)
   }
+
+  const paletteCommands = useMemo<PaletteCommand[]>(() => [
+    { id: '__new', label: 'Nouvelle page ou modèle', icon: <Plus size={15} aria-hidden />, keywords: 'créer nouvelle page modèle template', run: () => { setPaletteOpen(false); setTemplateOpen(true) } },
+    ...live.map((p) => ({
+      id: p.id,
+      label: p.title || 'Sans titre',
+      icon: <PageIcon page={p} size={15} />,
+      keywords: p.blocks.map((b) => plainText(b.text ?? '')).join(' ').slice(0, 300),
+      run: () => void choose(p.id, null)
+    }))
+  ], [live])
 
   useEffect(() => {
     const listener = (event: KeyboardEvent) => {
@@ -473,8 +483,7 @@ export default function KarnetoApp() {
         </button>
       </section>}
       {templateOpen && <TemplatePicker choose={(template) => void create(template)} close={() => setTemplateOpen(false)}/>}
-      {paletteOpen && <QuickPalette pages={live} open={(id, blockId) => void choose(id, blockId)}
-        create={() => { setPaletteOpen(false); setTemplateOpen(true) }} close={() => setPaletteOpen(false)}/>}
+      {paletteOpen && <CommandPalette commands={paletteCommands} onClose={() => setPaletteOpen(false)} placeholder="Rechercher une page… (Ctrl+K)" title="Accès rapide" />}
       {query && <section className="kn-message" aria-label="Résultats de recherche">
         <p role="status">{matches.length} résultat(s)</p>
         <button type="button" className="db-btn" onClick={() => { setQuery(''); setTarget(null) }}>Fermer la recherche</button>

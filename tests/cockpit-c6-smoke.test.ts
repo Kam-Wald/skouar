@@ -92,35 +92,35 @@ describe('Cockpit — C6 transverses (smoke jsdom, CDC §11.C/§11.D/§13.C)', (
   it('Ctrl+K ouvre la palette, flou « kanb » → Entrée navigue vers le Kanban ; Échap ferme', async () => {
     const { React, root, div } = await renderApp()
     await openPalette(React)
-    const pal = div.querySelector('[data-pop="ck-pal"]')
+    const pal = div.querySelector('[data-pop="skouar-cmdpal"]')
     expect(pal).toBeTruthy()
     expect(pal!.textContent).toContain('Démarrer un Pomodoro')
     expect(pal!.textContent).toContain('Aller à la vue Revue')
-    const input = pal!.querySelector('input[aria-label="Palette de commandes"]') as HTMLInputElement
+    const input = pal!.querySelector('input.skpal-input') as HTMLInputElement
     await React.act(async () => {
       setInput(input, 'kanb')
     })
     await flush(React, 60)
-    const items = Array.from(pal!.querySelectorAll('.ck-pal-item'))
+    const items = Array.from(pal!.querySelectorAll('.skpal-item'))
     expect(items.length).toBe(1)
     expect(items[0].textContent).toContain('Kanban')
     await pressKey(React, { key: 'Enter' }, input)
     await flush(React, 150)
     expect(div.querySelector('.ck-view-title')?.textContent).toContain('Kanban')
-    expect(div.querySelector('[data-pop="ck-pal"]')).toBeFalsy()
+    expect(div.querySelector('[data-pop="skouar-cmdpal"]')).toBeFalsy()
 
     await openPalette(React)
-    expect(div.querySelector('[data-pop="ck-pal"]')).toBeTruthy()
+    expect(div.querySelector('[data-pop="skouar-cmdpal"]')).toBeTruthy()
     await pressKey(React, { key: 'Escape' })
     await flush(React, 60)
-    expect(div.querySelector('[data-pop="ck-pal"]')).toBeFalsy()
+    expect(div.querySelector('[data-pop="skouar-cmdpal"]')).toBeFalsy()
     await unmount(React, root, div)
   }, 25000)
 
   it('palette : « créer » ouvre la tâche rapide ; « pomodoro » démarre le minuteur 25:00 sur Aujourd’hui', async () => {
     const { React, root, div } = await renderApp()
     await openPalette(React)
-    const input = div.querySelector('input[aria-label="Palette de commandes"]') as HTMLInputElement
+    const input = div.querySelector('input.skpal-input') as HTMLInputElement
     await React.act(async () => {
       setInput(input, 'créer')
     })
@@ -132,7 +132,7 @@ describe('Cockpit — C6 transverses (smoke jsdom, CDC §11.C/§11.D/§13.C)', (
     await flush(React, 60)
 
     await openPalette(React)
-    const input2 = div.querySelector('input[aria-label="Palette de commandes"]') as HTMLInputElement
+    const input2 = div.querySelector('input.skpal-input') as HTMLInputElement
     await React.act(async () => {
       setInput(input2, 'pomodoro')
     })
