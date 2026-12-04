@@ -100,7 +100,7 @@ const unmount = async (React: typeof import('react'), root: import('react-dom/cl
 }
 
 const cmdBtn = (div: HTMLElement, label: string): HTMLElement | null => div.querySelector(`.cmdbar [aria-label="${label}"]`)
-const CMD_LABELS = ['Accueil Skouar', 'Rechercher', 'Exporter', 'Aide', 'Réglages']
+const CMD_LABELS = ['Accueil Skouar', 'Rechercher', 'Sauvegarder les données', 'Aide', 'Réglages']
 
 const dropDb = (name: string): Promise<void> =>
   new Promise((res) => {
