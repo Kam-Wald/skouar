@@ -90,3 +90,13 @@
 .tf-track-subs .tf-clip.sub { border-color: #b45309; background: rgba(180, 83, 9, .16); position: absolute; top: 6px; height: 30px; }
 .tf-preview-sub { position: absolute; left: 50%; bottom: 8%; transform: translateX(-50%); max-width: 86%; background: rgba(0,0,0,.65); color: #fff; font-size: clamp(.7rem, 2.2vw, 1.05rem); font-weight: 600; text-align: center; padding: .15em .5em; border-radius: 6px; pointer-events: none; }
 .tf-burn { display: inline-flex; align-items: center; gap: 5px; font-size: .8rem; color: var(--muted); }
+
+/* V2b : silences */
+.tf-silence { display: grid; gap: .5rem; min-width: min(380px, 92vw); max-height: 80dvh; overflow-y: auto; }
+.tf-silence h3 { margin: 0; font-size: .95rem; }
+.tf-silence-params { display: grid; gap: .3rem; font-size: .8rem; color: var(--muted); }
+.tf-silence-params label { display: grid; gap: 2px; }
+.tf-silence-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; font-size: .8rem; max-height: 40dvh; overflow-y: auto; }
+.tf-silence-list li { display: flex; align-items: center; gap: 8px; border: 1px solid var(--border); border-radius: 6px; padding: 4px 7px; }
+.tf-silence-list li label { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); }
+.tf-silence-list li span { font-family: var(--font-mono); font-size: .74rem; flex: 1; }

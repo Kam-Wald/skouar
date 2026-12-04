@@ -13,6 +13,7 @@ import { delProject, getProject, listMedia, listProjects, mediaUsage, putMedia, 
 import { exportCaps, renderProject, type RenderProgress } from './render'
 import { estimatePackageBytes, exportProjectPackage, importProjectPackage } from './package'
 import RecorderPanel from './RecorderPanel'
+import SilencePanel from './SilencePanel'
 import '../../styles/18-trameflash.css'
 
 const app = apps.find((a) => a.id === 'trameflash')!
@@ -74,6 +75,8 @@ export default function TrameflashApp(): JSX.Element {
   const [voiceOpen, setVoiceOpen] = useState(false)
   const [selSub, setSelSub] = useState<string | null>(null)
   const [burnSubs, setBurnSubs] = useState(true)
+  const [silenceFor, setSilenceFor] = useState<string | null>(null)
+  const [silenceUndo, setSilenceUndo] = useState<Project | null>(null)
   const srtRef = useRef<HTMLInputElement>(null)
   const abortRef = useRef<AbortController | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
@@ -235,6 +238,13 @@ export default function TrameflashApp(): JSX.Element {
           </div>
         </section>
       )}
+      {view === 'editor' && project && silenceFor && (
+        <SilencePanel project={project} item={project.audio.find((a) => a.id === silenceFor)!}
+          media={media.find((m) => m.id === project.audio.find((a) => a.id === silenceFor)?.mediaId)}
+          urlOf={urlOf}
+          onApply={async (np) => { setSilenceUndo(project); await save(np); setTimeout(() => setSilenceUndo(null), 30000) }}
+          onClose={() => setSilenceFor(null)} />
+      )}
       {view === 'editor' && project && voiceOpen && (
         <RecorderPanel project={project} projectId={project.id} playhead={playhead}
           onDone={async (p, row) => { await putMedia(row); await save(p); setMedia(await listMedia(p.id)) }}
@@ -360,6 +370,7 @@ export default function TrameflashApp(): JSX.Element {
                     a.click()
                     setTimeout(() => URL.revokeObjectURL(url), 60_000)
                   }}>Export .srt</button>
+                  {silenceUndo && <button type="button" className="db-btn" onClick={() => { void save(silenceUndo); setSilenceUndo(null) }}>Annuler la coupe de silences</button>}
                   <label className="tf-zoom">Zoom <input type="range" min={10} max={120} value={zoom} onChange={(e) => setZoom(Number(e.target.value))} aria-label="Zoom de la timeline" /></label>
                   <span className="tf-muted">{fmtTime(playhead)}</span>
                 </div>
@@ -506,6 +517,7 @@ export default function TrameflashApp(): JSX.Element {
                       <label>Volume<input type="range" min={0} max={1} step={0.05} value={a.volume} onChange={(e) => void save({ ...project, audio: project.audio.map((x) => x.id === a.id ? { ...x, volume: Number(e.target.value) } : x) })} aria-label="Volume" /></label>
                       <label>Fondu in (s)<input type="number" min={0} step={0.1} value={a.fadeIn} onChange={(e) => void save({ ...project, audio: project.audio.map((x) => x.id === a.id ? { ...x, fadeIn: Number(e.target.value) } : x) })} /></label>
                       <label>Fondu out (s)<input type="number" min={0} step={0.1} value={a.fadeOut} onChange={(e) => void save({ ...project, audio: project.audio.map((x) => x.id === a.id ? { ...x, fadeOut: Number(e.target.value) } : x) })} /></label>
+                      <button type="button" className="db-btn" onClick={() => setSilenceFor(a.id)}>✂ Repérer les silences</button>
                       <button type="button" className="db-btn" onClick={() => void save({ ...project, audio: project.audio.filter((x) => x.id !== a.id) })}>Retirer la piste</button>
                     </div>
                   ))}

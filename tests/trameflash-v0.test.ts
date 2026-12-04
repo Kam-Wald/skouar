@@ -197,3 +197,42 @@ describe('trameflash V2a — sous-titres + .srt', () => {
     expect(q.subtitles[0].start).toBe(0) // sous-titre dans la zone supprimée = ramené au point de coupe
   })
 })
+
+describe('trameflash V2b — silences', () => {
+  it('detectSilences trouve les zones attendues dans un buffer synthétique', async () => {
+    const { detectSilences, DEFAULT_SILENCE } = await import('../src/apps/trameflash/silences')
+    const sr = 8000
+    const d = new Float32Array(sr * 4)
+    const buf = { getChannelData: () => d, sampleRate: sr, duration: 4 } as unknown as AudioBuffer
+    for (let i = 0; i < d.length; i++) {
+      const t = i / sr
+      d[i] = t >= 1 && t < 3 ? 0 : 0.5 * Math.sin(2 * Math.PI * 440 * t) // silence 1s..3s
+    }
+    const zones = detectSilences(buf, DEFAULT_SILENCE)
+    expect(zones.length).toBeGreaterThanOrEqual(1)
+    expect(zones[0].start).toBeGreaterThanOrEqual(0.9)
+    expect(zones[0].end).toBeLessThanOrEqual(3.1)
+  })
+
+  it('applySilenceCut découpe l’item en segments conservés et décale la suite (ripple)', async () => {
+    const { newProject, addAudio, addClip, addTitle, applySilenceCut } = await import('../src/apps/trameflash/silences').then(m => m)
+    const model = await import('../src/apps/trameflash/model')
+    let p = model.newProject('x')
+    p = model.addAudio(p, song) // 0..60
+    p = { ...p, audio: [{ ...p.audio[0], start: 10, dur: 30, in: 5 }] }
+    p = model.addClip(p, video) // 0..20
+    p = model.addTitle(p)
+    p = { ...p, titles: [{ ...p.titles[0], start: 45 }] }
+    const q = (await import('../src/apps/trameflash/silences')).applySilenceCut(p, p.audio[0].id, [{ start: 10, end: 20 }])!
+    expect(q).toBeTruthy()
+    const segs = q.audio.filter((a) => a.in >= 5)
+    expect(segs).toHaveLength(2) // [5..10] et [20..35]
+    expect(segs[0].dur).toBeCloseTo(5)
+    expect(segs[1].in).toBeCloseTo(20)
+    expect(segs[1].start).toBeCloseTo(10 + 5)
+    expect(q.titles[0].start).toBeCloseTo(45 - 10) // ripple -10s
+    // rien à couper = null
+    const none = (await import('../src/apps/trameflash/silences')).applySilenceCut(p, p.audio[0].id, [])
+    expect(none).toBeNull()
+  })
+})
