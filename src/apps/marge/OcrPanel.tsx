@@ -179,7 +179,7 @@ export default function OcrPanel({ doc, numPages, onJumpToPage, onClose }: Props
   }
 
   return (
-    <div className="marge-ocr" role="dialog" aria-label="Reconnaître le texte (OCR local)">
+    <div className="marge-ocr" data-pop="marge-ocr" role="dialog" aria-label="Reconnaître le texte (OCR local)">
       <div className="marge-ocr-head">
         <strong>🔤 Reconnaître le texte</strong>
         <button type="button" className="db-btn" aria-label="Fermer l’OCR" onClick={onClose}>

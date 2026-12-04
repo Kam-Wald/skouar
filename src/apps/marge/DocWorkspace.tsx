@@ -160,7 +160,7 @@ export default function DocWorkspace({ doc, v, children, viewportRef, onSaveForm
           <button type="button" className="db-btn" aria-expanded={panel === 'pages'} onClick={() => togglePanel('pages')}>Vignettes</button>
           <button type="button" className="db-btn" aria-expanded={panel === 'notes'} onClick={() => togglePanel('notes')}>Notes</button>
           <button type="button" className="db-btn" aria-expanded={panel === 'form'} onClick={() => togglePanel('form')}>Formulaire</button>
-          <button type="button" className="db-btn" aria-label="Reconnaître le texte (OCR)" aria-expanded={panel === 'ocr'} onClick={() => togglePanel('ocr')}>OCR</button>
+          <button type="button" className="db-btn" data-pop="marge-ocr" aria-label="Reconnaître le texte (OCR)" aria-expanded={panel === 'ocr'} onClick={() => togglePanel('ocr')}>OCR</button>
         </div>
       </div>
       <div className="marge-reader-body">
