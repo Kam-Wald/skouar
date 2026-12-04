@@ -7,6 +7,7 @@ import { COLORS, iconOf, SIGN_SIZES, STAMPS, TEXT_SIZES, TOOLS } from './annot'
 import { flattenAnnotated } from './flatten'
 import { ab, downloadBlob, safeName } from './logic'
 import ContentExportMenu from '../../shared/ContentExportMenu'
+import { onCmd } from '../../shared/cmdbar'
 import { pageToPngBlob } from './pdf'
 import OcrPanel from './OcrPanel'
 import { replaceAnnots, restoreAnnots, type MargeAnnot, type MargeDoc } from './store'
@@ -60,6 +61,16 @@ export default function DocWorkspace({ doc, v, children, viewportRef, onSaveForm
     const md = await v.readingList()
     if (md) downloadBlob(new Blob([md], { type: 'text/markdown' }), `${safeName(doc.title.replace(/\.pdf$/i, ''))}-fiche-de-lecture.md`)
   }
+
+  // exports déclenchés depuis la palette de commandes (Ctrl+K) de Marge
+  useEffect(() => onCmd<{ type: string; kind?: string }>('marge', (d) => {
+    if (!d || d.type !== 'export') return
+    if (d.kind === 'png') void exportPng()
+    else if (d.kind === 'pdf') void exportFlat()
+    else if (d.kind === 'original') downloadBlob(doc.data, `${safeName(doc.title.replace(/\.pdf$/i, ''))}.pdf`)
+    else if (d.kind === 'json') exportJson()
+    else if (d.kind === 'reading') void exportReading()
+  }), [doc.id])
 
   const exportJson = (): void => {
     const payload = { title: doc.title, exportedAt: new Date().toISOString(), annots: v.annots, pageNotes: v.pageNotes }
