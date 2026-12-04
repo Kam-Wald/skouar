@@ -39,6 +39,7 @@ CI (`.github/workflows/ci.yml`) : `npm ci` + `npm run build` + `npm test` sur ch
 - Pas de commentaires ajoutés dans le code ; pas de `alert()`/`prompt()` (toasts + popovers inline, voir `src/shared/notify.ts`).
 - Toute petite fenêtre flottante se ferme au clic ou au toucher extérieur et à Échap via `useDismiss`. Poser le même `data-pop` sur le déclencheur et le panneau, avec un identifiant unique par instance. Les confirmations et panneaux intégrés gardent leur fonctionnement propre.
 - Ne pas toucher à l'ordre des imports CSS (cf. ci-dessus).
+- **Palette de commandes Ctrl+K** : chaque app expose ses commandes via `paletteCommands` + `useCmdK`/`CommandPalette` (`src/shared/CommandPalette.tsx`), même présentation partout. Toute nouvelle action ajoutée à une app doit être déclarée dans sa palette **dans le même PR** (les entrées dynamiques — pages, projets, catégories, recherches/exports de la barre commune — apparaissent automatiquement). Un recheck global « toutes les actions sont dans Ctrl+K » est fait en fin de chantier.
 
 ## Règles de non-régression — données (OBLIGATOIRES, la suite est destinée à être partagée)
 
