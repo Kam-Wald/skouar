@@ -52,6 +52,16 @@
 .unvez-empty{
   color: var(--muted);
 }
+.unvez-tool-title {
+  margin: 0 0 20px;
+  font-size: clamp(1.35rem, 3vw, 1.65rem);
+  line-height: 1.2;
+}
+.unvez-conv {
+  width: min(100%, 500px);
+  margin-inline: auto;
+  container-type: inline-size;
+}
 .conv-top{
   display: grid;
   gap: 6px;
@@ -60,8 +70,8 @@
   font-weight: 600;
 }
 .conv-top select,
-.conv-field select,
-.conv-field input,
+.conv-pair select,
+.conv-pair input,
 .conv-search{
   background: var(--panel);
   border: 1px solid var(--border);
@@ -97,37 +107,93 @@
 .conv-results button:hover{
   background: var(--panel-2);
 }
-.conv-pair{
+.conv-pair {
   display: grid;
-  gap: 10px;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  grid-template-areas:
+    "source-label source-label"
+    "source from"
+    "swap ."
+    "result-label result-label"
+    "result to";
+  gap: 8px 12px;
+  align-items: center;
 }
-.conv-field{
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 8px;
+.conv-label {
+  font-size: .9rem;
+  font-weight: 600;
 }
-.conv-field > *{
-  min-width: 0;
+.conv-label[for="unvez-source"] { grid-area: source-label; }
+.conv-label[for="unvez-result"] { grid-area: result-label; }
+#unvez-source { grid-area: source; }
+#unvez-source-unit { grid-area: from; }
+#unvez-target-unit { grid-area: to; }
+.conv-top select,
+.conv-pair input,
+.conv-pair select {
+  box-sizing: border-box;
   width: 100%;
+  min-width: 0;
+  min-height: 44px;
 }
-.conv-field input{
-  font-size: 20px;
-  font-family: var(--font-mono);
+.conv-pair input {
+  font-size: clamp(1rem, 4cqi, 1.25rem);
+  font-variant-numeric: tabular-nums;
 }
-.conv-field input[readonly]{
-  background: var(--panel-2);
+.conv-output {
+  grid-area: result;
+  position: relative;
+  min-width: 0;
 }
-.conv-swap{
-  justify-self: center;
+.conv-output input {
+  padding-inline-end: 40px;
+  background: color-mix(in srgb, var(--accent) 10%, var(--panel));
+  font-weight: 650;
+}
+.conv-swap,
+.conv-copy {
   display: grid;
   place-items: center;
-  width: 42px;
-  height: 38px;
   border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--panel);
   color: var(--text);
   cursor: pointer;
+}
+.conv-swap {
+  grid-area: swap;
+  justify-self: center;
+  width: 44px;
+  height: 44px;
+  margin-block: 4px;
+}
+.conv-copy {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  width: 38px;
+  border-color: transparent;
+  background: transparent;
+}
+.conv-copy:hover:not(:disabled) { background: var(--accent-soft); }
+.conv-copy:disabled { opacity: .4; cursor: default; }
+@container (max-width: 310px) {
+  .conv-pair { column-gap: 8px; }
+  .conv-pair select { padding-inline: 5px; }
+}
+@container (min-width: 440px) {
+  .conv-top {
+    grid-template-columns: 120px minmax(0, 1fr);
+    gap: 12px;
+    align-items: center;
+  }
+  .conv-pair {
+    grid-template-columns: 120px minmax(0, 5fr) minmax(0, 6fr);
+    grid-template-areas:
+      "source-label source from"
+      ". swap ."
+      "result-label result to";
+  }
 }
 .conv-swap:hover{
   background: var(--accent-soft);
@@ -179,9 +245,6 @@
   padding: 0 10px 6px;
   color: var(--muted);
 }
-.unvez-calc{
-  max-width: 420px;
-}
 .calc-tabs{
   display: flex;
   gap: 6px;
@@ -189,6 +252,21 @@
   margin-bottom: 10px;
   flex-wrap: wrap;
 }
+.calc-variants {
+  display: flex;
+  width: 100%;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.calc-variants .unvez-btn {
+  flex: 1;
+  min-height: 36px;
+  border: 0;
+  border-radius: 0;
+}
+.calc-variants .unvez-btn + .unvez-btn { border-inline-start: 1px solid var(--border); }
+.calc-variants .unvez-btn:focus-visible { outline-offset: -3px; }
 .calc-mode{
   display: inline-flex;
   gap: 4px;
@@ -196,7 +274,7 @@
 }
 .calc-tape{
   list-style: none;
-  margin: 0 0 10px;
+  margin: 12px 0 0;
   padding: 0;
   max-height: 110px;
   overflow: auto;
@@ -308,15 +386,6 @@
 .calc-key:active{
   transform: translateY(1px);
   box-shadow: none;
-}
-.calc-key.calc-eq{
-  background: linear-gradient(160deg, var(--accent), color-mix(in srgb, var(--accent) 70%, #000));
-  border-color: var(--accent);
-  color: #fff;
-  box-shadow: 0 3px 10px color-mix(in srgb, var(--accent) 45%, transparent);
-}
-.calc-key.calc-eq:hover{
-  filter: brightness(1.08);
 }
 .calc-save{
   position: absolute;
@@ -464,12 +533,16 @@
 }
 
 .unvez-calc {
-  width: min(100%, 440px);
+  box-sizing: border-box;
+  width: min(100%, 360px);
+  margin-inline: auto;
   padding: clamp(10px, 2vw, 20px);
   border: 1px solid var(--border);
   border-radius: 16px;
   background: var(--panel);
 }
+
+.unvez-calc-sci { width: min(100%, 440px); }
 
 .calc-display {
   padding: 14px;
@@ -488,5 +561,5 @@
 }
 .calc-pad-sci .calc-key { background: var(--panel-2); }
 .calc-key.calc-op { background: var(--panel-2); color: var(--text); }
-.calc-key.calc-eq { background: #85c4d5; border-color: #85c4d5; color: #181a1b; }
+.calc-key.calc-eq { grid-column: -2; background: #85c4d5; border-color: #85c4d5; color: #181a1b; box-shadow: none; }
 .calc-key.calc-eq:hover { background: #a4d5e2; color: #181a1b; }
