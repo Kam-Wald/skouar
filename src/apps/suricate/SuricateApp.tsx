@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import '../../styles/12-suricate.css'
 import AppShell, { AppSkeleton } from '../../shared/AppShell'
+import { CommandPalette, useCmdK, type PaletteCommand } from '../../shared/CommandPalette'
 import { notify } from '../../shared/notify'
 import { useDismiss } from '../../shared/useDismiss'
 import { snapshotBeforeImport } from '../../shared/backup'
@@ -58,6 +59,8 @@ const readAsText = (f: File): Promise<string> =>
 export default function SuricateApp(): JSX.Element {
   const [ready, setReady] = useState(false)
   const [view, setView] = useState<View>('aujourdhui')
+  const [palOpen, setPalOpen] = useState(false)
+  useCmdK(true, () => setPalOpen((o) => !o))
   const [data, setData] = useState<SrData | null>(null)
   const [currentId, setCurrentId] = useState<string | null>(null)
   const [animalForm, setAnimalForm] = useState<{ initial?: SrAnimal } | null>(null)
@@ -325,6 +328,18 @@ export default function SuricateApp(): JSX.Element {
     help: helpSections
   }
 
+  const paletteCommands: PaletteCommand[] = (() => {
+    const cmds: PaletteCommand[] = [
+      ...VIEWS.map((v) => ({ id: `view-${v.id}`, label: `Aller à la vue ${v.label}`, icon: v.icon, hint: 'vue', run: () => setView(v.id) })),
+      { id: 'new-animal', label: 'Nouveau compagnon', icon: '🐾', keywords: 'créer ajouter animal fiche', run: () => newAnimal() },
+      { id: 'alertes', label: 'Signaux d’alerte « quand appeler le soigneur »', icon: '🚨', run: () => { setSanteFocus(true); setView('sante') } },
+      { id: 'export', label: 'Exporter les données (JSON)', icon: '⬇', run: () => void doExport() },
+      { id: 'import', label: 'Importer une sauvegarde (JSON)', icon: '📥', run: () => impRef.current?.click() }
+    ]
+    for (const s of commands.search ?? []) cmds.push({ id: `search-${s.id}`, label: s.label, icon: '🔍', run: () => s.run('') })
+    return cmds
+  })()
+
   return (
     <AppShell appId="suricate" appName={meta.name} logo={meta.logo ?? ''} sidebarStart={{
         home: { onClick: () => setView('aujourdhui'), current: view === 'aujourdhui' },
@@ -494,6 +509,7 @@ export default function SuricateApp(): JSX.Element {
         </div>
       )}
       {animalForm && <AnimalForm initial={animalForm.initial} onSave={saveAnimal} onCancel={() => setAnimalForm(null)} />}
+      {palOpen && <CommandPalette commands={paletteCommands} onClose={() => setPalOpen(false)} title="Commandes Suricate" />}
     </AppShell>
   )
 }
