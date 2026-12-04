@@ -255,13 +255,6 @@ export default function TresApp() {
 
   const sidebar = (
     <>
-      <p className="tres-side-label">Tres</p>
-      <button type="button" className="tres-side-btn" onClick={() => { releaseLock(); setView('home') }}>
-        Accueil
-      </button>
-      <button type="button" className="tres-side-btn primary" onClick={() => void newSketch()}>
-        + Nouveau croquis
-      </button>
       <p className="tres-side-label">Projets récents</p>
       {projects.slice(0, 8).map((p) => (
         <button key={p.id} type="button" className="tres-side-btn" onClick={() => void openProject(p)}>
@@ -273,7 +266,7 @@ export default function TresApp() {
   )
 
   return (
-    <AppShell appId="tres" appName="Tres" logo={app.logo!} commands={commands} sidebar={sidebar}>
+    <AppShell appId="tres" appName="Tres" logo={app.logo!} commands={commands} sidebarStart={{ home: { onClick: () => { releaseLock(); setView('home') }, current: view === 'home' }, create: <button type="button" className="app-sidebar-link" onClick={() => void newSketch()}>Nouveau croquis</button> }} sidebar={sidebar}>
       {view === 'home' && (
         <section className="tres-home">
           <h2 className="tres-home-title">Dessiner, rassembler des idées.</h2>

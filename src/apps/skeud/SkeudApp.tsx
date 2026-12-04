@@ -408,9 +408,6 @@ export default function SkeudApp(): JSX.Element {
 
   const sidebar = (
     <div className="sk-side">
-      <button type="button" className="sk-btn sk-import skouar-drop-zone" aria-label="Importer des images" onClick={() => impRef.current?.click()}>
-        Déposer ou choisir des images
-      </button>
       <input ref={impRef} type="file" multiple accept="image/*" aria-label="Fichiers images à importer" className="sk-file-hidden" onChange={onImportFiles} />
       <input ref={zipRef} type="file" accept=".zip,application/zip" aria-label="Fichier ZIP de bibliothèque à importer" className="sk-file-hidden" onChange={(e) => void onImportZip(e)} />
       <input ref={repRef} type="file" accept="image/*" aria-label="Nouvelle image pour remplacer" className="sk-file-hidden" onChange={(e) => void replaceImage(e)} />
@@ -620,7 +617,7 @@ export default function SkeudApp(): JSX.Element {
   if (!ready) return <AppSkeleton />
 
   return (
-    <AppShell appId="skeud" appName={meta.name} logo={meta.logo ?? ''} sidebar={sidebar} sidebarClass="sk-sidebar" mainClass="sk-main" commands={commands}>
+    <AppShell appId="skeud" appName={meta.name} logo={meta.logo ?? ''} sidebarStart={{ home: { onClick: () => setEditor(null), current: editor === null }, import: <button type="button" className="app-sidebar-link" onClick={() => impRef.current?.click()}>Importer des images</button> }} sidebar={sidebar} sidebarClass="sk-sidebar" mainClass="sk-main" commands={commands}>
       {toast && <div className="sk-toast" role="status">{toast}</div>}
       {dragOver && <div className="sk-drop-hint">Dépose tes images ici 🖼</div>}
       {helpOpen && (

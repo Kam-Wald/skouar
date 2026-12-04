@@ -317,7 +317,7 @@ export default function SuricateApp(): JSX.Element {
   }
 
   return (
-    <AppShell appId="suricate" appName={meta.name} logo={meta.logo ?? ''} sidebar={sidebar} sidebarClass="sr-sidebar" mainClass="sr-main" commands={commands}>
+    <AppShell appId="suricate" appName={meta.name} logo={meta.logo ?? ''} sidebarStart={{ home: { onClick: () => setView('aujourdhui'), current: view === 'aujourdhui' } }} sidebar={sidebar} sidebarClass="sr-sidebar" mainClass="sr-main" commands={commands}>
       {helpOpen && (
         <div className="sr-pop" data-pop="srhelp" role="dialog" aria-label="Aide-mémoire des raccourcis">
           <h3 className="sr-pop-title">Raccourcis</h3>

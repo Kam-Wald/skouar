@@ -122,6 +122,7 @@ describe('lot 4 — pilotes Skrid / Marge / Unvez + lanceur', () => {
   it('Skrid : 5 commandes identiques ; recherche page vs tout le livre ; exports précis ; Ctrl+F ; réglages', async () => {
     const store = await import('../src/apps/skrid/store')
     await store.clearAll()
+    localStorage.setItem('skouar:skrid:mode', 'roman')
     const SkridApp = (await import('../src/apps/skrid/SkridApp')).default
     const { React, root, div } = await renderWith(SkridApp, '/app/skrid')
     try {

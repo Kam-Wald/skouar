@@ -98,10 +98,10 @@ function isState(v: unknown): boolean {
   return !!v && typeof v === 'object' && Array.isArray((v as SkridState).docs)
 }
 
-function seedSkrid(): SkridState {
-  const d = createDoc('Chapitre 1')
+function seedSkrid(mode: 'doc' | 'roman' = 'roman'): SkridState {
+  const d = createDoc(mode === 'doc' ? 'Document 1' : 'Chapitre 1')
   d.content = '<p>Commence à écrire ici…</p><p>Ctrl+B / I / U pour mettre en forme. Le compteur de mots est en bas.</p>'
-  return { bookTitle: 'Mon livre', docs: [d], currentId: d.id }
+  return { bookTitle: mode === 'doc' ? 'Mes documents' : 'Mon livre', docs: [d], currentId: d.id }
 }
 
 export async function loadSkrid(): Promise<SkridState> {
@@ -173,7 +173,7 @@ function seedBlankBook(title: string): SkridState {
   return { bookTitle: title, docs: [d], currentId: d.id }
 }
 
-export async function loadBooks(): Promise<{ books: BookMeta[]; currentBookId: string | null }> {
+export async function loadBooks(initialMode: 'doc' | 'roman' = 'roman'): Promise<{ books: BookMeta[]; currentBookId: string | null }> {
   try {
     const row = await db.kv.get('books')
     const cur = await db.kv.get('currentBook')
@@ -189,10 +189,11 @@ export async function loadBooks(): Promise<{ books: BookMeta[]; currentBookId: s
       await db.kv.put({ key: 'currentBook', value: id })
       return { books, currentBookId: id }
     }
-    const books: BookMeta[] = [{ id, title: 'Mon livre', createdAt: Date.now() }]
+    const initial = seedSkrid(initialMode)
+    const books: BookMeta[] = [{ id, title: initial.bookTitle, createdAt: Date.now() }]
     await db.kv.put({ key: 'books', value: books })
     await db.kv.put({ key: 'currentBook', value: id })
-    await db.kv.put({ key: 'state', value: seedSkrid() })
+    await db.kv.put({ key: 'state', value: initial })
     return { books, currentBookId: id }
   } catch {
     const id = uid()

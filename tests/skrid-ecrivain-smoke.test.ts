@@ -28,6 +28,7 @@ async function renderApp(seedDaily = false) {
   const store = await import('../src/apps/skrid/store')
   await store.clearAll()
   localStorage.clear()
+  localStorage.setItem('skouar:skrid:mode', 'roman')
   if (seedDaily) {
     const st = await store.loadSkrid()
     const d = new Date()

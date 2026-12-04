@@ -186,6 +186,9 @@ export default function RacineApp() {
       appId="racine"
       appName="Racine"
       logo={app.logo!}
+      sidebarStart={{
+        home: { onClick: () => setView('home'), current: view === 'home' }
+      }}
       sidebar={sidebar}
       commands={commands}
       settingsPanel={

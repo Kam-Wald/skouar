@@ -29,7 +29,7 @@ import {
 } from './store'
 import type { ImportResult } from './import'
 import { closeTab, nextAfterClose, openTab, reopenTab, reorderTab, tabsOf, togglePinTab } from './tabs'
-import { setMode, useSkridMode } from './mode'
+import { getMode, useSkridMode } from './mode'
 import { exportBookPdf, pdfOptsFromState } from './pdf'
 import { dispatchCmd, type AppCommands } from '../../shared/cmdbar'
 import { SKRID_HELP } from './help'
@@ -81,9 +81,8 @@ export default function SkridApp(): JSX.Element {
 
   const loadAll = useCallback((): void => {
     void (async () => {
-      const b = await loadBooks()
+      const b = await loadBooks(getMode())
       setBooks(b.books)
-      if (!localStorage.getItem('skouar:skrid:mode') && b.books.length > 0) setMode('roman')
       setBookId(b.currentBookId)
       const { state: s, ok } = await loadSkridSafe()
       loadFailedRef.current = !ok
@@ -271,13 +270,15 @@ export default function SkridApp(): JSX.Element {
   const addPage = useCallback(() => {
     setSt((s) => {
       if (!s) return s
-      const n = s.docs.filter((d) => !d.kind && /^Page \d+$/.test(d.title)).length + 1
-      const d = createDoc(`Page ${n}`)
+      const label = mode === 'doc' ? 'Document' : 'Page'
+      const numbered = mode === 'doc' ? /^Document \d+$/ : /^Page \d+$/
+      const numbers = s.docs.filter((d) => !d.kind && numbered.test(d.title)).map((d) => Number(d.title.split(' ').at(-1)))
+      const d = createDoc(`${label} ${Math.max(0, ...numbers) + 1}`)
       d.content = '<p></p>'
       return { ...s, docs: [...s.docs, d], currentId: d.id, tabs: openTab(tabsOf(s.tabs), d.id) }
     })
-    notify('Nouvelle page créée 📄')
-  }, [])
+    notify(mode === 'doc' ? 'Nouveau document créé' : 'Nouvelle page créée 📄')
+  }, [mode])
 
   const openDoc = useCallback(
     (id: string) => {
@@ -489,8 +490,8 @@ export default function SkridApp(): JSX.Element {
             },
             {
               id: 'book',
-              label: `Dans tout le livre « ${st.bookTitle} »`,
-              placeholder: 'Rechercher dans tout le livre…',
+              label: mode === 'roman' ? `Dans tout le livre « ${st.bookTitle} »` : 'Dans tous les documents',
+              placeholder: mode === 'roman' ? 'Rechercher dans tout le livre…' : 'Rechercher dans les documents…',
               run: (q) => dispatchCmd('skrid', { type: 'search', scope: 'book', q })
             }
           ]
@@ -505,7 +506,7 @@ export default function SkridApp(): JSX.Element {
         { id: 'doc', label: `Exporter la page « ${t} » en .doc (Word)`, hint: `fichier ${t}.doc`, run: () => dispatchCmd('skrid', { type: 'export', kind: 'doc' }) }
       )
     }
-    exports.push({
+    if (mode === 'roman') exports.push({
       id: 'book-pdf',
       label: `Exporter tout le livre « ${st.bookTitle} » en PDF`,
       hint: `fichier ${st.bookTitle || 'livre'}.pdf`,
@@ -526,30 +527,15 @@ export default function SkridApp(): JSX.Element {
 
   const sidebar = (
     <div className="skrid-side" style={{ width: sideW, maxWidth: '100%' }}>
-      <div className="skrid-mode-toggle" role="group" aria-label="Mode d’utilisation de Skrid">
-        <button type="button" className={mode === 'doc' ? 'active' : ''} aria-pressed={mode === 'doc'}
-          onClick={() => setModeState('doc')} title="Traitement de texte simple">Document</button>
-        <button type="button" className={mode === 'roman' ? 'active' : ''} aria-pressed={mode === 'roman'}
-          onClick={() => setModeState('roman')} title="Roman complet (fiches, graphe, stats)">Roman</button>
-      </div>
-      {mode === 'roman' && <>
-        <hr className="app-side-divider" />
-        <button type="button" className="skrid-side-link" onClick={() => setView('ecrivain')}>Accueil</button>
-      </>}
-      <hr className="app-side-divider" />
-      <div className="skrid-file-actions" role="group" aria-label="Actions sur les fichiers">
-        {mode === 'roman' && <button type="button" className="skrid-side-link" aria-label="Nouveau livre" onClick={onNewBook}>Nouveau livre</button>}
-        <button type="button" className="skrid-side-link" onClick={() => openFileRef.current?.click()}>Ouvrir un fichier</button>
-        <button type="button" className="skrid-side-link" onClick={() => void flushSave()}>{mode === 'roman' ? 'Enregistrer le livre' : 'Enregistrer'}</button>
-      </div>
+      <button type="button" className="app-sidebar-link" onClick={() => void flushSave()}>{mode === 'roman' ? 'Enregistrer le livre' : 'Enregistrer'}</button>
       <input hidden ref={openFileRef} type="file" accept=".docx,.doc,.html,.htm" onChange={(event) => {
         const file = event.target.files?.[0]
         event.target.value = ''
         if (file) void importFile(file).then(onImport, () => notify('Impossible d’ouvrir ce fichier.'))
       }} />
       <hr className="app-side-divider" />
-      <div className="skrid-side-head">
-        {mode === 'roman' && <input
+      {mode === 'roman' && <div className="skrid-side-head">
+        <input
           className="skrid-book-title"
           aria-label="Titre du livre"
           value={titleDraft}
@@ -558,8 +544,8 @@ export default function SkridApp(): JSX.Element {
           onKeyDown={(e) => {
             if (e.key === 'Enter') renameBookCb()
           }}
-        />}
-        {mode === 'roman' && <div className="skrid-book-row">
+        />
+        <div className="skrid-book-row">
           <select className="skrid-select skrid-book-sel" aria-label="Livre courant" value={bookId ?? ''} onChange={(e) => onSwitchBook(e.target.value)}>
             {books.map((b) => (
               <option key={b.id} value={b.id}>
@@ -589,16 +575,16 @@ export default function SkridApp(): JSX.Element {
               ✕
             </button>
           )}
-        </div>}
-        <button type="button" className="skrid-side-link" aria-label="Nouvelle page" onClick={addPage}>
+        </div>
+        <button type="button" className="app-sidebar-link" aria-label="Nouvelle page" onClick={addPage}>
           ＋ Nouvelle page
         </button>
         <nav className="skrid-views" aria-label="Vues de Skrid">
-          {VIEWS.filter((v) => mode === 'roman' || v.id === 'doc').map((v) => (
+          {VIEWS.map((v) => (
             <button
               key={v.id}
               type="button"
-              className="skrid-side-link"
+              className="app-sidebar-link"
               aria-label={`Vue ${v.label}`}
               aria-current={view === v.id ? 'page' : undefined}
               onClick={() => setView(v.id)}
@@ -607,8 +593,8 @@ export default function SkridApp(): JSX.Element {
             </button>
           ))}
         </nav>
-      </div>
-      <div className="skrid-page-list" role="list" aria-label="Pages du livre">
+      </div>}
+      <div className="skrid-page-list" role="list" aria-label={mode === 'roman' ? "Pages du livre" : "Documents"}>
         {docs.map((d) => (
           <div key={d.id} className={`skrid-page-row${current?.id === d.id ? ' active' : ''}`} role="listitem">
             <button
@@ -683,45 +669,58 @@ export default function SkridApp(): JSX.Element {
       appId="skrid"
       appName="Skrid"
       logo={`${import.meta.env.BASE_URL}app-icons/skrid.svg`}
-      contextTitle={st.bookTitle}
+      contextTitle={mode === 'roman' ? st.bookTitle : undefined}
+      sidebarStart={{
+        home: { onClick: () => setView(mode === 'roman' ? 'ecrivain' : 'doc') },
+        create: mode === 'roman' ? <button type="button" className="app-sidebar-link" aria-label="Nouveau livre" onClick={onNewBook}>Nouveau livre</button> : <button type="button" className="app-sidebar-link" aria-label="Nouveau document" onClick={addPage}>Nouveau document</button>,
+        import: <button type="button" className="app-sidebar-link" onClick={() => openFileRef.current?.click()}>Importer un document</button>
+      }}
       sidebar={sidebar}
       sidebarClass="skrid-sidebar"
       mainClass="blocs-main skrid-main"
       commands={commands}
     >
-      {view === 'doc' && current ? (
-        <DocumentView
-          cmdSearch={view === 'doc'}
-          state={st}
-          current={current}
-          updateDoc={updateDoc}
-          bumpDaily={bumpDaily}
-          undo={undo}
-          redo={redo}
-          savedAt={savedAt}
-          saveStatus={saveError ? 'error' : saving ? 'saving' : 'saved'}
-          openDoc={openDoc}
-          setState={setState}
-          onImport={onImport}
-          tabs={st.tabs}
-          dirty={dirty}
-          onCloseTab={closeTabCb}
-          onPinTab={pinTabCb}
-          onReorderTabs={reorderTabsCb}
-          onReopenTab={reopenTabCb}
-        />
-      ) : view === 'ecrivain' ? (
-        <EccrivainView state={st} updateDoc={updateDoc} setState={setState} openDoc={openDoc} />
-      ) : view === 'stats' ? (
-        <StatsView state={st} />
-      ) : (
-        <div className="skrid-doc-stub">
-          <h1 className="skrid-doc-title">
-            <span aria-hidden>{activeView.icon}</span> {activeView.label}
-          </h1>
-          <p className="skrid-hint">{activeView.stub}</p>
-        </div>
-      )}
+      <div className="skrid-mode-toggle" role="group" aria-label="Mode d’utilisation de Skrid">
+        <button type="button" className={mode === 'doc' ? 'active' : ''} aria-pressed={mode === 'doc'}
+          onClick={() => setModeState('doc')} title="Traitement de texte simple">Document</button>
+        <button type="button" className={mode === 'roman' ? 'active' : ''} aria-pressed={mode === 'roman'}
+          onClick={() => { if (mode !== 'roman') { setModeState('roman'); setView('ecrivain') } }} title="Roman complet (fiches, graphe, stats)">Roman</button>
+      </div>
+      <div className="skrid-workspace">
+        {view === 'doc' && current ? (
+          <DocumentView
+            cmdSearch={view === 'doc'}
+            state={st}
+            current={current}
+            updateDoc={updateDoc}
+            bumpDaily={bumpDaily}
+            undo={undo}
+            redo={redo}
+            savedAt={savedAt}
+            saveStatus={saveError ? 'error' : saving ? 'saving' : 'saved'}
+            openDoc={openDoc}
+            setState={setState}
+            onImport={onImport}
+            tabs={st.tabs}
+            dirty={dirty}
+            onCloseTab={closeTabCb}
+            onPinTab={pinTabCb}
+            onReorderTabs={reorderTabsCb}
+            onReopenTab={reopenTabCb}
+          />
+        ) : view === 'ecrivain' ? (
+          <EccrivainView state={st} updateDoc={updateDoc} setState={setState} openDoc={openDoc} />
+        ) : view === 'stats' ? (
+          <StatsView state={st} />
+        ) : (
+          <div className="skrid-doc-stub">
+            <h1 className="skrid-doc-title">
+              <span aria-hidden>{activeView.icon}</span> {activeView.label}
+            </h1>
+            <p className="skrid-hint">{activeView.stub}</p>
+          </div>
+        )}
+      </div>
     </AppShell>
   )
 }

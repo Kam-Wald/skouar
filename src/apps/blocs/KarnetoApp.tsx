@@ -70,6 +70,7 @@ function pageRows(pages: Page[], collapsed: ReadonlySet<string>) {
 
 export default function KarnetoApp() {
   const [workspace, setWorkspace] = useState<Workspace | null>(null)
+  const markdownInput = useRef<HTMLInputElement>(null)
   const workspaceRef = useRef<Workspace | null>(null)
   workspaceRef.current = workspace
   const [error, setError] = useState('')
@@ -357,11 +358,22 @@ export default function KarnetoApp() {
         })().catch(() => setError('Export Karneto impossible.')) }],
         help: HELP
       }}
+      sidebarStart={{
+        home: { onClick: () => setView('today'), current: view === 'today' },
+        create: <button type="button" className="app-sidebar-link" data-pop="karneto-templates" aria-expanded={templateOpen} disabled={!canEdit} onClick={() => setTemplateOpen(!templateOpen)}>Nouvelle page</button>,
+        import: <button type="button" className="app-sidebar-link" disabled={!canEdit} onClick={() => markdownInput.current?.click()}>Importer Markdown</button>
+      }}
       sidebar={
         <nav className="kn-pages" aria-label="Pages de Karneto">
-          <button type="button" className="db-btn" onClick={() => setView('today')}>Accueil</button>
-          <hr className="app-side-divider" />
-          <button type="button" className="db-btn" data-pop="karneto-templates" aria-expanded={templateOpen} disabled={!canEdit} onClick={() => setTemplateOpen(!templateOpen)}>Nouvelle page</button>
+          <input hidden ref={markdownInput} type="file" accept=".md,text/markdown" onChange={async (event) => {
+            const file = event.target.files?.[0]
+            event.target.value = ''
+            if (!file) return
+            try {
+              const { importPage } = await import('./pageFiles')
+              await create(undefined, await importPage(file))
+            } catch { setError('Import Markdown impossible.') }
+          }} />
           <button type="button" className="db-btn" disabled={!canEdit} onClick={() => void flush()}>Enregistrer les pages</button>
           <hr className="app-side-divider" />
           <button type="button" className="db-btn" onClick={() => setView('graph')}>Graphe</button>
@@ -602,17 +614,6 @@ export default function KarnetoApp() {
                 <span className="kn-menu-ic" aria-hidden>🕘</span>
                 <span className="kn-menu-txt"><strong>Historique des versions</strong><small>Restaurer un état antérieur</small></span>
               </button>
-              <label className="kn-page-menu-field">Importer Markdown
-                <input type="file" accept=".md,text/markdown" onChange={async (event) => {
-                  const file = event.target.files?.[0]
-                  event.target.value = ''
-                  if (!file) return
-                  try {
-                    const { importPage } = await import('./pageFiles')
-                    await create(undefined, await importPage(file))
-                  } catch { setError('Import Markdown impossible.') }
-                }}/>
-              </label>
               <div className="kn-page-menu-sep" role="separator" />
               <button type="button" role="menuitem" className="kn-menu-item danger" onClick={() => { trashPage(current); setPageMenuOpen(false) }}>
                 <span className="kn-menu-ic" aria-hidden>🗑</span>

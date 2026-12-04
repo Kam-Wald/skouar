@@ -1165,6 +1165,10 @@ export default function KodApp() {
       hideChrome={!!ui?.focus}
       commands={commands}
       nativeFind
+      sidebarStart={{
+        create: <button type="button" className="app-sidebar-link" disabled={!projectId} onClick={() => onNewFile('.txt')}>Nouveau fichier</button>,
+        import: <button type="button" className="app-sidebar-link" onClick={() => void onOpenDiskFiles()}>Ouvrir des fichiers</button>
+      }}
       sidebar={ui?.focus ? undefined : sidebar}
       mainClass="blocs-main kd-main"
       settingsPanel={

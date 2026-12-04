@@ -710,9 +710,6 @@ export default function CockpitApp(): JSX.Element {
         </div>
       </div>
       <div className="ck-side-actions">
-        <button type="button" className="ck-btn primary" aria-label="Tâche rapide (N)" onClick={() => setShowQuick(true)}>
-          ⚡ Tâche rapide <span className="ck-kbd">N</span>
-        </button>
         <div className="ck-side-io">
           <button type="button" className="ck-btn" aria-label="Exporter les données (JSON)" onClick={() => void exportData()}>
             💾 Exporter
@@ -770,6 +767,10 @@ export default function CockpitApp(): JSX.Element {
       logo={`${import.meta.env.BASE_URL}app-icons/cockpit.svg`}
       contextTitle={current.label}
       status={Math.round(todayMin) + ' min de focus aujourd’hui'}
+      sidebarStart={{
+        home: { onClick: () => setView('today'), current: view === 'today' },
+        create: <button type="button" className="app-sidebar-link" aria-label="Tâche rapide (N)" onClick={() => setShowQuick(true)}>Nouvelle tâche</button>
+      }}
       sidebar={sidebar}
       mainClass="blocs-main ck-main"
       commands={commands}

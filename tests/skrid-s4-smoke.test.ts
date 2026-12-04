@@ -28,6 +28,7 @@ async function renderApp() {
   const store = await import('../src/apps/skrid/store')
   await store.clearAll()
   localStorage.clear()
+  localStorage.setItem('skouar:skrid:mode', 'roman')
   const React = await import('react')
   const { createRoot } = await import('react-dom/client')
   const { MemoryRouter } = await import('react-router-dom')

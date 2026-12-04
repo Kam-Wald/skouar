@@ -223,10 +223,6 @@ export default function TrameflashApp(): JSX.Element {
 
   const sidebar = (
     <nav aria-label="Trameflash">
-      <button type="button" className="db-btn" onClick={() => { setView('home'); setProject(null) }}>Accueil Trameflash</button>
-      <hr className="app-side-divider" />
-      <button type="button" className="db-btn" onClick={() => void create()}>Nouveau projet</button>
-      <button type="button" className="db-btn" onClick={() => fileRef.current?.click()}>Ouvrir une sauvegarde (.zip)…</button>
       <input hidden ref={fileRef} type="file" accept=".zip,application/zip" onChange={async (e) => {
         const f = e.target.files?.[0]
         e.target.value = ''
@@ -245,7 +241,7 @@ export default function TrameflashApp(): JSX.Element {
   )
 
   return (
-    <AppShell appId="trameflash" appName="Trameflash" logo={app.logo!} sidebar={sidebar}>
+    <AppShell appId="trameflash" appName="Trameflash" logo={app.logo!} sidebarStart={{ home: { onClick: () => { setView('home'); setProject(null) }, current: view === 'home' }, create: <button type="button" className="app-sidebar-link" onClick={() => void create()}>Nouveau projet</button>, import: <button type="button" className="app-sidebar-link" aria-label="Ouvrir une sauvegarde (.zip)…" onClick={() => fileRef.current?.click()}>Importer un projet (.zip)</button> }} sidebar={sidebar}>
       {view === 'home' && (
         <section className="tf-home">
           <h1>Trameflash</h1>

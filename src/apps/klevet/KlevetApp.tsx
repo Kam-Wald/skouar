@@ -283,15 +283,6 @@ export default function KlevetApp() {
 
   const sidebar = (
     <>
-      <button type="button" className="kl-side-btn" onClick={() => setView('home')}>
-        Accueil
-      </button>
-      <button type="button" className="kl-side-btn" onClick={() => importRef.current?.click()}>
-        📂 Ouvrir un audio
-      </button>
-      <button type="button" className="kl-side-btn primary" onClick={() => setView('record')}>
-        🎤 Enregistrer
-      </button>
       <p className="kl-side-label">Projets récents</p>
       {projects.slice(0, 8).map((p) => (
         <button key={p.id} type="button" className="kl-side-btn" onClick={() => void openInEditor(p)}>
@@ -303,7 +294,7 @@ export default function KlevetApp() {
   )
 
   return (
-    <AppShell appId="klevet" appName="Klevet" logo={app.logo!} commands={commands} sidebar={sidebar}>
+    <AppShell appId="klevet" appName="Klevet" logo={app.logo!} commands={commands} sidebarStart={{ home: { onClick: () => setView('home'), current: view === 'home' }, create: <button type="button" className="app-sidebar-link" onClick={() => setView('record')}>Nouvel enregistrement</button>, import: <button type="button" className="app-sidebar-link" aria-label="Ouvrir un audio" onClick={() => importRef.current?.click()}>Importer un audio</button> }} sidebar={sidebar}>
       <input
         ref={importRef}
         type="file"

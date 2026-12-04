@@ -1039,6 +1039,11 @@ export default function TaolApp(): JSX.Element {
       logo={app.logo!}
       mainClass="blocs-main tl-main"
       commands={commands}
+      sidebarStart={{
+        home: { onClick: () => setWbsOpen(true) },
+        create: <button type="button" className="app-sidebar-link" aria-label="Nouveau classeur" onClick={() => void onNewWb()}>Nouveau classeur</button>,
+        import: <button type="button" className="app-sidebar-link" onClick={() => importRef.current?.click()}>Importer un classeur</button>
+      }}
       sidebar={
         <div className="tl-side">
           <p className="tl-side-title">Classeurs</p>
@@ -1055,9 +1060,6 @@ export default function TaolApp(): JSX.Element {
               <span className="tl-side-meta">{w.sheets.length} feuille(s)</span>
             </button>
           ))}
-          <button type="button" className="db-btn" aria-label="Nouveau classeur" onClick={() => void onNewWb()}>
-            + Nouveau classeur
-          </button>
           <hr />
           <p className="tl-side-title">Feuilles — {wb?.name ?? ''}</p>
           {wb?.sheets.map((sh) => (
