@@ -2,7 +2,7 @@
 import { describe, it, expect } from 'vitest'
 import 'fake-indexeddb/auto'
 import { uid } from '../src/shared/db'
-import { db, listCategories, type Category, type Sheet } from '../src/apps/fichorama/store'
+import { db, listCategories, repairMuseumIcon, type Category, type Sheet } from '../src/apps/fichorama/store'
 import { deleteCategory, moveField, removeFieldFromCategory, restoreEquivalentField, saveCategory } from '../src/apps/fichorama/categories'
 
 const mkCat = (over: Partial<Category> = {}): Category => ({
@@ -89,5 +89,20 @@ describe('fichorama — catégories/champs (CDC 5, 6, 9.C)', () => {
     await deleteCategory('catA', null)
     expect((await db.table<Sheet, string>('sheets').toArray()).every((s) => s.categoryId === 'catB')).toBe(true)
     expect((await listCategories()).map((c) => c.id)).toEqual(['catB'])
+  })
+
+  it('remplace l’ancien avion des musées sans modifier les pictos personnalisés', async () => {
+    const museum = mkCat({ name: 'Musées/Expos', icon: 'plane', fields: [{ id: 'art', label: "Type d'art", type: 'liste' }] })
+    const custom = mkCat({ name: 'Musées/Expos', icon: 'camera', fields: museum.fields })
+    const trip = mkCat({ name: 'Voyages', icon: 'plane' })
+    const table = db.table<Category, string>('categories')
+    await table.bulkPut([museum, custom, trip])
+    await repairMuseumIcon()
+    expect(await table.get(museum.id)).toEqual({ ...museum, icon: 'landmark' })
+    expect(await table.get(custom.id)).toEqual(custom)
+    expect(await table.get(trip.id)).toEqual(trip)
+    await table.update(museum.id, { icon: 'plane' })
+    await repairMuseumIcon()
+    expect((await table.get(museum.id))?.icon).toBe('plane')
   })
 })

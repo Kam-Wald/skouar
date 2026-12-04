@@ -107,9 +107,11 @@ describe('Skeud — SK1 (smoke jsdom, CDC §1/§4/§6)', () => {
     const { React, div, root } = await renderApp()
     await settle(React)
     const html = div.innerHTML.toLowerCase()
-    for (const needle of ['ta bibliothèque', 'importer des images', 'glisse', '100 % local', 'rechercher par nom', 'trier les images', 'exporter la bibliothèque (zip)', 'aide-mémoire des raccourcis']) {
+    for (const needle of ['ta bibliothèque', 'importer des images', 'glisse', '100 % local', 'rechercher par nom', 'trier les images', 'exporter la bibliothèque (zip)']) {
       expect(html).toContain(needle)
     }
+    expect(div.querySelector('.cmdbar button[aria-label="Aide"]')).toBeTruthy()
+    expect(div.querySelector('aside button[aria-label="Aide-mémoire des raccourcis"]')).toBeNull()
     const { apps } = await import('../src/apps/registry')
     const sk = apps.find((a) => a.id === 'skeud')
     expect(sk).toBeTruthy()

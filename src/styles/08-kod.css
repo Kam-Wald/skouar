@@ -281,7 +281,6 @@ select[aria-label='Projet actif']:focus-visible{
   padding: 0;
 }
 .kd-main .kd-view{
-  padding: 2rem clamp(1rem, 6vw, 5rem);
   overflow-y: auto;
 }
 .kd-editor{

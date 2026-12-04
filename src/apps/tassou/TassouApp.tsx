@@ -489,9 +489,6 @@ export default function TassouApp() {
     <>
       <p className="tassou-side-label">File</p>
       <p className="tassou-side-hint">{queue.length} fichier(s) — {fmtSize(queue.reduce((a, it) => a + it.size, 0))}</p>
-      <button type="button" className="tassou-side-btn" onClick={() => inputRef.current?.click()}>
-        Parcourir…
-      </button>
       <button type="button" className="tassou-side-btn" disabled={!queue.length} onClick={clearQueue}>
         Vider la file
       </button>
@@ -506,6 +503,9 @@ export default function TassouApp() {
       appName="Tassou"
       logo={app.logo!}
       commands={commands}
+      sidebarStart={{
+        import: <button type="button" className="app-sidebar-link" aria-label="Parcourir…" onClick={() => inputRef.current?.click()}>Importer des fichiers</button>
+      }}
       sidebar={sidebar}
       settingsPanel={settings ? <SettingsPanel settings={settings} onSettings={onSettings} onClearHistory={() => void clearHistory()} /> : undefined}
     >

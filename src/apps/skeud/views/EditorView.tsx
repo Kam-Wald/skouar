@@ -1,3 +1,4 @@
+import { Crop, Download, Frame, Layers, PanelRightClose, PanelRightOpen, SlidersHorizontal, X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { notify } from '../../../shared/notify'
 import { useDismiss } from '../../../shared/useDismiss'
@@ -18,13 +19,15 @@ interface Props {
   onSaved: () => Promise<void>
 }
 
-const TABS: { id: string; label: string; icon: string; hint: string }[] = [
-  { id: 'ajuster', label: 'Ajuster', icon: '🖼', hint: '' },
-  { id: 'filtres', label: 'Filtres', icon: '🎨', hint: '' },
-  { id: 'cadres', label: 'Cadres', icon: '▭', hint: '' },
-  { id: 'calques', label: 'Calques', icon: '🧩', hint: '' },
-  { id: 'exporter', label: 'Exporter', icon: '📤', hint: '' }
-]
+const TABS = [
+  { id: 'ajuster', label: 'Ajuster', icon: Crop },
+  { id: 'filtres', label: 'Filtres', icon: SlidersHorizontal },
+  { id: 'cadres', label: 'Cadres', icon: Frame },
+  { id: 'calques', label: 'Calques', icon: Layers },
+  { id: 'exporter', label: 'Exporter', icon: Download },
+] as const
+
+type EditorTab = typeof TABS[number]['id']
 
 const freshDefault = (): EditState => ({ ...DEFAULT_EDIT, filter: { ...DEFAULT_EDIT.filter }, frame: { ...DEFAULT_EDIT.frame }, layers: [] })
 
@@ -33,8 +36,8 @@ export default function EditorView({ img, onClose, onSaved }: Props): JSX.Elemen
   const [src, setSrc] = useState<Blob>(img.blob)
   const [past, setPast] = useState<EditState[]>([])
   const [future, setFuture] = useState<EditState[]>([])
-  const [tab, setTab] = useState('ajuster')
-  const [ribbonOpen, setRibbonOpen] = useState(true)
+  const [tab, setTab] = useState<EditorTab>('ajuster')
+  const [ribbonOpen, setRibbonOpen] = useState(() => typeof matchMedia !== 'function' || !matchMedia('(max-width: 640px)').matches)
   const [zoom, setZoom] = useState<number | 'fit'>('fit')
   const [zoomPct, setZoomPct] = useState(100)
   const [savedAt, setSavedAt] = useState('')
@@ -277,103 +280,103 @@ export default function EditorView({ img, onClose, onSaved }: Props): JSX.Elemen
 
   const dims = outDims(img.w, img.h, st)
   const activeTab = TABS.find((t) => t.id === tab) ?? TABS[0]
-  const changeTab = (id: string): void => {
+  const changeTab = (id: EditorTab): void => {
     setTab(id)
+    setRibbonOpen(true)
     setMode((m) => (id === 'calques' ? 'layer' : m === 'layer' ? 'none' : m))
   }
 
   return (
     <div className="sk-editor">
       <header className="sk-ed-head">
-        <h1 className="sk-ed-title">🛠 {img.name}</h1>
+        <h1 className="sk-ed-title">{img.name}</h1>
         <button type="button" className="sk-btn" aria-label={`Fermer l’éditeur de ${img.name}`} onClick={onClose}>
-          ✕ Fermer
+          <X size={15} aria-hidden /> Fermer
         </button>
       </header>
 
-      <div className="sk-ribbon">
-        <div className="sk-ribbon-tabs" role="tablist" aria-label="Onglets du ruban">
-          {TABS.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              role="tab"
-              className={`sk-ribbon-btn${tab === t.id ? ' active' : ''}`}
-              aria-label={`Onglet ${t.label}`}
-              aria-selected={tab === t.id}
-              onClick={() => changeTab(t.id)}
-            >
-              <span aria-hidden>{t.icon}</span> {t.label}
+      <div className={`sk-edit-workspace${ribbonOpen ? '' : ' tools-collapsed'}`}>
+        <section className="sk-edit-preview" aria-label="Aperçu de l’image">
+          <CanvasStage
+            img={img}
+            src={src}
+            orig={img.orig}
+            st={st}
+            zoom={zoom}
+            mode={mode}
+            compare={compare}
+            comparePos={comparePos}
+            sel={sel}
+            tick={cacheTick}
+            onAction={onAction}
+            onZoom={(z) => {
+              setZoom(z)
+              if (z !== 'fit') setZoomPct(Math.round(z * 100))
+            }}
+          />
+          {compare && (
+            <input
+              type="range"
+              min={0}
+              max={100}
+              value={comparePos}
+              aria-label="Position du comparatif avant/après"
+              className="sk-compare-slider"
+              onChange={(e) => setComparePos(Number(e.target.value))}
+            />
+          )}
+        </section>
+        <section className="sk-ribbon" aria-label="Réglages de l’image">
+          <div className="sk-ribbon-tabs" role="tablist" aria-label="Onglets du ruban">
+            {TABS.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                role="tab"
+                className={`sk-ribbon-btn${tab === t.id ? ' active' : ''}`}
+                aria-label={`Onglet ${t.label}`}
+                aria-selected={tab === t.id}
+                onClick={() => changeTab(t.id)}
+              >
+                <t.icon size={16} aria-hidden /> {t.label}
+              </button>
+            ))}
+            <button type="button" className="sk-btn mini" aria-label={ribbonOpen ? 'Replier le ruban' : 'Déplier le ruban'} aria-expanded={ribbonOpen} onClick={() => setRibbonOpen((o) => !o)}>
+              {ribbonOpen ? <PanelRightClose size={16} aria-hidden /> : <PanelRightOpen size={16} aria-hidden />}
             </button>
-          ))}
-          <button type="button" className="sk-btn mini" aria-label={ribbonOpen ? 'Replier le ruban' : 'Déplier le ruban'} aria-expanded={ribbonOpen} onClick={() => setRibbonOpen((o) => !o)}>
-            {ribbonOpen ? '▴ replier' : '▾ déplier'}
-          </button>
-        </div>
-        {ribbonOpen && (
-          <div className="sk-ribbon-panel" role="tabpanel" aria-label={`Panneau ${activeTab.label}`}>
-            {tab === 'ajuster' ? (
-              <AjusterPanel
-                img={img}
-                st={st}
-                apply={apply}
-                mode={mode}
-                setMode={setMode}
-                compare={compare}
-                setCompare={setCompare}
-                tol={tol}
-                setTol={setTol}
-                colors={colors}
-                onCopyColor={(hex) => {
-                  if (navigator.clipboard?.writeText) void navigator.clipboard.writeText(hex).catch(() => undefined)
-                  notify(`Couleur copiée : ${hex} 🎨`)
-                }}
-              />
-            ) : tab === 'filtres' ? (
-              <FiltresPanel img={img} st={st} apply={apply} onAuto={() => void onAuto()} presets={presets} onSavePresets={onSavePresets} />
-            ) : tab === 'cadres' ? (
-              <CadresPanel img={img} src={src} st={st} apply={apply} />
-            ) : tab === 'calques' ? (
-              <CalquesPanel img={img} st={st} apply={apply} sel={sel} setSel={setSel} images={images} colors={colors} />
-            ) : tab === 'exporter' ? (
-              <ExporterPanel img={img} src={src} st={st} apply={apply} exp={exp} setExp={setExp} onExport={() => void doExport()} onWebm={() => void doWebm()} onPickColor={onPickColor} />
-            ) : (
-              <p className="sk-hint">
-                <b>{activeTab.label}</b> — {activeTab.hint}
-              </p>
-            )}
           </div>
-        )}
+          {ribbonOpen && (
+            <div className="sk-ribbon-panel" role="tabpanel" aria-label={`Panneau ${activeTab.label}`}>
+              {tab === 'ajuster' ? (
+                <AjusterPanel
+                  img={img}
+                  st={st}
+                  apply={apply}
+                  mode={mode}
+                  setMode={setMode}
+                  compare={compare}
+                  setCompare={setCompare}
+                  tol={tol}
+                  setTol={setTol}
+                  colors={colors}
+                  onCopyColor={(hex) => {
+                    if (navigator.clipboard?.writeText) void navigator.clipboard.writeText(hex).catch(() => undefined)
+                    notify(`Couleur copiée : ${hex} 🎨`)
+                  }}
+                />
+              ) : tab === 'filtres' ? (
+                <FiltresPanel img={img} st={st} apply={apply} onAuto={() => void onAuto()} presets={presets} onSavePresets={onSavePresets} />
+              ) : tab === 'cadres' ? (
+                <CadresPanel img={img} src={src} st={st} apply={apply} />
+              ) : tab === 'calques' ? (
+                <CalquesPanel img={img} st={st} apply={apply} sel={sel} setSel={setSel} images={images} colors={colors} />
+              ) : tab === 'exporter' ? (
+                <ExporterPanel img={img} src={src} st={st} apply={apply} exp={exp} setExp={setExp} onExport={() => void doExport()} onWebm={() => void doWebm()} onPickColor={onPickColor} />
+              ) : null}
+            </div>
+          )}
+        </section>
       </div>
-
-      <CanvasStage
-        img={img}
-        src={src}
-        orig={img.orig}
-        st={st}
-        zoom={zoom}
-        mode={mode}
-        compare={compare}
-        comparePos={comparePos}
-        sel={sel}
-        tick={cacheTick}
-        onAction={onAction}
-        onZoom={(z) => {
-          setZoom(z)
-          if (z !== 'fit') setZoomPct(Math.round(z * 100))
-        }}
-      />
-      {compare && (
-        <input
-          type="range"
-          min={0}
-          max={100}
-          value={comparePos}
-          aria-label="Position du comparatif avant/après"
-          className="sk-compare-slider"
-          onChange={(e) => setComparePos(Number(e.target.value))}
-        />
-      )}
 
       {revertUndo && (
         <div className="sk-banner" role="status">
@@ -420,7 +423,7 @@ export default function EditorView({ img, onClose, onSaved }: Props): JSX.Elemen
           <button type="button" className="sk-btn mini primary" aria-label="Enregistrer (Ctrl+S)" disabled={busy} onClick={() => void save()}>
             💾 Enregistrer (Ctrl+S)
           </button>
-          <button type="button" className="sk-btn mini" aria-label="Informations sur l’image" aria-expanded={infoOpen} onClick={() => setInfoOpen((o) => !o)}>
+          <button type="button" className="sk-btn mini" data-pop="skimginfo" aria-label="Informations sur l’image" aria-expanded={infoOpen} onClick={() => setInfoOpen((o) => !o)}>
             ⓘ
           </button>
         </span>

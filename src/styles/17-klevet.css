@@ -5,9 +5,6 @@
 }
 
 .kl-home {
-  max-width: 760px;
-  margin: 0 auto;
-  padding: 28px 20px 48px;
   border-radius: 14px;
 }
 
@@ -153,9 +150,6 @@
 /* --- éditeur --- */
 
 .kl-editor {
-  max-width: 980px;
-  margin: 0 auto;
-  padding: 18px 20px 40px;
   display: flex;
   flex-direction: column;
   gap: 10px;

@@ -19,30 +19,38 @@
   overflow: auto;
   border: 1px solid var(--border);
   border-radius: 8px;
-  min-height: 200px;
+  min-height: 0;
   background: var(--bg);
 }
 .tl-grid{
-  border-collapse: collapse;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
   font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
 .tl-grid th,
 .tl-grid td{
-  border: 1px solid var(--border);
+  border: 0;
+  border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
   padding: 0;
   margin: 0;
   font-weight: normal;
 }
 .tl-corner{
+  position: sticky;
+  top: 0;
+  left: 0;
+  z-index: 5;
   background: var(--panel-2);
 }
 .tl-colhead,
 .tl-rowhead{
   display: block;
   width: 100%;
-  min-width: 44px;
-  min-height: 24px;
+  min-width: 0;
+  min-height: 26px;
   border: 0;
   background: var(--panel-2);
   color: var(--muted);
@@ -56,7 +64,7 @@
 .tl-cell{
   display: block;
   width: 100%;
-  min-width: 72px;
+  min-width: 0;
   min-height: 26px;
   padding: 2px 6px;
   border: 0;
@@ -193,10 +201,31 @@
 }
 .tl-header-controls{
   display: flex;
+  overflow: hidden;
   align-items: stretch;
 }
 .tl-colth .tl-colhead{
   flex: 1;
+}
+.tl-colth .tl-header-controls{
+  padding-inline-end: 6px;
+}
+.tl-colth .tl-mini{
+  min-width: 12px;
+}
+.tl-col-resize{
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  z-index: 1;
+  width: 7px;
+  cursor: col-resize;
+  touch-action: none;
+}
+.tl-col-resize:hover,
+.tl-col-resize:focus-visible{
+  background: var(--accent);
+  outline: 0;
 }
 .tl-rowth{
   min-width: 46px;
@@ -468,8 +497,8 @@
 }
 .tl-grid-zone{
   position: relative;
-  flex: 1 1 auto;
-  min-height: 240px;
+  flex: 1 1 0;
+  min-height: 180px;
   min-width: 0;
   display: block;
 }
@@ -479,9 +508,6 @@
 }
 .tl-grid-zoom .tl-grid-wrap{
   height: 100%;
-}
-.tl-grid{
-  min-width: 100%;
 }
 .tl-chart{
   position: absolute;
@@ -626,7 +652,7 @@
   border-bottom: 1px solid var(--border);
   padding: 2px 6px 0;
 }
-.tl-ribbon-tab{
+.tl-ribbon-tab, .tl-ribbon-toggle{
   border: 1px solid transparent;
   border-bottom: 0;
   background: transparent;
@@ -640,7 +666,7 @@
   cursor: pointer;
   white-space: nowrap;
 }
-.tl-ribbon-tab:hover{
+.tl-ribbon-tab:hover, .tl-ribbon-toggle:hover{
   color: var(--text);
   background: var(--hover, rgba(128, 128, 128, 0.12));
 }
@@ -719,6 +745,12 @@
 .tl-monthly-rows th,.tl-monthly-rows td{ border:1px solid var(--border); padding:4px 8px; text-align:left; }
 .tl-monthly-rows th{ color:var(--muted); font-weight:600; }
 
+.tl-ribbon-toggle{ margin-inline-start: auto; }
+.tl-ribbon-body[hidden]{ display: none; }
+@media (max-width: 640px) {
+  .tl-ribbon-tab{ padding-inline: 5px; }
+  .tl-top{ gap: 5px; }
+}
 .tl-grid-wrap { background: var(--panel); border-radius: 11px; }
 .tl-grid .tl-colhead, .tl-grid .tl-rowhead { font-variant-numeric: tabular-nums; }
 .tl-grid .tl-mini:hover { color: var(--text); background: var(--panel); }

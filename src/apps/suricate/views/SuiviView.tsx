@@ -26,6 +26,7 @@ interface Props {
   currentId: string | null
   reload: () => Promise<void>
   onSelect: (id: string) => void
+  onNewAnimal: () => void
   onGoView: (v: 'animaux' | 'sante') => void
 }
 
@@ -40,7 +41,7 @@ interface Undo {
   restore: () => Promise<void>
 }
 
-export default function SuiviView({ data, currentId, reload, onSelect, onGoView }: Props): JSX.Element {
+export default function SuiviView({ data, currentId, reload, onSelect, onGoView, onNewAnimal }: Props): JSX.Element {
   const now = Date.now()
   const today = dayKey(new Date(now))
   const animal = data.animals.find((a) => a.id === currentId) ?? data.animals[0] ?? null
@@ -302,7 +303,7 @@ export default function SuiviView({ data, currentId, reload, onSelect, onGoView 
         <div className="sr-empty">
           <p className="sr-empty-big" aria-hidden>⚖️</p>
           <p>Crée d’abord un compagnon, puis reviens ici pour le peser.</p>
-          <button type="button" className="sr-btn primary" aria-label="Aller créer un compagnon" onClick={() => onGoView('animaux')}>
+          <button type="button" className="sr-btn primary" aria-label="Aller créer un compagnon" onClick={onNewAnimal}>
             + Créer un compagnon
           </button>
         </div>

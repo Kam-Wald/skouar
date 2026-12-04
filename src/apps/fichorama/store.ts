@@ -78,7 +78,7 @@ export const DEFAULT_CATEGORY_SEEDS: CategorySeed[] = [
   { name: 'Jeux vidéo', icon: 'gamepad', todoLabel: 'À jouer', doneLabel: 'Joué', fields: [{ label: 'Studio', type: 'texte' }, { label: 'Plateforme', type: 'liste', options: PLATEFORMES }, { label: 'Année', type: 'nombre' }] },
   { name: 'Restaurants', icon: 'utensils', todoLabel: 'À tester', doneLabel: 'Testé', fields: [{ label: 'Adresse', type: 'texte' }, { label: 'Prix moyen (€)', type: 'nombre' }, { label: 'Spécialités', type: 'liste', options: [] }] },
   { name: 'Bars', icon: 'cup', todoLabel: 'À tester', doneLabel: 'Testé', fields: [{ label: 'Adresse', type: 'texte' }, { label: 'Ambiance', type: 'liste', options: AMBIANCES }] },
-  { name: 'Musées/Expos', icon: 'palette', todoLabel: 'À visiter', doneLabel: 'Visité', fields: [{ label: 'Ville', type: 'texte' }, { label: 'Date de visite', type: 'date' }, { label: "Type d'art", type: 'liste', options: ARTS }] },
+  { name: 'Musées/Expos', icon: 'landmark', todoLabel: 'À visiter', doneLabel: 'Visité', fields: [{ label: 'Ville', type: 'texte' }, { label: 'Date de visite', type: 'date' }, { label: "Type d'art", type: 'liste', options: ARTS }] },
   { name: 'Recettes', icon: 'cake', todoLabel: 'À tester', doneLabel: 'Testée', fields: [{ label: 'Type de plat', type: 'liste', options: PLATS }, { label: 'Difficulté', type: 'liste', options: DIFF }, { label: 'Temps (min)', type: 'nombre' }] }
 ]
 
@@ -107,6 +107,18 @@ export async function seedDefaultCategories(): Promise<void> {
   })
   await db.table<Category, string>('categories').bulkPut(rows)
   await kv.saveKV('seeded', true)
+}
+
+export async function repairMuseumIcon(): Promise<void> {
+  const marker = 'museum-icon-repaired'
+  const table = db.table<Category, string>('categories')
+  await db.transaction('rw', table, db.table('kv'), async () => {
+    if (await kv.loadKV<boolean>(marker)) return
+    await table.filter((category) => category.name === 'Musées/Expos' && category.icon === 'plane' &&
+      category.fields?.some((field) => field.label === "Type d'art" && field.type === 'liste'))
+      .modify({ icon: 'landmark' })
+    await kv.saveKV(marker, true)
+  })
 }
 
 export async function listCategories(): Promise<Category[]> {

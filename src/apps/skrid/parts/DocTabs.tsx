@@ -10,7 +10,7 @@ interface Props {
   dirty: Record<string, boolean>
   onOpen: (id: string) => void
   onClose: (id: string) => void
-  onPin: (id: string) => void
+  onPin?: (id: string) => void
   onReorder: (fromId: string, toId: string) => void
   onReopen: (id: string) => void
 }
@@ -21,12 +21,12 @@ export default function DocTabs({ docs, tabs, currentId, dirty, onOpen, onClose,
   const dragRef = useRef('')
   useDismiss('sktabsreopen', reopenOpen, () => setReopenOpen(false))
   const byId = (id: string): SkridDoc | undefined => docs.find((d) => d.id === id)
-  const ordered = [...t.pinned.filter((id) => byId(id)), ...t.open.filter((id) => !t.pinned.includes(id) && byId(id))]
+  const ordered = onPin ? [...t.pinned, ...t.open.filter((id) => !t.pinned.includes(id))] : t.open
 
   const renderTab = (id: string): JSX.Element | null => {
     const d = byId(id)
     if (!d) return null
-    const pinned = t.pinned.includes(id)
+    const pinned = Boolean(onPin && t.pinned.includes(id))
     return (
       <div
         key={id}
@@ -56,15 +56,15 @@ export default function DocTabs({ docs, tabs, currentId, dirty, onOpen, onClose,
           <span className="skrid-tab-title">{d.title}</span>
           {dirty[id] && <span className="skrid-tab-dot" title="modifié" aria-label="modifié" />}
         </button>
-        <button
+        {onPin && <button
           type="button"
           className="skrid-mini"
           aria-label={pinned ? `Retirer l'onglet ${d.title} des épinglés` : `Épingler l'onglet ${d.title}`}
           onClick={() => onPin(id)}
         >
           {pinned ? '📌' : '📍'}
-        </button>
-        <button type="button" className="skrid-mini" aria-label={`Fermer l'onglet ${d.title}`} onClick={() => onClose(id)}>
+        </button>}
+        <button type="button" className="skrid-tab-close" aria-label={`Fermer l'onglet ${d.title}`} onClick={() => onClose(id)}>
           ✕
         </button>
       </div>
@@ -72,13 +72,14 @@ export default function DocTabs({ docs, tabs, currentId, dirty, onOpen, onClose,
   }
 
   return (
-    <div className="skrid-tabs-bar" role="tablist" aria-label="Onglets de pages ouvertes">
+    <div className="skrid-tabs-bar" role="group" aria-label="Onglets de pages ouvertes">
       {ordered.map(renderTab)}
       {t.closed.length > 0 && (
         <div className="skrid-tab-reopen">
           <button
             type="button"
             className="skrid-mini"
+            data-pop="sktabsreopen"
             aria-label="Réouvrir un onglet fermé"
             aria-expanded={reopenOpen}
             onClick={() => setReopenOpen((o) => !o)}

@@ -35,6 +35,18 @@ export default function CanvasStage({ img, src, orig, st, zoom, mode, compare, c
   const wrapRef = useRef<HTMLDivElement>(null)
   const cvRef = useRef<HTMLCanvasElement>(null)
   const cvOrigRef = useRef<HTMLCanvasElement>(null)
+  const [viewport, setViewport] = useState({ width: 0, height: 0 })
+  useEffect(() => {
+    const wrap = wrapRef.current
+    if (!wrap || typeof ResizeObserver === 'undefined') return
+    const resize = new ResizeObserver(([entry]) => {
+      if (!entry) return
+      const { width, height } = entry.contentRect
+      setViewport((previous) => previous.width === width && previous.height === height ? previous : { width, height })
+    })
+    resize.observe(wrap)
+    return () => resize.disconnect()
+  }, [])
   const [disp, setDisp] = useState({ w: 0, h: 0, z: 1 })
   const [drag, setDrag] = useState<{ x1: number; y1: number; x2: number; y2: number } | null>(null)
   const dragRef = useRef<{ x1: number; y1: number } | null>(null)
@@ -51,9 +63,8 @@ export default function CanvasStage({ img, src, orig, st, zoom, mode, compare, c
         const eff = compare ? { ...st, filter: { ...st.filter }, frame: { ...st.frame }, layers: [] } : st
         const off = renderEdit(bmp, compare ? { ...eff, crop: null, size: null, rot: 0, fineRot: 0, flipH: false, flipV: false } : st, 1600)
         const dd = outDims(img.w, img.h, compare ? { ...eff, crop: null, size: null, rot: 0, fineRot: 0, flipH: false, flipV: false } : st)
-        const wrap = wrapRef.current
-        const maxW = wrap && wrap.clientWidth > 0 ? wrap.clientWidth - 32 : 900
-        const maxH = wrap && wrap.clientHeight > 0 ? wrap.clientHeight - 32 : 600
+        const maxW = viewport.width || 900
+        const maxH = viewport.height || 600
         const z = zoom === 'fit' ? fitScale(dd.w, dd.h, maxW, maxH) : zoom
         const cv = compare ? cvOrigRef.current : cvRef.current
         if (!cv) return
@@ -67,7 +78,7 @@ export default function CanvasStage({ img, src, orig, st, zoom, mode, compare, c
     return () => {
       dead = true
     }
-  }, [img, src, orig, st, zoom, compare, tick])
+  }, [img, src, orig, st, zoom, compare, tick, viewport])
 
   useEffect(() => {
     if (!compare) return

@@ -91,8 +91,8 @@ describe('Taol — UI : sidebar de structure + ruban à onglets + grille pleine 
     const zone = div.querySelector('.tl-grid-zone') as HTMLElement
     expect(zone).toBeTruthy()
     expect(zone.querySelector('.tl-grid-wrap table.tl-grid')).toBeTruthy()
-    expect(zone.querySelectorAll('.tl-grid thead th.tl-colth').length).toBe(8)
-    expect(zone.querySelectorAll('.tl-grid tbody tr').length).toBe(10)
+    expect(zone.querySelectorAll('.tl-grid thead th.tl-colth').length).toBe(26)
+    expect(zone.querySelectorAll('.tl-grid tbody tr').length).toBe(40)
 
     await click(React, btn(div, 'Nouvelle feuille')!)
     await flush(React, 60)

@@ -28,6 +28,7 @@ async function renderApp() {
   const store = await import('../src/apps/skrid/store')
   await store.clearAll()
   localStorage.clear()
+  localStorage.setItem('skouar:skrid:mode', 'roman')
   const React = await import('react')
   const { createRoot } = await import('react-dom/client')
   const { MemoryRouter } = await import('react-router-dom')
@@ -102,7 +103,7 @@ describe('Skrid — S4 (smoke jsdom, CDC §4.D/4.E/4.F/11.B/11.C)', () => {
       return 'blob:test'
     }
     ;(URL as unknown as { revokeObjectURL: (u: string) => void }).revokeObjectURL = () => {}
-    await go('Vue Écrivain')
+    await go('Accueil')
     await click(React, btn('Exporter le livre en PDF')!)
     await flush(React, 300)
     expect(captured).toBeTruthy()
@@ -166,7 +167,7 @@ describe('Skrid — S4 (smoke jsdom, CDC §4.D/4.E/4.F/11.B/11.C)', () => {
 
   it('fusion de 2 chapitres : confirmation, contenu combiné, annulation rapide restaure', async () => {
     const { React, root, div, store, btn, go } = await renderApp()
-    await go('Vue Écrivain')
+    await go('Accueil')
     await go('Nouveau chapitre')
     await go('Nouveau chapitre')
     let st = await state(store)
@@ -178,13 +179,13 @@ describe('Skrid — S4 (smoke jsdom, CDC §4.D/4.E/4.F/11.B/11.C)', () => {
     await flush(React, 300)
     await setEditor(React, div, '<p>AAA</p>')
     await flush(React, 500)
-    await go('Vue Écrivain')
+    await go('Accueil')
     await click(React, openRows()[2])
     await flush(React, 300)
     await setEditor(React, div, '<p>BBB</p>')
     await flush(React, 500)
 
-    await go('Vue Écrivain')
+    await go('Accueil')
     const boxes = Array.from(div.querySelectorAll('input[aria-label^="Sélectionner"]')) as HTMLInputElement[]
     expect(boxes.length).toBe(2)
     await click(React, boxes[0])
@@ -239,7 +240,7 @@ describe('Skrid — S4 (smoke jsdom, CDC §4.D/4.E/4.F/11.B/11.C)', () => {
     books = (await store.loadBooks()).books
     expect(books.length).toBe(3)
 
-    await go('Vue Document')
+    await go(`Ouvrir la page ${(await state(store)).docs[0].title}`)
     await tab('Export')
     const inp = div.querySelector('input[aria-label="Importer un document (.docx, .doc, .html)"]') as HTMLInputElement
     expect(inp).toBeTruthy()

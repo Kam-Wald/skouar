@@ -304,6 +304,9 @@ export default function UnvezApp() {
       appName="Unvez"
       logo={app.logo!}
       commands={commands}
+      sidebarStart={{
+        home: { onClick: () => setView('conv'), current: view === 'conv' }
+      }}
       sidebar={sidebar}
       settingsPanel={
         settings ? (

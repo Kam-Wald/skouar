@@ -33,6 +33,7 @@ async function renderApp() {
   const store = await import('../src/apps/skrid/store')
   await store.clearAll()
   localStorage.clear()
+  localStorage.setItem('skouar:skrid:mode', 'roman')
   const React = await import('react')
   const { createRoot } = await import('react-dom/client')
   const { MemoryRouter } = await import('react-router-dom')
@@ -223,7 +224,7 @@ describe('Skrid — S5 (smoke jsdom, CDC §5.B/§6.B/§6.H/§7)', () => {
 
   it('commentaire en marge (sélection → 💬 → popover → supprimer) + @mention insérée et cliquable', async () => {
     const { React, root, div, store, btn, go, tab } = await renderApp()
-    await go('Vue Écrivain')
+    await go('Fiches et mémos')
     await go('Nouvelle fiche')
     await flush(React, 300)
     await go('Ouvrir la page Chapitre 1')
@@ -312,9 +313,9 @@ describe('Skrid — S5 (smoke jsdom, CDC §5.B/§6.B/§6.H/§7)', () => {
     await flush(React, 250)
     expect(div.querySelector('.skrid-doc')!.classList.contains('skrid-tw')).toBe(true)
 
-    await click(React, btn('Aide-mémoire des raccourcis (?)') ?? btn('Aide-mémoire des raccourcis')!)
+    await click(React, btn('Aide')!)
     await flush(React, 250)
-    expect(div.querySelector('.skrid-help-pop')!.textContent).toContain('Ctrl+B')
+    expect(div.querySelector('[role="dialog"][aria-label="Aide — Skrid"]')!.textContent).toContain('Ctrl+B')
     await React.act(async () => {
       root.unmount()
     })

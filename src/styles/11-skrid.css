@@ -8,7 +8,8 @@
 .skrid-side{
   display: flex;
   flex-direction: column;
-  height: 100%;
+  flex: 1;
+  min-height: 0;
   overflow: hidden;
 }
 .skrid-side-head{
@@ -33,19 +34,6 @@
   border-color: var(--border);
   background: var(--panel-2);
   outline: none;
-}
-.skrid-new-page{
-  min-height: 44px;
-  border: 0;
-  border-radius: 10px;
-  background: var(--accent);
-  color: #fff;
-  font-weight: 650;
-  font-size: 14px;
-  cursor: pointer;
-}
-.skrid-new-page:hover{
-  filter: brightness(1.06);
 }
 .skrid-page-list{
   flex: 1;
@@ -117,9 +105,13 @@
 }
 .skrid-main{
   display: flex;
-  align-items: flex-start;
-  justify-content: center;
+  flex-direction: column;
   overflow-y: auto;
+}
+.skrid-workspace{
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
 }
 .skrid-doc-stub{
   max-width: 720px;
@@ -132,22 +124,8 @@
 }
 .skrid-views{
   display: flex;
-  gap: 4px;
-}
-.skrid-view-btn{
-  flex: 1;
-  border: 1px solid var(--border);
-  background: var(--panel-2);
-  color: var(--text);
-  border-radius: 8px;
-  min-height: 36px;
-  font-size: 12px;
-  cursor: pointer;
-}
-.skrid-view-btn.active{
-  background: var(--accent-soft);
-  border-color: var(--accent);
-  font-weight: 650;
+  flex-direction: column;
+  gap: 2px;
 }
 .skrid-doc{
   display: flex;
@@ -988,36 +966,56 @@
 }
 .skrid-tabs-bar{
   display: flex;
-  align-items: center;
-  gap: 4px;
+  align-items: flex-end;
+  gap: 5px;
   flex-wrap: wrap;
-  padding: 6px 10px 0;
+  padding: 6px 8px;
+  background: var(--panel-2);
+  border-bottom: 1px solid var(--border);
 }
 .skrid-tab{
   display: flex;
   align-items: center;
   gap: 2px;
-  border: 1px solid var(--line);
-  border-bottom: none;
-  border-radius: 10px 10px 0 0;
-  background: var(--bg);
-  max-width: 240px;
+  max-width: min(240px, 100%);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--panel);
 }
 .skrid-tab.active{
-  background: var(--card);
+  background: var(--accent-soft);
   border-color: var(--accent);
+  box-shadow: inset 0 -2px var(--accent);
 }
-.skrid-tab-btn{
+.skrid-tab-btn,
+.skrid-tab-close{
   display: flex;
   align-items: center;
   gap: 5px;
-  background: none;
-  border: none;
-  padding: 7px 8px;
-  font-size: 12px;
-  cursor: pointer;
+  min-height: 34px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
   color: var(--text);
+  cursor: pointer;
+}
+.skrid-tab-btn{
   min-width: 0;
+  padding: 5px 8px;
+  font-size: .85rem;
+}
+.skrid-tab.active .skrid-tab-btn{
+  font-weight: 650;
+}
+.skrid-tab-close{
+  justify-content: center;
+  min-width: 28px;
+  margin-inline-end: 2px;
+  color: var(--muted);
+}
+.skrid-tab-close:hover{
+  background: var(--panel-2);
+  color: var(--text);
 }
 .skrid-tab-title{
   overflow: hidden;
@@ -1376,27 +1374,37 @@
 
 /* Bascule Document / Roman */
 .skrid-mode-toggle {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 3px;
-  background: var(--panel-2);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 3px;
+  display: flex;
+  flex: none;
+  gap: 14px;
+  padding-inline: 8px;
+  border-bottom: 1px solid var(--border);
+  background: var(--panel);
 }
 .skrid-mode-toggle button {
+  min-height: 42px;
+  padding: 6px 12px;
   border: 0;
+  border-bottom: 2px solid transparent;
   background: transparent;
   color: var(--muted);
   font: inherit;
-  font-size: .8rem;
+  font-size: .95rem;
   font-weight: 600;
-  padding: 5px 4px;
-  border-radius: 6px;
   cursor: pointer;
 }
+.skrid-mode-toggle button:hover,
 .skrid-mode-toggle button.active {
-  background: var(--bg);
   color: var(--text);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, .12);
+  background: var(--panel-2);
+}
+.skrid-mode-toggle button.active {
+  border-bottom-color: var(--accent);
+}
+.skrid-mode-toggle button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+@media print {
+  .skrid-mode-toggle { display: none; }
 }

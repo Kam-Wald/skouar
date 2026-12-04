@@ -28,6 +28,7 @@ async function renderApp(seedDaily = false) {
   const store = await import('../src/apps/skrid/store')
   await store.clearAll()
   localStorage.clear()
+  localStorage.setItem('skouar:skrid:mode', 'roman')
   if (seedDaily) {
     const st = await store.loadSkrid()
     const d = new Date()
@@ -95,7 +96,7 @@ describe('Skrid — S3 Écrivain + Stats + templates (smoke jsdom, CDC §8/§9/�
 
   it('plan : nouveau chapitre, objectif 🎯 persisté, ↑↓ réordonne, drag & drop, promotion page→chapitre, suppression confirmée', async () => {
     const { React, root, div, store, btn, go } = await renderApp()
-    await go('Vue Écrivain')
+    await go('Accueil')
     expect(rowOf(div, 'Chapitre 1')).toBeTruthy()
 
     await go('Nouveau chapitre')
@@ -147,7 +148,7 @@ describe('Skrid — S3 Écrivain + Stats + templates (smoke jsdom, CDC §8/§9/�
 
   it('fiches & mémos : création, formulaire Personnage (champs + Relations), épinglage, mémo ; galerie templates 31 → nouvelle page pré-remplie', async () => {
     const { React, root, div, store, btn, go } = await renderApp()
-    await go('Vue Écrivain')
+    await go('Fiches et mémos')
     await go('Nouvelle fiche')
     await go('Nouveau mémo')
     let st = await state(store)
@@ -173,7 +174,7 @@ describe('Skrid — S3 Écrivain + Stats + templates (smoke jsdom, CDC §8/§9/�
     st = await state(store)
     expect(st.docs.find((d) => d.kind === 'fiche')?.pinned).toBe(true)
 
-    await go('Vue Écrivain')
+    await go('Accueil')
     await go('Ouvrir la galerie de templates')
     expect(div.querySelectorAll('.skrid-tpl-card').length).toBe(31)
     await click(React, btn('Créer depuis le template Lettre de motivation')!)
@@ -190,7 +191,7 @@ describe('Skrid — S3 Écrivain + Stats + templates (smoke jsdom, CDC §8/§9/�
 
   it('stats : barres par page, total, graphe 14 jours, streak 🔥 2', async () => {
     const { React, root, div, store, go } = await renderApp(true)
-    await go('Vue Stats')
+    await go('Statistiques')
     expect(div.querySelectorAll('.skrid-bar-row').length).toBe(1)
     expect(div.textContent).toContain('mots')
     expect(div.querySelectorAll('.skrid-day-col').length).toBe(14)

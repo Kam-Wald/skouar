@@ -13,7 +13,7 @@ import { countSheetsOf, deleteCategory, saveCategory, withCatDefaults } from './
 import { defaultCatStyle } from './catStyle'
 import { IconView } from '../../shared/IconPicker'
 import { addNote, avgNote, deleteSheet, fmtAvg, makeSheet, querySheets, saveSheet, searchSheets, statusLabels, statusOf, type SheetFilter, type SortKey } from './sheets'
-import { categoryStats, listCategories, listSheets, seedDefaultCategories, type Category, type Sheet, type SheetValues } from './store'
+import { categoryStats, listCategories, listSheets, repairMuseumIcon, seedDefaultCategories, type Category, type Sheet, type SheetValues } from './store'
 import { backupFileName, exportData } from './io'
 import type { AppCommands } from '../../shared/cmdbar'
 
@@ -48,6 +48,7 @@ export default function FichoramaApp() {
   useEffect(() => {
     let alive = true
     void seedDefaultCategories()
+      .then(repairMuseumIcon)
       .then(() => Promise.all([listCategories(), listSheets()]))
       .then(([c, s]) => {
         if (alive) {
@@ -152,10 +153,6 @@ export default function FichoramaApp() {
 
   const sidebar = (
     <>
-      <button type="button" className={`fi-side-btn${view.kind === 'home' ? ' active' : ''}`} onClick={() => setView({ kind: 'home' })}>
-        Accueil
-      </button>
-      <hr className="app-side-divider" />
       <button type="button" className={`fi-side-btn${view.kind === 'all' ? ' active' : ''}`} onClick={() => setView({ kind: 'all' })}>
         Toutes les fiches
       </button>
@@ -172,11 +169,10 @@ export default function FichoramaApp() {
           {c.name}
         </button>
       ))}
-      <hr className="app-side-divider" />
-      {selectedCat && <button type="button" className="fi-side-btn" onClick={() => setSheetModal({ categoryId: selectedCat.id })}>Nouvelle fiche</button>}
+      {selectedCat && <><hr className="app-side-divider" />
       <button type="button" className="fi-side-btn fi-side-addfull" aria-label="Nouvelle catégorie" onClick={() => setCatModal({})}>
         ＋ Ajouter une catégorie
-      </button>
+      </button></>}
     </>
   )
 
@@ -293,6 +289,10 @@ export default function FichoramaApp() {
       logo={app.logo!}
       contextTitle={selectedCat?.name ?? 'Mes catégories'}
       status={sheets.length + (sheets.length === 1 ? ' fiche' : ' fiches')}
+      sidebarStart={{
+        home: { onClick: () => setView({ kind: 'home' }), current: view.kind === 'home' },
+        create: selectedCat ? <button type="button" className="app-sidebar-link" onClick={() => setSheetModal({ categoryId: selectedCat.id })}>Nouvelle fiche</button> : <button type="button" className="app-sidebar-link" aria-label="Nouvelle catégorie" onClick={() => setCatModal({})}>Ajouter une catégorie</button>
+      }}
       sidebar={sidebar}
       commands={commands}
       settingsPanel={<SettingsPanel categories={categories} sheets={sheets} onReload={reload} />}

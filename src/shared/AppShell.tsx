@@ -38,6 +38,11 @@ interface AppShellProps extends Omit<HTMLAttributes<HTMLDivElement>, 'children'>
   onLeave?: () => Promise<boolean>
   contextTitle?: string
   status?: ReactNode
+  sidebarStart?: {
+    home?: { onClick: () => void; current?: boolean; ariaLabel?: string }
+    create?: ReactNode
+    import?: ReactNode
+  }
   sidebar?: ReactNode
   footExtra?: ReactNode
   beforeSidebar?: ReactNode
@@ -58,6 +63,7 @@ export default function AppShell({
   appName,
   logo,
   onLeave,
+  sidebarStart,
   sidebar,
   contextTitle,
   status,
@@ -376,7 +382,7 @@ export default function AppShell({
               </Link>
             {contextTitle && <span className="blocs-context-title">{contextTitle}</span>}
           <div className="blocs-topright">
-            {sidebar && <button type="button" className="blocs-io blocs-mobile-sidebar" data-pop="app-sidebar"
+            {(sidebar || sidebarStart) && <button type="button" className="blocs-io blocs-mobile-sidebar" data-pop="app-sidebar"
               ref={sidebarTrigger} aria-expanded={sidebarOpen} aria-controls="app-sidebar" aria-label="Menu de l’application"
               onClick={() => setSidebarOpen((open) => !open)}>
               <PanelLeft size={18} aria-hidden />
@@ -386,6 +392,14 @@ export default function AppShell({
           </header>
           {beforeSidebar}
           <aside id="app-sidebar" data-pop="app-sidebar" className={`blocs-sidebar${sidebarClass ? ` ${sidebarClass}` : ''}${sidebarOpen ? ' sidebar-open' : ''}`}>
+            {sidebarStart && <div className="app-sidebar-start" role="group" aria-label="Actions principales">
+              {sidebarStart.home && <button type="button" className="app-sidebar-link"
+                aria-label={sidebarStart.home.ariaLabel}
+                aria-current={sidebarStart.home.current ? 'page' : undefined}
+                onClick={sidebarStart.home.onClick}>Accueil</button>}
+              {sidebarStart.create}
+              {sidebarStart.import}
+            </div>}
             {sidebar}
             <div className="blocs-sidebar-foot">{footExtra}</div>
           </aside>

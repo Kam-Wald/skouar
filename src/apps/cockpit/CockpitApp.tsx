@@ -195,7 +195,6 @@ export default function CockpitApp(): JSX.Element {
   const [today, setToday] = useState(dayKey(new Date()))
   const [showQuick, setShowQuick] = useState(false)
   const [quickTitle, setQuickTitle] = useState('')
-  const [showHelp, setShowHelp] = useState(false)
   const [palOpen, setPalOpen] = useState(false)
   const [palQ, setPalQ] = useState('')
   const [palIdx, setPalIdx] = useState(0)
@@ -215,7 +214,6 @@ export default function CockpitApp(): JSX.Element {
   todayTaskRef.current = todayTask
 
   useDismiss('ck-quick', showQuick, () => setShowQuick(false))
-  useDismiss('ck-help', showHelp, () => setShowHelp(false))
   useDismiss('ck-pal', palOpen, () => setPalOpen(false))
 
   const reload = useCallback(async () => {
@@ -710,9 +708,6 @@ export default function CockpitApp(): JSX.Element {
         </div>
       </div>
       <div className="ck-side-actions">
-        <button type="button" className="ck-btn primary" aria-label="Tâche rapide (N)" onClick={() => setShowQuick(true)}>
-          ⚡ Tâche rapide <span className="ck-kbd">N</span>
-        </button>
         <div className="ck-side-io">
           <button type="button" className="ck-btn" aria-label="Exporter les données (JSON)" onClick={() => void exportData()}>
             💾 Exporter
@@ -729,9 +724,6 @@ export default function CockpitApp(): JSX.Element {
             onChange={(e) => void onImportFile(e)}
           />
         </div>
-        <button type="button" className="ck-btn ghost" aria-label="Aide-mémoire des raccourcis" onClick={() => setShowHelp(true)}>
-          ? Raccourcis
-        </button>
       </div>
     </div>
   )
@@ -770,6 +762,10 @@ export default function CockpitApp(): JSX.Element {
       logo={`${import.meta.env.BASE_URL}app-icons/cockpit.svg`}
       contextTitle={current.label}
       status={Math.round(todayMin) + ' min de focus aujourd’hui'}
+      sidebarStart={{
+        home: { onClick: () => setView('today'), current: view === 'today' },
+        create: <button type="button" className="app-sidebar-link" aria-label="Tâche rapide (N)" onClick={() => setShowQuick(true)}>Nouvelle tâche</button>
+      }}
       sidebar={sidebar}
       mainClass="blocs-main ck-main"
       commands={commands}
@@ -879,28 +875,6 @@ export default function CockpitApp(): JSX.Element {
                 ))}
               {fuzzyRank(palQ, actions, (a) => a.label).length === 0 && <li className="ck-pal-empty">Aucune commande trouvée.</li>}
             </ul>
-          </div>
-        </div>
-      )}
-      {showHelp && (
-        <div className="ck-pop-backdrop">
-          <div className="ck-pop" data-pop="ck-help" role="dialog" aria-label="Aide-mémoire des raccourcis">
-            <h3>? Raccourcis</h3>
-            <ul className="ck-shortcuts">
-              {SHORTCUTS.map((s) => (
-                <li key={s.keys}>
-                  <span className="ck-kbd">{s.keys}</span>
-                  <span>
-                    {s.label}
-                  </span>
-                </li>
-              ))}
-            </ul>
-            <div className="ck-pop-actions">
-              <button type="button" className="ck-btn ghost" onClick={() => setShowHelp(false)}>
-                Fermer
-              </button>
-            </div>
           </div>
         </div>
       )}

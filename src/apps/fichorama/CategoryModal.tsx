@@ -82,35 +82,37 @@ export default function CategoryModal({
 
   return (
     <div className="modal-overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="modal skouar-form-dialog" role="dialog" aria-label={initial ? 'Paramètres de la catégorie' : 'Nouvelle catégorie'}>
+      <div className="modal skouar-form-dialog fi-category-dialog" data-pop="fi-cat" role="dialog" aria-modal="true" aria-label={initial ? 'Paramètres de la catégorie' : 'Nouvelle catégorie'}>
         <div className="modal-head">
           <strong>{initial ? 'Paramètres de la catégorie' : 'Nouvelle catégorie'}</strong>
           <button type="button" className="db-btn" aria-label="Fermer" onClick={onClose}>
             ✕
           </button>
         </div>
-        <div className="fi-field">
-          <span className="fi-field-label">Nom</span>
-          <input aria-label="Nom de la catégorie" value={name} onChange={(e) => setName(e.target.value)} autoFocus />
-        </div>
-        <div className="fi-field">
-          <span className="fi-field-label">Picto</span>
-          <IconPicker value={icon} onChange={(v) => { iconTouched.current = true; setIcon(v) }} />
-        </div>
-        <div className="fi-field">
-          <span className="fi-field-label">Couleur</span>
-          <ColorSwatches value={color} onChange={setColor} title="Couleur de la catégorie" />
-        </div>
-        <div className="fi-field">
-          <span className="fi-field-label">Libellés du statut (laisser vide = « À faire » / « Fait »)</span>
-          <div className="fi-label-pair">
-            <input aria-label="Libellé du statut à faire" placeholder="ex. À voir" value={todoLabel} onChange={(e) => setTodoLabel(e.target.value)} />
-            <input aria-label="Libellé du statut fait" placeholder="ex. Vu" value={doneLabel} onChange={(e) => setDoneLabel(e.target.value)} />
+        <section className="skouar-form-section" aria-label="Identité">
+          <label className="fi-field">
+            <span className="fi-field-label">Nom de la catégorie</span>
+            <input aria-label="Nom de la catégorie" value={name} onChange={(e) => setName(e.target.value)} autoFocus />
+          </label>
+          <div className="fi-appearance">
+            <IconPicker value={icon} onChange={(v) => { iconTouched.current = true; setIcon(v) }} />
+            <ColorSwatches value={color} onChange={setColor} title="Couleur de la catégorie" />
           </div>
-        </div>
-        <div className="settings-field">
-          <span>Champs affichés (dans l'ordre)</span>
-          {fields.length === 0 && <p className="settings-muted">Aucun champ — la fiche n'aura que titre, note, favori, image, commentaire.</p>}
+        </section>
+        <section className="skouar-form-section">
+          <h3>Statuts</h3>
+          <div className="fi-label-pair">
+            <label className="fi-field"><span className="fi-field-label">À faire</span>
+              <input aria-label="Libellé du statut à faire" placeholder="À faire" value={todoLabel} onChange={(e) => setTodoLabel(e.target.value)} />
+            </label>
+            <label className="fi-field"><span className="fi-field-label">Fait</span>
+              <input aria-label="Libellé du statut fait" placeholder="Fait" value={doneLabel} onChange={(e) => setDoneLabel(e.target.value)} />
+            </label>
+          </div>
+        </section>
+        <section className="skouar-form-section fi-category-fields">
+          <h3>Champs personnalisés</h3>
+          {fields.length === 0 && <p className="settings-muted">Ajoute un champ si tes fiches ont besoin d’une information spécifique.</p>}
           {fields.map((f, i) => (
             <div className="fi-field-row" key={f.id}>
               <input aria-label={`Libellé du champ ${i + 1}`} value={f.label} onChange={(e) => updateField(f.id, { label: e.target.value })} />
@@ -127,6 +129,7 @@ export default function CategoryModal({
                   onChange={(e) => updateField(f.id, { options: e.target.value.split(',').map((s) => s.trim()).filter(Boolean) })}
                 />
               )}
+              <div className="fi-field-tools">
               <label className="fi-field-req">
                 <input
                   type="checkbox"
@@ -134,7 +137,7 @@ export default function CategoryModal({
                   checked={f.required === true}
                   onChange={(e) => updateField(f.id, { required: e.target.checked })}
                 />
-                req
+                Obligatoire
               </label>
               <button type="button" className="db-btn" aria-label={`Monter le champ ${i + 1}`} onClick={() => setFields(moveField({ ...(initial ?? { id: '', name: '', icon, color, fields, removedFields, createdAt: 0 }), fields, removedFields }, f.id, -1).fields)}>
                 ↑
@@ -145,6 +148,7 @@ export default function CategoryModal({
               <button type="button" className="db-btn" aria-label={`Retirer le champ ${i + 1}`} onClick={() => removeField(f.id)}>
                 ✕
               </button>
+              </div>
             </div>
           ))}
           <div className="fi-field-row fi-field-new">
@@ -161,7 +165,7 @@ export default function CategoryModal({
               Ajouter le champ
             </button>
           </div>
-        </div>
+        </section>
         <div className="modal-actions">
           <button type="button" className="db-btn" onClick={onClose}>
             Annuler
@@ -199,7 +203,7 @@ export function DeleteCategoryModal({
   useDismiss('fi-del', true, onClose)
   return (
     <div className="modal-overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="modal skouar-form-dialog" role="dialog" aria-label="Supprimer la catégorie">
+      <div className="modal skouar-form-dialog" data-pop="fi-del" role="dialog" aria-modal="true" aria-label="Supprimer la catégorie">
         <div className="modal-head">
           <strong>Supprimer « {category.name} » ?</strong>
           <button type="button" className="db-btn" aria-label="Fermer" onClick={onClose}>

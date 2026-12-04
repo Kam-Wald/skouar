@@ -77,7 +77,7 @@ export default function Sidebar(props: Props): JSX.Element {
     setRenameErr('')
   }
 
-  const CreateRow = ({ parentId, kind }: { parentId: string | null; kind: 'file' | 'dir' }): JSX.Element => (
+  const renderCreateRow = (): JSX.Element => (
     <div className="kd-tree-input-row">
       <input aria-label="Nom du nouvel élément" value={createName} onChange={(e) => setCreateName(e.target.value)} autoFocus />
       <button type="button" className="db-btn primary" aria-label="Créer" onClick={submitCreate}>
@@ -90,10 +90,10 @@ export default function Sidebar(props: Props): JSX.Element {
     </div>
   )
 
-  const TreeItem = ({ node, depth }: { node: TreeNode; depth: number }): JSX.Element => {
+  const renderTreeItem = (node: TreeNode, depth: number): JSX.Element => {
     const isOpen = expanded.includes(node.id)
     return (
-      <div className="kd-tree-item">
+      <div className="kd-tree-item" key={node.id}>
         <div
           className={`kd-tree-row${node.kind === 'dir' ? ' dir' : ''}`}
           style={{ paddingLeft: 8 + depth * 14 }}
@@ -179,9 +179,9 @@ export default function Sidebar(props: Props): JSX.Element {
         )}
         {node.kind === 'dir' && isOpen && (
           <div>
-            {creating?.parentId === node.id && <div style={{ paddingLeft: 8 + (depth + 1) * 14 }}><CreateRow parentId={node.id} kind={creating.kind} /></div>}
+            {creating?.parentId === node.id && <div style={{ paddingLeft: 8 + (depth + 1) * 14 }}>{renderCreateRow()}</div>}
             {node.children.map((c) => (
-              <TreeItem key={c.id} node={c} depth={depth + 1} />
+              renderTreeItem(c, depth + 1)
             ))}
           </div>
         )}
@@ -344,9 +344,9 @@ export default function Sidebar(props: Props): JSX.Element {
             dragId.current = null
           }}
         >
-          {creating?.parentId === null && <CreateRow parentId={null} kind={creating.kind} />}
+          {creating?.parentId === null && renderCreateRow()}
           {tree.map((n) => (
-            <TreeItem key={n.id} node={n} depth={0} />
+            renderTreeItem(n, 0)
           ))}
           {tree.length === 0 && creating === null && <p className="kd-muted kd-tree-empty">Aucun fichier. Glissez des fichiers dans la fenêtre ou cliquez 📥.</p>}
         </div>

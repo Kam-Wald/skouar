@@ -8,11 +8,12 @@ interface Props {
   data: SrData
   reload: () => Promise<void>
   onOpenAnimal: (id: string) => void
+  onNewAnimal: () => void
   onGoView: (v: 'animaux' | 'suivi' | 'sante') => void
   onGoSignals: () => void
 }
 
-export default function AujourdhuiView({ data, reload, onOpenAnimal, onGoView, onGoSignals }: Props): JSX.Element {
+export default function AujourdhuiView({ data, reload, onOpenAnimal, onGoView, onNewAnimal, onGoSignals }: Props): JSX.Element {
   const now = Date.now()
   const today = dayKey(new Date(now))
   const [, force] = useState(0)
@@ -129,7 +130,7 @@ export default function AujourdhuiView({ data, reload, onOpenAnimal, onGoView, o
         <div className="sr-empty">
           <p className="sr-empty-big" aria-hidden>🐾</p>
           <p>Bienvenue ! Crée ton premier compagnon (moins d’une minute) pour remplir ce tableau de bord.</p>
-          <button type="button" className="sr-btn primary" aria-label="Créer le premier compagnon" onClick={() => onGoView('animaux')}>
+          <button type="button" className="sr-btn primary" aria-label="Créer le premier compagnon" onClick={onNewAnimal}>
             + Créer un compagnon
           </button>
         </div>

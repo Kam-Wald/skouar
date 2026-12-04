@@ -32,6 +32,7 @@ export default function AjusterPanel({ img, st, apply, mode, setMode, compare, s
 
   return (
     <div className="sk-panel-col">
+      <h3 className="sk-h3">Outils sur l’image</h3>
       <div className="sk-chip-row" role="group" aria-label="Outils d'ajustement">
         {MODES.map((m) => (
           <button
@@ -134,7 +135,7 @@ export default function AjusterPanel({ img, st, apply, mode, setMode, compare, s
       )}
 
       <div className="sk-panel">
-        <h4 className="sk-h3">Rotation & miroirs</h4>
+        <h3 className="sk-h3">Orientation</h3>
         <div className="sk-chip-row">
           <button type="button" className="sk-chip-btn" aria-label="Pivoter de 90 degrés" onClick={() => apply({ ...st, rot: ((st.rot + 90) % 360) as EditState['rot'] })}>
             ⟳ 90°
@@ -161,7 +162,7 @@ export default function AjusterPanel({ img, st, apply, mode, setMode, compare, s
       </div>
 
       <div className="sk-panel">
-        <h4 className="sk-h3">Redimensionner</h4>
+        <h3 className="sk-h3">Dimensions</h3>
         <div className="sk-crop-nums">
           <label className="sk-field">
             Largeur (px)

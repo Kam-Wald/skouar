@@ -122,6 +122,7 @@ describe('lot 4 — pilotes Skrid / Marge / Unvez + lanceur', () => {
   it('Skrid : 5 commandes identiques ; recherche page vs tout le livre ; exports précis ; Ctrl+F ; réglages', async () => {
     const store = await import('../src/apps/skrid/store')
     await store.clearAll()
+    localStorage.setItem('skouar:skrid:mode', 'roman')
     const SkridApp = (await import('../src/apps/skrid/SkridApp')).default
     const { React, root, div } = await renderWith(SkridApp, '/app/skrid')
     try {
@@ -293,7 +294,8 @@ describe('lot 4 — pilotes Skrid / Marge / Unvez + lanceur', () => {
         setInput(input, 'km')
       })
       await flush(React, 120)
-      expect((div.querySelector('input[aria-label="Rechercher une unité"]') as HTMLInputElement).value).toBe('km')
+      expect(div.querySelector('.conv-results')?.textContent).toContain('km')
+      expect(div.querySelector('main input[aria-label="Rechercher une unité"]')).toBeNull()
 
       // critère 4 : panneau export utilisable même sans rien à exporter + sauvegarde de l'app
       await key(React, document, { key: 'Escape' })

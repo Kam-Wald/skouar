@@ -1,42 +1,26 @@
 import { useMemo, useRef, useState } from 'react'
 import ChartView from '../../taol/parts/ChartView'
 import { notify } from '../../../shared/notify'
-import { useDismiss } from '../../../shared/useDismiss'
 import { ageOf, deltaPct, fmtKg, measureAlert, relDate, upcoming, weightTrend } from '../logic'
-import { animalRowsSnapshot, deleteAnimalCascade, put, restoreAnimalCascade, type SrAnimal, type SrTreatment } from '../store'
+import { animalRowsSnapshot, deleteAnimalCascade, restoreAnimalCascade, type SrAnimal, type SrTreatment } from '../store'
 import type { SrData } from '../data'
-import AnimalForm from '../parts/AnimalForm'
 
 interface Props {
   data: SrData
   currentId: string | null
   reload: () => Promise<void>
   onSelect: (id: string | null) => void
+  onNewAnimal: () => void
+  onEditAnimal: (animal: SrAnimal) => void
   onGoSuivi: () => void
   onNote: () => void
   onConsult: () => void
 }
 
-export default function AnimauxView({ data, currentId, reload, onSelect, onGoSuivi, onNote, onConsult }: Props): JSX.Element {
-  const [formOpen, setFormOpen] = useState(false)
-  const [editing, setEditing] = useState<SrAnimal | null>(null)
+export default function AnimauxView({ data, currentId, reload, onSelect, onNewAnimal, onEditAnimal, onGoSuivi, onNote, onConsult }: Props): JSX.Element {
   const [delUndo, setDelUndo] = useState<{ name: string; animal: SrAnimal; rows: Awaited<ReturnType<typeof animalRowsSnapshot>> } | null>(null)
   const delTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
-  useDismiss('sranimal', formOpen, () => {
-    setFormOpen(false)
-    setEditing(null)
-  })
-
   const animal = data.animals.find((a) => a.id === currentId) ?? null
-
-  const saveAnimal = async (a: SrAnimal): Promise<void> => {
-    await put<SrAnimal>('animals', a)
-    setFormOpen(false)
-    setEditing(null)
-    await reload()
-    onSelect(a.id)
-    notify(editing ? `${a.name} mis à jour ✏️` : `${a.name} créé 🐾`)
-  }
 
   const removeAnimal = async (a: SrAnimal): Promise<void> => {
     const rows = await animalRowsSnapshot(a.id)
@@ -105,7 +89,7 @@ export default function AnimauxView({ data, currentId, reload, onSelect, onGoSui
             <button type="button" className="sr-btn" aria-label={`Note rapide pour ${animal.name}`} onClick={onNote}>
               📝 Note (N)
             </button>
-            <button type="button" className="sr-btn" aria-label={`Éditer ${animal.name}`} onClick={() => { setEditing(animal); setFormOpen(true) }}>
+            <button type="button" className="sr-btn" aria-label={`Éditer ${animal.name}`} onClick={() => onEditAnimal(animal)}>
               ✏️ Éditer
             </button>
             <button type="button" className="sr-btn danger" aria-label={`Supprimer ${animal.name}`} onClick={() => void removeAnimal(animal)}>
@@ -203,7 +187,6 @@ export default function AnimauxView({ data, currentId, reload, onSelect, onGoSui
           </section>
         </div>
 
-        {formOpen && <AnimalForm initial={editing} onSave={(a) => void saveAnimal(a)} onCancel={() => { setFormOpen(false); setEditing(null) }} />}
       </div>
     )
   }
@@ -216,7 +199,7 @@ export default function AnimauxView({ data, currentId, reload, onSelect, onGoSui
         </h1>
         <p className="sr-view-sub">Les fiches de tes compagnons — clic sur une carte pour ouvrir son portrait de santé.</p>
         <div className="sr-fiche-actions">
-          <button type="button" className="sr-btn primary" aria-label="Nouveau compagnon" onClick={() => { setEditing(null); setFormOpen(true) }}>
+          <button type="button" className="sr-btn primary" aria-label="Nouveau compagnon" onClick={onNewAnimal}>
             + Nouveau compagnon
           </button>
         </div>
@@ -233,7 +216,7 @@ export default function AnimauxView({ data, currentId, reload, onSelect, onGoSui
         <div className="sr-empty">
           <p className="sr-empty-big" aria-hidden>🐾</p>
           <p>Aucun compagnon pour l’instant. Crée le premier en moins d’une minute (nom, photo, espèce, poids de référence…).</p>
-          <button type="button" className="sr-btn primary" aria-label="Créer le premier compagnon" onClick={() => { setEditing(null); setFormOpen(true) }}>
+          <button type="button" className="sr-btn primary" aria-label="Créer le premier compagnon" onClick={onNewAnimal}>
             + Créer un compagnon
           </button>
         </div>
@@ -261,7 +244,6 @@ export default function AnimauxView({ data, currentId, reload, onSelect, onGoSui
           })}
         </section>
       )}
-      {formOpen && <AnimalForm initial={editing} onSave={(a) => void saveAnimal(a)} onCancel={() => { setFormOpen(false); setEditing(null) }} />}
     </div>
   )
 }

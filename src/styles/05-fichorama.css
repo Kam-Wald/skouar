@@ -44,9 +44,6 @@
   color: var(--text);
   background: var(--panel-2);
 }
-.fi-view{
-  padding: 16px 20px;
-}
 .fi-view h2{
   margin: 0 0 8px;
   font-size: 20px;
@@ -506,3 +503,49 @@
 .skouar-form-dialog :is(input, select, textarea) { min-width: 0; max-width: 100%; }
 .skouar-form-dialog :is(.modal-head, .modal-actions, .fi-field-row, .fi-label-pair) { flex-wrap: wrap; }
 .skouar-form-dialog .modal-actions { border-top: 1px solid var(--border); padding-top: 12px; }
+
+
+.fi-category-dialog .fi-field{
+  margin: 0;
+}
+.fi-category-dialog .fi-appearance,
+.fi-category-dialog .fi-label-pair{
+  display: grid;
+  gap: 12px;
+}
+.fi-category-fields .fi-field-row{
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+  padding: 12px;
+  margin: 0;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.fi-category-fields .fi-field-row :is(input:not([type='checkbox']), select){
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 36px;
+  background: var(--panel);
+}
+.fi-category-fields .fi-field-row input[aria-label^="Options"],
+.fi-category-fields .fi-field-tools{
+  grid-column: 1 / -1;
+}
+.fi-category-fields .fi-field-tools{
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.fi-category-fields .fi-field-req{
+  margin-inline-end: auto;
+}
+.fi-category-fields .fi-field-new > button{
+  justify-self: start;
+}
+@media (max-width: 520px) {
+  .fi-category-fields .fi-field-row{ grid-template-columns: minmax(0, 1fr); }
+}

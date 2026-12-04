@@ -4,6 +4,7 @@ export const CAT_DEFAULT_ICONS = ['star', 'heart', 'film', 'book', 'gamepad', 'u
 
 // Correspondance thématique : le nom de la catégorie oriente le picto proposé.
 const THEME_KEYWORDS: [RegExp, string][] = [
+  [/mus[ée]e|exposition|galerie d[’']art/i, 'landmark'],
   [/film|s[ée]rie|cin[ée]ma|movie|netflix/i, 'film'],
   [/livre|lecture|roman|bd|manga|comic|biblioth/i, 'book'],
   [/musique|album|podcast|chanson|playlist/i, 'music'],

@@ -1,3 +1,5 @@
+import { useId, useRef, useState } from 'react'
+import { useDismiss } from './useDismiss'
 import {
   Archive, Baby, BatteryCharging, BedDouble, Bell, Bike, Bird, BookMarked, BookOpen, Brain,
   Briefcase, Cake, Calculator, Calendar, CalendarDays, Camera, Car, Carrot, Cat, ChartBar,
@@ -63,22 +65,52 @@ export function IconView({ name, size = 16 }: { name: string; size?: number }): 
   return <C size={size} aria-hidden />
 }
 
+const RECOMMENDED = ['star', 'heart', 'book', 'film', 'music', 'camera', 'gamepad', 'landmark', 'palette', 'utensils', 'folder', 'briefcase']
+const LABELS: Record<string, string> = {
+  star: 'Étoile', heart: 'Cœur', book: 'Livre', film: 'Cinéma', music: 'Musique', camera: 'Photo', gamepad: 'Jeux vidéo',
+  landmark: 'Musée / monument', palette: 'Art / exposition', utensils: 'Cuisine', folder: 'Dossier', briefcase: 'Travail',
+  plane: 'Avion', car: 'Voiture', cup: 'Verre', gift: 'Cadeau', paw: 'Patte', calendar: 'Calendrier',
+  home: 'Maison', clock: 'Horloge', leaf: 'Feuille', health: 'Santé', wallet: 'Portefeuille', cat: 'Chat', dog: 'Chien'
+}
+const searchable = (text: string): string => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+
 export default function IconPicker({ value, onChange }: { value: string; onChange: (v: string) => void }): JSX.Element {
+  const id = useId()
+  const trigger = useRef<HTMLButtonElement>(null)
+  const [open, setOpen] = useState(false)
+  const [all, setAll] = useState(false)
+  const [query, setQuery] = useState('')
+  useDismiss(id, open, () => setOpen(false))
+  const term = searchable(query.trim())
+  const choices = term ? Object.keys(LUCIDE_ICONS).filter((name) => searchable(`${name} ${LABELS[name] ?? ''}`).includes(term))
+    : all ? Object.keys(LUCIDE_ICONS) : [...new Set([value, ...RECOMMENDED])].filter((name) => LUCIDE_ICONS[name])
   return (
-    <div className="icon-picker" role="listbox" aria-label="Icône du dossier">
-      {Object.entries(LUCIDE_ICONS).map(([name, C]) => (
-        <button
-          key={name}
-          type="button"
-          role="option"
-          aria-selected={value === name}
-          className={`icon-picker-btn${value === name ? ' active' : ''}`}
-          onClick={() => onChange(name)}
-          title={name}
-        >
-          <C size={16} aria-hidden />
-        </button>
-      ))}
+    <div className="icon-picker-wrap" data-pop={id} onKeyDown={(event) => {
+      if (open && event.key === 'Escape') {
+        event.preventDefault()
+        setOpen(false)
+        trigger.current?.focus()
+      }
+    }}>
+      <button ref={trigger} type="button" className="db-btn icon-picker-toggle" aria-expanded={open} aria-controls={open ? id : undefined}
+        onClick={() => { setOpen(!open); setAll(false); setQuery('') }}>
+        <IconView name={value} /> Changer le picto
+      </button>
+      {open && <div id={id} className="icon-picker-panel">
+        <input aria-label="Rechercher un picto" placeholder="Rechercher un picto" value={query} onChange={(event) => setQuery(event.target.value)} />
+        <div className="icon-picker" role="group" aria-label="Pictos disponibles">
+          {choices.map((name) => <button key={name} type="button" aria-label={LABELS[name] ?? name} aria-pressed={name === value}
+            className={`icon-picker-btn${name === value ? ' active' : ''}`} title={LABELS[name] ?? name} onClick={() => {
+              onChange(name)
+              setOpen(false)
+              trigger.current?.focus()
+            }}><IconView name={name} /></button>)}
+        </div>
+        {choices.length === 0 && <p role="status">Aucun picto trouvé.</p>}
+        {!term && <button type="button" className="db-btn icon-picker-more" onClick={() => setAll(!all)}>
+          {all ? 'Voir les suggestions' : 'Voir tout le catalogue'}
+        </button>}
+      </div>}
     </div>
   )
 }

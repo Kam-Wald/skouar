@@ -47,7 +47,7 @@ export default function SheetModal({ category, sheet, onSave, onClose }: Props):
 
   return (
     <div className="modal-overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="modal skouar-form-dialog" role="dialog" aria-label={sheet ? 'Modifier la fiche' : 'Nouvelle fiche'}>
+      <div className="modal skouar-form-dialog" data-pop="fi-sheet" role="dialog" aria-modal="true" aria-label={sheet ? 'Modifier la fiche' : 'Nouvelle fiche'}>
         <div className="modal-head">
           <strong>{sheet ? 'Modifier la fiche' : `Nouvelle fiche — ${category.name}`}</strong>
           <button type="button" className="db-btn" aria-label="Fermer" onClick={onClose}>

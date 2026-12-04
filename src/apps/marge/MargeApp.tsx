@@ -336,6 +336,10 @@ export default function MargeApp() {
       }}
       onDragLeave={() => setDragOver(false)}
       onDrop={onDrop}
+      sidebarStart={{
+        home: { onClick: () => { if (view === 'cmp') closeCompare(); else closeFile() }, current: view === 'lib' },
+        import: <button type="button" className="app-sidebar-link" onClick={() => fileRef.current?.click()}>Importer des PDF</button>
+      }}
       sidebar={
         view === 'view' && cur ? (
           <DocSidebar
