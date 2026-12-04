@@ -2,6 +2,7 @@ import { useDismiss } from '../../shared/useDismiss'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import '../../styles/15-tres.css'
 import AppShell from '../../shared/AppShell'
+import { CommandPalette, useCmdK, type PaletteCommand } from '../../shared/CommandPalette'
 import { notify } from '../../shared/notify'
 import { uid } from '../../shared/db'
 import { apps } from '../registry'
@@ -26,6 +27,8 @@ interface OpenState {
 
 export default function TresApp() {
   const [view, setView] = useState<'home' | 'sketch' | 'board'>('home')
+  const [palOpen, setPalOpen] = useState(false)
+  useCmdK(true, () => setPalOpen((o) => !o))
   const [tplOpen, setTplOpen] = useState(false)
   useDismiss('tres-templates', tplOpen, () => setTplOpen(false))
   const importRef = useRef<HTMLInputElement>(null)
@@ -252,6 +255,19 @@ export default function TresApp() {
     ]
   }
 
+  const paletteCommands: PaletteCommand[] = (() => {
+    const cmds: PaletteCommand[] = [
+      { id: 'home', label: 'Accueil Tres', icon: '🏠', run: () => { releaseLock(); setView('home') } },
+      { id: 'new-sketch', label: 'Nouveau croquis', icon: '✏️', keywords: 'créer dessiner', run: () => void newSketch() },
+      ...BOARD_TEMPLATES.slice(0, 6).map((t) => ({ id: `tpl-${t.id}`, label: `Nouvelle planche — ${t.name}`, icon: '🖼', keywords: 'créer modèle', run: () => void newBoardProject(t.id) })),
+      { id: 'import', label: 'Importer un projet (.tres.zip)', icon: '📥', keywords: 'ouvrir restaurer', run: () => importRef.current?.click() },
+      ...projects.slice(0, 8).map((p) => ({ id: `proj-${p.id}`, label: `Ouvrir « ${p.name} »`, icon: p.kind === 'board' ? '🖼' : '✏️', run: () => void openProject(p) }))
+    ]
+    for (const s of commands.search ?? []) cmds.push({ id: `search-${s.id}`, label: s.label, icon: '🔍', run: () => s.run('') })
+    for (const e of commands.contentExports ?? []) cmds.push({ id: `exp-${e.id}`, label: e.label, icon: '⬇', run: e.run })
+    return cmds
+  })()
+
   const sidebar = (
     <>
       <p className="tres-side-label">Projets récents</p>
@@ -341,6 +357,7 @@ export default function TresApp() {
       {view === 'board' && open?.boardId && (
         <BoardView projectId={open.projectId} boardId={open.boardId} readOnly={readOnly} settings={settings ?? DEFAULT_SETTINGS} onSettings={onSettings} />
       )}
+      {palOpen && <CommandPalette commands={paletteCommands} onClose={() => setPalOpen(false)} title="Commandes Tres" />}
     </AppShell>
   )
 }

@@ -12,6 +12,7 @@ import { BIG_FILE_BYTES, fileToDataURL, fileToText, isImageName, safeFileName } 
 import { IMPORT_MAX_BYTES, planImports, dedupeName } from './importFiles'
 import { addTab, closeOthers, closeRight, closeTab, moveTab, reopenTab, toggleBookmark, togglePin } from './tabs'
 import { ConflictDialog, FindBar, ProjectFind, QuickOpen, SnippetsPanel, TemplatesPanel, type QuickItem } from './Overlays'
+import { CommandPalette } from '../../shared/CommandPalette'
 import { useDismiss } from '../../shared/useDismiss'
 import { snapshotBeforeImport } from '../../shared/backup'
 import { exportProjectZip, importZipPlan, filesToNodes, buildZipEntries } from './zipio'
@@ -1318,11 +1319,18 @@ export default function KodApp() {
       )}
       {overlay?.kind === 'templates' && <TemplatesPanel onClose={() => setOverlay(null)} onPick={onCreateFromTemplate} />}
       {overlay?.kind === 'stats' && <StatsPanel stats={projectStats(nodes, contentOf)} onClose={() => setOverlay(null)} />}
-      {overlay && (overlay.kind === 'files' || overlay.kind === 'symbols' || overlay.kind === 'commands' || overlay.kind === 'goto') && (
+      {overlay?.kind === 'commands' && (
+        <CommandPalette
+          commands={COMMANDS.map((c) => ({ id: c.id, label: c.label, hint: c.hint, run: () => onQuickPick(c.id) }))}
+          onClose={() => setOverlay(null)}
+          title="Palette de commandes (Ctrl+K)"
+        />
+      )}
+      {overlay && (overlay.kind === 'files' || overlay.kind === 'symbols' || overlay.kind === 'goto') && (
         <QuickOpen
           mode={overlay.kind}
           items={quickItems()}
-          title={overlay.kind === 'files' ? 'Aller au fichier (Ctrl+P)' : overlay.kind === 'symbols' ? 'Aller au symbole (Ctrl+Shift+O)' : overlay.kind === 'commands' ? 'Palette de commandes (Ctrl+K)' : 'Aller à la ligne (Ctrl+G)'}
+          title={overlay.kind === 'files' ? 'Aller au fichier (Ctrl+P)' : overlay.kind === 'symbols' ? 'Aller au symbole (Ctrl+Shift+O)' : 'Aller à la ligne (Ctrl+G)'}
           onPick={onQuickPick}
           onGotoLine={onGotoLine}
           onClose={() => setOverlay(null)}
