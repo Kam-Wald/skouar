@@ -33,6 +33,8 @@ import {
 import { applyView, drawDrawing, identityView, renderPng, toWorld, type ViewTransform } from './render'
 import { loadDrawing, saveDrawing, type TresSettings } from './store'
 import { drawingToSvg } from './export'
+import { sendBlobToTrameflash } from '../../shared/handoff'
+import { notify as notify2 } from '../../shared/notify'
 
 type Tool = 'pencil' | 'eraser' | 'select' | 'lasso' | 'rect' | 'ellipse' | 'line' | 'arrow' | 'text' | 'eyedropper'
 
@@ -217,6 +219,18 @@ export default function SketchView({ projectId, drawingId, settings, onRenamed, 
       a.click()
       setTimeout(() => URL.revokeObjectURL(a.href), 4000)
       notify('SVG exporté (géométries vectorielles conservées)')
+    })
+  }, [includeStudy])
+
+  useEffect(() => {
+    return onCmd<{ type: 'export-to-trameflash' }>('tres', async () => {
+      const h = histRef.current
+      if (!h) return
+      const blob = new Blob([drawingToSvg(h.present, !includeStudy)], { type: 'image/svg+xml' })
+      const name = `${h.present.name.replace(/\s+/g, '-').toLowerCase() || 'croquis'}.svg`
+      const { stored, downloaded } = await sendBlobToTrameflash(blob, name, 'tres')
+      notify2(stored ? 'Envoyé dans la boîte de réception de Trameflash 🎬' : `Téléchargé (${name}) — importe-le dans Trameflash (trop lourd pour le transfert direct)`)
+      void downloaded
     })
   }, [includeStudy])
 

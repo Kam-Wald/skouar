@@ -53,3 +53,7 @@ thèmes jour/nuit ; tactile. Résultats consignés dans la PR du lot.
 **V2b réalisé** : `silences.ts` — `detectSilences` (RMS 50 ms, seuil dB + durée min réglables, fusion des pauses < 0.15 s) sur buffer décodé hors ligne ; `SilencePanel` (zones listées, garder/exclure individuellement, écoute de chaque zone, « Appliquer les coupes ») ; `applySilenceCut` découpe la piste en segments conservés et **décale toute la suite (clips, titres, sous-titres) = synchro préservée**, annulable 30 s.
 
 **V2c-e réalisé** : variantes courtes (`createVariant`, `parentId`, médias partagés sans duplication, suppression du parent qui conserve les médias tant qu'une variante existe, lien « voir le montage d'origine »), **zoom sur zone** (crop x/y/l/h par clip, aperçu + rendu) et **flou local** (région pixellisée/adoucie au rendu, intensité réglable), **ducking** (rôle musique/voix sur les pistes, voix off = voice, baisse ×0.25 pendant la voix en aperçu et en export via automation WebAudio).
+
+**V3a réalisé** : passerelles « Envoyer vers Trameflash 🎬 » — `src/shared/handoff.ts` (boîte de réception localStorage, dataURL avec garde-fou ~2,2 Mo, repli téléchargement pour les gros fichiers) ; boutons dans **Tres** (croquis SVG), **Skeud** (par image) et **Klevet** (export WAV) ; **boîte de réception** en accueil Trameflash qui importe le média dans le projet « Reçus de Skouar » et l'ouvre.
+
+**V3b/V3c en cours** : styles de titres réutilisables, vitesse (ralenti/accéléré), arrêt sur image ; évaluation transcription locale.

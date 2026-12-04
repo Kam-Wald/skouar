@@ -265,3 +265,23 @@ describe('trameflash V2c-e — variantes, zoom/flou, ducking', () => {
     expect(m.duckRanges(p)).toEqual([{ start: 10, end: 15, depth: 0.75 }])
   })
 })
+
+describe('V3a — passerelles handoff vers Trameflash', () => {
+  it('sendHandoff/list/consume + garde-fou de taille', async () => {
+    const h = await import('../src/shared/handoff')
+    localStorage.clear()
+    const small = h.sendHandoff('trameflash', { fromApp: 'tres', name: 'a.svg', kind: 'image', mime: 'image/svg+xml', dataUrl: 'data:image/svg+xml;base64,AAAA' })
+    expect(small.stored).toBe(true)
+    const big = h.sendHandoff('trameflash', { fromApp: 'klevet', name: 'gros.wav', kind: 'audio', mime: 'audio/wav', dataUrl: 'data:audio/wav;base64,' + 'A'.repeat(h.HANDOFF_MAX_CHARS) })
+    expect(big.stored).toBe(false)
+    const list = h.listHandoffs('trameflash')
+    expect(list).toHaveLength(2)
+    expect(list[1].dataUrl).toBeUndefined()
+    const got = h.consumeHandoff('trameflash', list[0].id)
+    expect(got?.name).toBe('a.svg')
+    expect(h.listHandoffs('trameflash')).toHaveLength(1)
+    const blob = h.dataUrlToBlob('data:image/svg+xml;base64,PHN2Zz4=')
+    expect(blob.type).toBe('image/svg+xml')
+    localStorage.clear()
+  })
+})

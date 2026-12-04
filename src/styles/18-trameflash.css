@@ -103,3 +103,7 @@
 
 /* V2c : variantes */
 .tf-project-card.variant { margin-inline-start: 2rem; border-style: dashed; padding: .5rem .8rem; font-size: .9rem; }
+
+/* V3a : boîte de réception */
+.tf-inbox { list-style: none; margin: 0 0 1rem; padding: 0; display: grid; gap: 4px; }
+.tf-inbox li { display: flex; align-items: center; justify-content: space-between; gap: .6rem; border: 1px dashed var(--border); border-radius: 8px; padding: 6px 10px; font-size: .85rem; }

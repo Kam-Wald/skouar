@@ -226,7 +226,8 @@ export default function TresApp() {
       ? open.kind === 'sketch'
         ? [
             { id: 'png', label: 'Exporter le croquis en PNG', run: () => dispatchCmd('tres', { type: 'export-png' }) },
-            { id: 'svg', label: 'Exporter le croquis en SVG (vectoriel)', run: () => dispatchCmd('tres', { type: 'export-svg' }) }
+            { id: 'svg', label: 'Exporter le croquis en SVG (vectoriel)', run: () => dispatchCmd('tres', { type: 'export-svg' }) },
+            { id: 'tf', label: 'Envoyer vers Trameflash 🎬', run: () => dispatchCmd('tres', { type: 'export-to-trameflash' }) }
           ]
         : [
             { id: 'png', label: 'Exporter la planche en PNG', run: () => dispatchCmd('tres', { type: 'export-board-png' }) },

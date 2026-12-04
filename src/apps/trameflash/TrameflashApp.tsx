@@ -13,6 +13,7 @@ import { delProject, getProject, listMedia, listProjects, mediaUsage, putMedia, 
 import { exportCaps, renderProject, type RenderProgress } from './render'
 import { estimatePackageBytes, exportProjectPackage, importProjectPackage } from './package'
 import RecorderPanel from './RecorderPanel'
+import { consumeHandoff, dataUrlToBlob, listHandoffs, type HandoffItem } from '../../shared/handoff'
 import SilencePanel from './SilencePanel'
 import '../../styles/18-trameflash.css'
 
@@ -81,6 +82,7 @@ export default function TrameflashApp(): JSX.Element {
   const [zoom, setZoom] = useState(40) // px par seconde
   const [exporting, setExporting] = useState<RenderProgress | null>(null)
   const [homeQuery, setHomeQuery] = useState('')
+  const [inbox, setInbox] = useState<HandoffItem[]>(() => listHandoffs('trameflash'))
   const [voiceOpen, setVoiceOpen] = useState(false)
   const [selSub, setSelSub] = useState<string | null>(null)
   const [burnSubs, setBurnSubs] = useState(true)
@@ -112,6 +114,24 @@ export default function TrameflashApp(): JSX.Element {
     await putProject(p)
     void reload()
   }, [reload])
+
+  const receiveHandoff = async (item: HandoffItem): Promise<void> => {
+    if (!item.dataUrl) { notify('Fichier téléchargé séparément — importe-le via « Importer » dans un projet'); return }
+    const blob = dataUrlToBlob(item.dataUrl)
+    // projet de réception dédié
+    let target = projects.find((p) => p.name === 'Reçus de Skouar' && !p.parentId)
+    if (!target) {
+      target = newProject('Reçus de Skouar')
+      await putProject(target)
+      void reload()
+    }
+    const probed = await probeMedia(new File([blob], item.name, { type: item.mime }))
+    await putMedia({ ...probed, id: uid(), projectId: target.id })
+    consumeHandoff('trameflash', item.id)
+    setInbox(listHandoffs('trameflash'))
+    notify(`« ${item.name} » ajouté au projet « Reçus de Skouar »`)
+    await openProject(target.id)
+  }
 
   const create = async (): Promise<void> => {
     const name = window.prompt('Nom du projet ?', `Projet ${new Date().toLocaleDateString('fr-FR')}`)
@@ -230,6 +250,21 @@ export default function TrameflashApp(): JSX.Element {
           <div className="tf-home-actions">
             <button type="button" className="db-btn primary" onClick={() => void create()}><Plus size={15} aria-hidden /> Nouveau projet</button>
           </div>
+          {inbox.length > 0 && (
+            <>
+              <h2>Boîte de réception 🎬</h2>
+              <ul className="tf-inbox">
+                {inbox.map((item) => (
+                  <li key={item.id}>
+                    <span>{item.name} <small className="tf-muted">— de {item.fromApp}</small></span>
+                    {item.dataUrl
+                      ? <button type="button" className="db-btn" onClick={() => void receiveHandoff(item)}>Ajouter à un projet</button>
+                      : <small className="tf-muted">{item.note ?? 'fichier lourd'}</small>}
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
           <h2>Projets récents</h2>
           <input className="tf-search" type="search" aria-label="Rechercher un projet" placeholder="Rechercher un projet…"
             value={homeQuery} onChange={(e) => setHomeQuery(e.target.value)} />
