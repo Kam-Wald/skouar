@@ -133,7 +133,7 @@ export default function Grid(props: Props): JSX.Element {
                     ▼
                   </button>
                 </div>
-                <span className="tl-col-resize" role="separator" aria-orientation="vertical" tabIndex={0}
+                <span className="tl-col-resize" role="separator" aria-orientation="vertical" tabIndex={-1}
                   aria-label={`Redimensionner la colonne ${indexToCol(c)}`}
                   aria-valuemin={MIN_COL_W} aria-valuemax={MAX_COL_W} aria-valuenow={columnWidth(widths[c])}
                   onPointerDown={(event) => {

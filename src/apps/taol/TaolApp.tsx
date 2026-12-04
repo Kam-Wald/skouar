@@ -1150,7 +1150,7 @@ export default function TaolApp(): JSX.Element {
               {label}
             </button>
           ))}
-          <button type="button" className="tl-ribbon-tab tl-ribbon-toggle" aria-expanded={ribbonOpen}
+          <button type="button" className="tl-ribbon-toggle" aria-expanded={ribbonOpen}
             aria-label={ribbonOpen ? 'Replier le ruban' : 'Déplier le ruban'}
             onClick={() => setRibbonOpen(!ribbonOpen)}>{ribbonOpen ? '▴' : '▾'}</button>
         </div>
