@@ -141,7 +141,7 @@ const cardOf = (div: HTMLElement, title: string) =>
 import { inflateSync } from 'node:zlib'
 import { PDFArray, PDFDocument, PDFName, PDFRawStream } from 'pdf-lib'
 
-async function pageContent(bytes: Uint8Array, n: number): Promise<string> {
+async function pageContent(bytes: ArrayBuffer, n: number): Promise<string> {
   const doc = await PDFDocument.load(bytes)
   const page = doc.getPages()[n - 1]
   const c = page.node.Contents()
@@ -228,11 +228,12 @@ describe('Marge S10b — PNG, numérotation, comparaison (smoke jsdom)', () => {
       await settle(React)
       const num = (await listDocs()).find((d) => d.title.includes('-numerote'))!
       expect(num.pages).toBe(4)
-      expect(await pageContent(new Uint8Array(await num.data.arrayBuffer()), 1)).toContain(hexLabel('5'))
-      expect(await pageContent(new Uint8Array(await num.data.arrayBuffer()), 4)).toContain(hexLabel('8'))
+      expect(await pageContent(await num.data.arrayBuffer(), 1)).toContain(hexLabel('5'))
+      expect(await pageContent(await num.data.arrayBuffer(), 4)).toContain(hexLabel('8'))
       // l'original n'a pas de numéros
       const a = (await listDocs()).find((d) => d.title === 'a.pdf')!
-      expect(await pageContent(new Uint8Array(await a.data.arrayBuffer()), 1)).not.toContain(hexLabel('5'))
+      expect(Buffer.from(await a.data.arrayBuffer()).subarray(0, 5).toString()).toBe('%PDF-')
+      expect(await pageContent(await a.data.arrayBuffer(), 1)).not.toContain(hexLabel('5'))
     } finally {
       root.unmount()
       div.remove()

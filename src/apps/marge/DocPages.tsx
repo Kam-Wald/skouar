@@ -34,6 +34,7 @@ export default function DocPages({ doc, v, mainRef }: Props) {
   const pageRefs = useRef(new Map<number, HTMLDivElement>())
   const overlayRefs = useRef(new Map<number, HTMLCanvasElement>())
   const viewportsRef = useRef(new Map<number, PageViewport>())
+  const renderRequests = useRef(new Map<number, { cancel?: () => void }>())
   const renderedRef = useRef(new Map<number, string>())
   const presentRef = useRef<HTMLCanvasElement>(null)
   const drawing = useRef<{ p: number; type: Tool; x0: number; y0: number; x: number; y: number; pts: [number, number][] } | null>(null)
@@ -150,7 +151,11 @@ export default function DocPages({ doc, v, mainRef }: Props) {
   const renderPage = async (p: number) => {
     const d = v.docRef.current
     if (!d) return
+    renderRequests.current.get(p)?.cancel?.()
+    const request: { cancel?: () => void } = {}
+    renderRequests.current.set(p, request)
     const pg = await d.getPage(p)
+    if (renderRequests.current.get(p) !== request) return
     const vp = pg.getViewport({ scale: v.scale, rotation: v.rotation })
     viewportsRef.current.set(p, vp)
     const cv = canvasRefs.current.get(p)
@@ -163,7 +168,17 @@ export default function DocPages({ doc, v, mainRef }: Props) {
       ov.width = vp.width
       ov.height = vp.height
     }
-    await pg.render({ canvasContext: cv.getContext('2d') as CanvasRenderingContext2D, viewport: vp }).promise
+    const task = pg.render({ canvasContext: cv.getContext('2d') as CanvasRenderingContext2D, viewport: vp })
+    request.cancel = () => task.cancel?.()
+    try {
+      await task.promise
+    } catch (error) {
+      if (renderRequests.current.get(p) !== request) return
+      renderedRef.current.delete(p)
+      console.error(error)
+      return
+    }
+    if (renderRequests.current.get(p) !== request) return
     if (tl) {
       tl.innerHTML = ''
       tl.style.width = `${vp.width}px`
@@ -220,7 +235,12 @@ export default function DocPages({ doc, v, mainRef }: Props) {
     )
     root.querySelectorAll('.marge-page').forEach((el) => io.observe(el))
     return () => io.disconnect()
-  }, [doc?.id, v.numPages, mainRef])
+  }, [doc?.id, v.numPages, mainRef, v.scale, v.rotation])
+
+  useEffect(() => () => {
+    renderRequests.current.forEach((request) => request.cancel?.())
+    renderRequests.current.clear()
+  }, [doc?.id])
 
   useEffect(() => {
     const root = mainRef.current

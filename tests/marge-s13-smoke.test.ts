@@ -148,11 +148,15 @@ describe('Marge S13 — export/import (smoke jsdom)', () => {
       })
       await until(React, () => div.querySelectorAll('.marge-page').length === 5)
       await until(React, () => div.querySelectorAll('.marge-annot-row').length === 3)
+      const openExport = async () => {
+        await React.act(async () => { div.querySelector<HTMLButtonElement>('.cmdbar button[aria-label="Exporter"]')!.click() })
+      }
       const { listAnnots } = await import('../src/apps/marge/store')
 
       // 1. export JSON → contenu vérifié
+      await openExport()
       await React.act(async () => {
-        btnByText(div, '⬇ JSON').click()
+        btnByText(div, 'Exporter les annotations + notes').click()
       })
       await until(React, () => captured.some((c) => c.name === 'rapport-annotations.json'))
       const json = JSON.parse(await blobText(captured.find((c) => c.name === 'rapport-annotations.json')!.blob))
@@ -161,8 +165,9 @@ describe('Marge S13 — export/import (smoke jsdom)', () => {
       expect(json.pageNotes.length).toBe(1)
 
       // 2. export PDF aplati → annotations incrustées dans le fichier (texte avec accent présent)
+      await openExport()
       await React.act(async () => {
-        btnByText(div, 'PDF annoté').click()
+        btnByText(div, 'Exporter ce PDF annoté').click()
       })
       await until(React, () => captured.some((c) => c.name === 'rapport-annote.pdf'))
       const flatBlob = captured.find((c) => c.name === 'rapport-annote.pdf')!.blob

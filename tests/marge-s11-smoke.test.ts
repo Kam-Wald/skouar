@@ -123,6 +123,7 @@ describe('Marge S11 — fiche de lecture (smoke jsdom)', () => {
       })
       await until(React, () => div.querySelectorAll('.marge-page').length === 5)
       await until(React, () => div.querySelectorAll('.marge-annot-row').length === 3)
+      await React.act(async () => { div.querySelector<HTMLButtonElement>('.cmdbar button[aria-label="Exporter"]')!.click() })
       await React.act(async () => {
         ;(Array.from(div.querySelectorAll('button')).find((b) => (b.textContent ?? '').includes('fiche de lecture')) as HTMLButtonElement).click()
       })

@@ -309,9 +309,14 @@ export function useDocViewer(doc: MargeDoc | null, opts?: { noFind?: boolean }) 
     }
   }, [doc])
 
+  const lastReadingPage = useRef<{ id: string; page: number } | null>(null)
+
   useEffect(() => {
     if (!doc) return
+    const savedPage = lastReadingPage.current?.id === doc.id ? lastReadingPage.current.page : doc.lastPage ?? 1
+    if (page === savedPage) return
     const t = setTimeout(() => {
+      lastReadingPage.current = { id: doc.id, page }
       void updateDoc(doc.id, { lastPage: page })
     }, 800)
     return () => clearTimeout(t)
