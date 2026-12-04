@@ -78,3 +78,10 @@
 .tf-fx select { font: inherit; font-size: .84rem; color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 5px 7px; }
 .tf-fx-actions { display: flex; gap: .4rem; flex-wrap: wrap; margin-top: .3rem; }
 .tf-tr-mark { position: absolute; inset-inline-end: 0; top: 0; bottom: 0; background: repeating-linear-gradient(45deg, rgba(255,255,255,.5) 0 6px, transparent 6px 12px); border-inline-start: 2px solid #fff; pointer-events: none; }
+
+/* V1b2 : voix off */
+.tf-recorder { display: grid; gap: .5rem; min-width: min(320px, 92vw); }
+.tf-recorder h3 { margin: 0; display: flex; align-items: center; gap: 6px; font-size: .95rem; }
+.tf-rec-status { font-size: .85rem; }
+.tf-rec-live { color: #dc2626; font-weight: 600; }
+.tf-rec-audio { width: 100%; }
