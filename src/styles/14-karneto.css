@@ -11,8 +11,7 @@
   background: var(--accent-soft);
 }
 .kn-page, .kn-message {
-  max-width: 52rem;
-  margin: 0 auto 1.5rem;
+  margin: 0 0 1.5rem;
 }
 .kn-title, .kn-block {
   display: block;
@@ -134,7 +133,10 @@
 .kn-code .tok-str { color: #059669; }
 .kn-code .tok-com { color: var(--muted); }
 .kn-code .tok-num { color: #d97706; }
-.kn-wide { max-width: none; }
+article.kn-page:not(.kn-wide) > .kn-block-list {
+  max-width: 52rem;
+  margin-inline: auto;
+}
 .kn-target { outline: 2px solid var(--accent); outline-offset: 3px; }
 .kn-pages > div > button { display: block; }
 .kn-main .skrid-graph { width: 100%; color: var(--text); }

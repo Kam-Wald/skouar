@@ -280,7 +280,6 @@ export default function Ribbon({ api, collapsed, onToggleCollapse }: { api: Edit
               {tool('Mode focus 🎯 (chrome masqué)', () => api.toggleFocus(), <Target size={15} />, api.mode === 'focus')}
               {tool('Mode lecture 📖 (A−/A+, Échap quitte)', () => api.toggleRead(), <Eye size={15} />, api.mode === 'read')}
               {tool('Mode machine à écrire ⌨️ (curseur fixe)', () => api.toggleTw(), <Keyboard size={15} />, api.typewriter)}
-              {tool('Aide-mémoire des raccourcis (?)', () => api.openHelp(), <span aria-hidden>?</span>)}
             </div>
           )}
           {tab === 'export' && (

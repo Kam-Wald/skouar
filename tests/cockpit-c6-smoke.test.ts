@@ -171,9 +171,9 @@ describe('Cockpit — C6 transverses (smoke jsdom, CDC §11.C/§11.D/§13.C)', (
 
   it('popover « ? » : les 4 raccourcis listés, plus aucune mention « prochaine sous-partie »', async () => {
     const { React, root, div } = await renderApp()
-    await click(React, btn(div, 'Aide-mémoire des raccourcis')!)
+    await click(React, btn(div, 'Aide')!)
     await flush(React, 60)
-    const pop = div.querySelector('[data-pop="ck-help"]')
+    const pop = div.querySelector('[role="dialog"][aria-label="Aide — Cockpit"]')
     expect(pop).toBeTruthy()
     const text = pop!.textContent ?? ''
     for (const needle of ['N', 'Espace', 'Ctrl K', 'Échap']) {

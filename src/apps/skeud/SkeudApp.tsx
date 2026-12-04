@@ -76,7 +76,6 @@ export default function SkeudApp(): JSX.Element {
   const [renaming, setRenaming] = useState<{ id: string; value: string } | null>(null)
   const [replaceFor, setReplaceFor] = useState<string | null>(null)
   const [undo, setUndo] = useState<Undo | null>(null)
-  const [helpOpen, setHelpOpen] = useState(false)
   const [histOpen, setHistOpen] = useState(false)
   const [editor, setEditor] = useState<string | null>(null)
   const [tabs, setTabs] = useState<string[]>([])
@@ -96,7 +95,6 @@ export default function SkeudApp(): JSX.Element {
   const zipRef = useRef<HTMLInputElement>(null)
   const repRef = useRef<HTMLInputElement>(null)
   const undoTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
-  useDismiss('skhelp', helpOpen, () => setHelpOpen(false))
   useDismiss('skbatch', batchOpen, () => setBatchOpen(false))
   useDismiss('skmontage', montageOpen, () => setMontageOpen(false))
   useDismiss('skhist', histOpen, () => setHistOpen(false))
@@ -580,9 +578,6 @@ export default function SkeudApp(): JSX.Element {
         <button type="button" className="sk-btn" aria-label="Importer une bibliothèque (ZIP)" onClick={() => zipRef.current?.click()}>
           📥 Importer un ZIP
         </button>
-        <button type="button" className="sk-btn" aria-label="Aide-mémoire des raccourcis" aria-expanded={helpOpen} onClick={() => setHelpOpen((o) => !o)}>
-          ? Raccourcis
-        </button>
       </section>
     </div>
   )
@@ -620,18 +615,6 @@ export default function SkeudApp(): JSX.Element {
     <AppShell appId="skeud" appName={meta.name} logo={meta.logo ?? ''} sidebarStart={{ home: { onClick: () => setEditor(null), current: editor === null }, import: <button type="button" className="app-sidebar-link" onClick={() => impRef.current?.click()}>Importer des images</button> }} sidebar={sidebar} sidebarClass="sk-sidebar" mainClass="sk-main" commands={commands}>
       {toast && <div className="sk-toast" role="status">{toast}</div>}
       {dragOver && <div className="sk-drop-hint">Dépose tes images ici 🖼</div>}
-      {helpOpen && (
-        <div className="sk-pop" data-pop="skhelp" role="dialog" aria-label="Aide-mémoire des raccourcis">
-          <h3 className="sk-pop-title">Raccourcis</h3>
-          <ul className="sk-help">
-            {helpSections.flatMap((sec) => sec.items).map((it) => (
-              <li key={it.keys}>
-                <b>{it.keys}</b> : {it.label}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
       {undo && (
         <div className="sk-banner" role="status">
           {undo.label} supprimé(e)

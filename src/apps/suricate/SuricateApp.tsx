@@ -59,7 +59,6 @@ export default function SuricateApp(): JSX.Element {
   const [view, setView] = useState<View>('aujourdhui')
   const [data, setData] = useState<SrData | null>(null)
   const [currentId, setCurrentId] = useState<string | null>(null)
-  const [helpOpen, setHelpOpen] = useState(false)
   const [quickOpen, setQuickOpen] = useState(false)
   const [noteOpen, setNoteOpen] = useState(false)
   const [santeFocus, setSanteFocus] = useState(false)
@@ -71,7 +70,6 @@ export default function SuricateApp(): JSX.Element {
   const [consultFor, setConsultFor] = useState<string | null>(null)
   const notifiedRef = useRef<Set<string>>(new Set())
   const impRef = useRef<HTMLInputElement>(null)
-  useDismiss('srhelp', helpOpen, () => setHelpOpen(false))
   useDismiss('srquick', quickOpen, () => setQuickOpen(false))
   useDismiss('srnote', noteOpen, () => setNoteOpen(false))
   useDismiss('srrem', remOpen, () => setRemOpen(false))
@@ -287,9 +285,6 @@ export default function SuricateApp(): JSX.Element {
           📥 Importer (JSON)
         </button>
         <input ref={impRef} type="file" accept="application/json,.json" aria-label="Fichier de sauvegarde JSON à importer" className="sr-file-hidden" onChange={(e) => void onImportFile(e)} />
-        <button type="button" className="sr-btn" aria-label="Aide-mémoire des raccourcis" aria-expanded={helpOpen} onClick={() => setHelpOpen((o) => !o)}>
-          ? Raccourcis
-        </button>
       </section>
     </div>
   )
@@ -318,18 +313,6 @@ export default function SuricateApp(): JSX.Element {
 
   return (
     <AppShell appId="suricate" appName={meta.name} logo={meta.logo ?? ''} sidebarStart={{ home: { onClick: () => setView('aujourdhui'), current: view === 'aujourdhui' } }} sidebar={sidebar} sidebarClass="sr-sidebar" mainClass="sr-main" commands={commands}>
-      {helpOpen && (
-        <div className="sr-pop" data-pop="srhelp" role="dialog" aria-label="Aide-mémoire des raccourcis">
-          <h3 className="sr-pop-title">Raccourcis</h3>
-          <ul className="sr-help">
-            {helpSections.flatMap((sec) => sec.items).map((it) => (
-              <li key={it.keys}>
-                <b>{it.keys}</b> : {it.label}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
       {view === 'aujourdhui' ? (
         <AujourdhuiView
           data={data}

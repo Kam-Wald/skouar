@@ -50,7 +50,6 @@
 .tres-layer-name:focus{ outline:1.5px solid var(--accent); background:var(--panel); }
 .tres-sel-info{ border-top:1px solid var(--border); padding-top:8px; font-size:12px; display:flex; flex-direction:column; gap:8px; }
 .tres-sel-info input[type='range']{ width:100%; accent-color:var(--accent); }
-.tres-home{ padding:18px; max-width:760px; margin:0 auto; width:100%; }
 .tres-home-title{ font-size:24px; margin:6px 0 16px; }
 .tres-home-actions{ display:flex; gap:12px; flex-wrap:wrap; }
 .tres-cta{

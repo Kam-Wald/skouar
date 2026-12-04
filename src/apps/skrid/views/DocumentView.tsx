@@ -16,8 +16,6 @@ import { diffTokens, PRE_RESTORE_LABEL, type SkridVersion } from '../versions'
 import { importFile, type ImportResult } from '../import'
 import Ribbon from '../parts/Ribbon'
 import FindBar from '../parts/FindBar'
-import HelpList from '../../../shared/HelpList'
-import { SKRID_HELP } from '../help'
 import FicheForm from '../parts/FicheForm'
 import PdfOptions from '../parts/PdfOptions'
 import DocTabs from '../parts/DocTabs'
@@ -47,7 +45,6 @@ export interface EditorApi {
   toggleFocus: () => void
   toggleRead: () => void
   toggleTw: () => void
-  openHelp: () => void
   addComment: () => void
   insertFootnote: () => void
   insertToc: () => void
@@ -117,7 +114,6 @@ export default function DocumentView({ cmdSearch, state, current, updateDoc, bum
   const [mode, setMode] = useState<'normal' | 'focus' | 'read'>('normal')
   const [tw, setTw] = useState(false)
   const [readSize, setReadSize] = useState(18)
-  const [helpOpen, setHelpOpen] = useState(false)
   const [comNew, setComNew] = useState(false)
   const [comText, setComText] = useState('')
   const [comOpen, setComOpen] = useState<string | null>(null)
@@ -145,7 +141,6 @@ export default function DocumentView({ cmdSearch, state, current, updateDoc, bum
   useDismiss('skchars', charsOpen, () => setCharsOpen(false))
   useDismiss('skhf', hfOpen, () => setHfOpen(false))
   useDismiss('skpdf', pdfOptsOpen, () => setPdfOptsOpen(false))
-  useDismiss('skhelp', helpOpen, () => setHelpOpen(false))
   useDismiss('skcom', comOpen !== null || comNew, () => {
     setComOpen(null)
     setComNew(false)
@@ -803,7 +798,6 @@ export default function DocumentView({ cmdSearch, state, current, updateDoc, bum
     },
     toggleRead: () => setMode((m) => (m === 'read' ? 'normal' : 'read')),
     toggleTw: () => setTw((w) => !w),
-    openHelp: () => setHelpOpen(true),
     addComment,
     insertFootnote,
     insertToc,
@@ -848,9 +842,6 @@ export default function DocumentView({ cmdSearch, state, current, updateDoc, bum
         <button type="button" className="skrid-mini" aria-label="En-tête et pied de page" aria-expanded={hfOpen} onClick={() => setHfOpen((o) => !o)}>
           ▤
         </button>
-        <button type="button" className="skrid-mini" aria-label="Aide-mémoire des raccourcis" aria-expanded={helpOpen} onClick={() => setHelpOpen((o) => !o)}>
-          ?
-        </button>
       </div>
       {hfOpen && (
         <div className="skrid-pop skrid-hf-pop" data-pop="skhf" role="dialog" aria-label="En-tête et pied de page">
@@ -864,12 +855,6 @@ export default function DocumentView({ cmdSearch, state, current, updateDoc, bum
             <input className="skrid-input" aria-label="Pied de page" placeholder="{page} — {titre}" value={state.pageFooter ?? ''} onChange={(e) => setState((s2) => ({ ...s2, pageFooter: e.target.value }))} />
           </label>
           <p className="skrid-hint">Jetons : {'{titre}'} titre courant, {'{date}'} date du jour, {'{page}'} numéro de page.</p>
-        </div>
-      )}
-      {helpOpen && (
-        <div className="skrid-pop skrid-help-pop" data-pop="skhelp" role="dialog" aria-label="Aide-mémoire des raccourcis">
-          <h3 className="skrid-pop-title">Raccourcis</h3>
-          <HelpList className="skrid-help-list" sections={[{ title: '', items: [...SKRID_HELP[0].items, ...SKRID_HELP[1].items] }]} />
         </div>
       )}
       {mode === 'read' && (

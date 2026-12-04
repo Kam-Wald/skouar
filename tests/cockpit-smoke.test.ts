@@ -286,9 +286,9 @@ describe('Cockpit — coquille C1 (smoke jsdom, CDC §1/§4/§11.A/§13)', () =>
 
   it('popover « ? » raccourcis : ouvre, liste les gestes, Échap ferme', async () => {
     const { React, root, div } = await renderApp()
-    await click(React, btn(div, 'Aide-mémoire des raccourcis')!)
+    await click(React, btn(div, 'Aide')!)
     await flush(React, 40)
-    const pop = div.querySelector('[data-pop="ck-help"]')
+    const pop = div.querySelector('[role="dialog"][aria-label="Aide — Cockpit"]')
     expect(pop).toBeTruthy()
     const text = pop!.textContent ?? ''
     for (const needle of ['N', 'Espace', 'Ctrl K', 'Échap']) {
@@ -298,7 +298,7 @@ describe('Cockpit — coquille C1 (smoke jsdom, CDC §1/§4/§11.A/§13)', () =>
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
     })
     await flush(React, 40)
-    expect(div.querySelector('[data-pop="ck-help"]')).toBeFalsy()
+    expect(div.querySelector('[role="dialog"][aria-label="Aide — Cockpit"]')).toBeFalsy()
     await unmount(React, root, div)
   }, 25000)
 

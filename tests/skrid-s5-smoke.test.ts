@@ -313,9 +313,9 @@ describe('Skrid — S5 (smoke jsdom, CDC §5.B/§6.B/§6.H/§7)', () => {
     await flush(React, 250)
     expect(div.querySelector('.skrid-doc')!.classList.contains('skrid-tw')).toBe(true)
 
-    await click(React, btn('Aide-mémoire des raccourcis (?)') ?? btn('Aide-mémoire des raccourcis')!)
+    await click(React, btn('Aide')!)
     await flush(React, 250)
-    expect(div.querySelector('.skrid-help-pop')!.textContent).toContain('Ctrl+B')
+    expect(div.querySelector('[role="dialog"][aria-label="Aide — Skrid"]')!.textContent).toContain('Ctrl+B')
     await React.act(async () => {
       root.unmount()
     })

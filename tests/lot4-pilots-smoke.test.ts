@@ -294,7 +294,8 @@ describe('lot 4 — pilotes Skrid / Marge / Unvez + lanceur', () => {
         setInput(input, 'km')
       })
       await flush(React, 120)
-      expect((div.querySelector('input[aria-label="Rechercher une unité"]') as HTMLInputElement).value).toBe('km')
+      expect(div.querySelector('.conv-results')?.textContent).toContain('km')
+      expect(div.querySelector('main input[aria-label="Rechercher une unité"]')).toBeNull()
 
       // critère 4 : panneau export utilisable même sans rien à exporter + sauvegarde de l'app
       await key(React, document, { key: 'Escape' })

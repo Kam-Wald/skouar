@@ -45,9 +45,6 @@
   color: var(--text);
   background: var(--panel-2);
 }
-.unvez-view{
-  padding: 16px 20px;
-}
 .unvez-view h2{
   margin: 0 0 8px;
   font-size: 20px;
@@ -55,15 +52,12 @@
 .unvez-empty{
   color: var(--muted);
 }
-.unvez-conv{
-  max-width: 720px;
-}
 .conv-top{
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-  align-items: center;
-  margin-bottom: 12px;
+  display: grid;
+  gap: 6px;
+  margin-bottom: 16px;
+  font-size: .9rem;
+  font-weight: 600;
 }
 .conv-top select,
 .conv-field select,
@@ -104,35 +98,38 @@
   background: var(--panel-2);
 }
 .conv-pair{
-  display: flex;
-  gap: 8px;
-  align-items: stretch;
+  display: grid;
+  gap: 10px;
 }
 .conv-field{
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
+}
+.conv-field > *{
+  min-width: 0;
+  width: 100%;
 }
 .conv-field input{
-  width: 100%;
   font-size: 20px;
   font-family: var(--font-mono);
 }
-.conv-swap,
-.conv-fav{
-  align-self: center;
+.conv-field input[readonly]{
+  background: var(--panel-2);
+}
+.conv-swap{
+  justify-self: center;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 38px;
   border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--panel);
   color: var(--text);
-  width: 44px;
-  height: 44px;
-  font-size: 18px;
   cursor: pointer;
 }
-.conv-fav.active{
-  color: var(--accent);
+.conv-swap:hover{
   background: var(--accent-soft);
 }
 .conv-formula{
@@ -143,6 +140,7 @@
 }
 .conv-actions{
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   margin-bottom: 12px;
 }
@@ -156,7 +154,7 @@
 }
 .conv-unit-row{
   display: grid;
-  grid-template-columns: 70px 1fr auto;
+  grid-template-columns: minmax(2rem, .3fr) minmax(0, 1fr) minmax(0, auto);
   gap: 8px;
   width: 100%;
   padding: 8px 10px;
@@ -180,27 +178,6 @@
   display: block;
   padding: 0 10px 6px;
   color: var(--muted);
-}
-.conv-recents{
-  color: var(--muted);
-  font-size: 13px;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  align-items: center;
-}
-.conv-chip{
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--panel);
-  color: var(--text);
-  padding: 4px 10px;
-  font-size: 12px;
-  font-family: var(--font-mono);
-  cursor: pointer;
-}
-.conv-chip:hover{
-  background: var(--panel-2);
 }
 .unvez-calc{
   max-width: 420px;

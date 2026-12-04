@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { ArrowDownUp, Bookmark } from 'lucide-react'
 import { onCmd } from '../../shared/cmdbar'
 import { allUnits, families, findFamily, findUnit } from './units'
 import { allConversions, factorLabel, formatFR, fromBase, parseAmount, parseDuration, toBase } from './logic'
@@ -18,36 +19,28 @@ export default function ConvView({ settings, onSettings, seed, onSaveMemo }: Pro
   const [fromId, setFromId] = useState(() => settings.lastFrom ?? fam.units[0].id)
   const [toId, setToId] = useState(() => settings.lastTo ?? fam.units[1]?.id ?? fam.units[0].id)
   const [aText, setAText] = useState('')
-  const [bText, setBText] = useState('')
-  const [base, setBase] = useState<number | null>(null)
   const [showAll, setShowAll] = useState(false)
   const [query, setQuery] = useState('')
-  const searchRef = useRef<HTMLInputElement>(null)
 
   // Barre commune (lot 4) : la recherche de la barre pilote le champ de cette vue
   useEffect(() => {
     return onCmd<{ type: string; view?: string; q?: string }>('unvez', (d) => {
       if (d?.type === 'search' && d.view === 'conv') {
         setQuery(d.q ?? '')
-        searchRef.current?.focus()
       }
     })
   })
 
   const from = findUnit(fam, fromId) ?? fam.units[0]
   const to = findUnit(fam, toId) ?? fam.units[0]
-  const pairKey = `${fam.id}:${from.id}>${to.id}`
   const decimals = settings.decimals
   const fmt = (v: number | null): string => (v === null ? '' : formatFR(v, decimals))
 
   useEffect(() => {
-    onSettings({
-      lastFamily: fam.id,
-      lastFrom: from.id,
-      lastTo: to.id,
-      recentPairs: [pairKey, ...settings.recentPairs.filter((p) => p !== pairKey)].slice(0, 8)
-    })
-  }, [fam.id, from.id, to.id, pairKey])
+    if (settings.lastFamily !== fam.id || settings.lastFrom !== from.id || settings.lastTo !== to.id) {
+      onSettings({ lastFamily: fam.id, lastFrom: from.id, lastTo: to.id })
+    }
+  }, [fam.id, from.id, to.id, settings.lastFamily, settings.lastFrom, settings.lastTo, onSettings])
 
   useEffect(() => {
     if (!seed) return
@@ -59,41 +52,18 @@ export default function ConvView({ settings, onSettings, seed, onSaveMemo }: Pro
     setFromId(su.id)
     setToId(findUnit(sf, seed.to)?.id ?? sf.units.find((u) => u.id !== su.id)?.id ?? su.id)
     setAText(seed.value)
-    const b = computeBase(seed.value, su)
-    setBase(b)
-    const stu = findUnit(sf, seed.to) ?? sf.units[0]
-    setBText(fmt(b === null ? null : fromBase(sf, stu, b)))
-  }, [seed])
+  }, [seed, settings.cook])
 
-  useEffect(() => {
-    setBText(fmt(base === null ? null : fromBase(fam, to, base)))
-  }, [from.id, to.id, fam.id])
-
-  const computeBase = (text: string, unit: typeof from): number | null => {
-    if (fam.special === 'duration' && /[a-zà-ÿ]/i.test(text)) return parseDuration(text)
-    const v = parseAmount(text)
-    return v === null ? null : toBase(fam, unit, v)
-  }
-
-  const onA = (t: string): void => {
-    setAText(t)
-    const b = computeBase(t, from)
-    setBase(b)
-    setBText(fmt(b === null ? null : fromBase(fam, to, b)))
-  }
-
-  const onB = (t: string): void => {
-    setBText(t)
-    const b = computeBase(t, to)
-    setBase(b)
-    setAText(fmt(b === null ? null : fromBase(fam, from, b)))
-  }
+  const amount = parseAmount(aText)
+  const base = amount !== null ? toBase(fam, from, amount)
+    : fam.special === 'duration' && /[a-zà-ÿ:]/i.test(aText) ? parseDuration(aText) : null
+  const converted = base === null ? null : fromBase(fam, to, base)
+  const bText = fmt(converted)
 
   const swap = (): void => {
     setFromId(to.id)
     setToId(from.id)
-    setAText(bText)
-    setBText(aText)
+    if (converted !== null && Number.isFinite(converted)) setAText(String(converted))
   }
 
   const pickFamily = (fid: string): void => {
@@ -113,34 +83,15 @@ export default function ConvView({ settings, onSettings, seed, onSaveMemo }: Pro
   }, [query, settings.cook])
 
   const rows = base === null ? [] : allConversions(fam, base)
-  const fav = settings.favPairs.includes(pairKey)
 
   return (
     <section className="unvez-view unvez-conv">
-      <div className="conv-top">
+      <label className="conv-top">
+        Type de mesure
         <select aria-label="Famille d'unités" value={fam.id} onChange={(e) => pickFamily(e.target.value)}>
-          {fams.map((f) => (
-            <option key={f.id} value={f.id}>{f.label}</option>
-          ))}
+          {fams.map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}
         </select>
-        <input
-          ref={searchRef}
-          aria-label="Rechercher une unité"
-          className="conv-search"
-          placeholder="Rechercher une unité… (ex. km, livre)"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-        />
-        <select
-          aria-label="Précision (décimales)"
-          value={settings.decimals}
-          onChange={(e) => onSettings({ decimals: Number(e.target.value) })}
-        >
-          {[2, 4, 6, 8, 10].map((d) => (
-            <option key={d} value={d}>{d} déc.</option>
-          ))}
-        </select>
-      </div>
+      </label>
       {results.length > 0 && (
         <ul className="conv-results">
           {results.map(({ fam: rf, unit }) => (
@@ -163,34 +114,24 @@ export default function ConvView({ settings, onSettings, seed, onSaveMemo }: Pro
       )}
       <div className="conv-pair">
         <div className="conv-field">
-          <input aria-label="Valeur source" inputMode="decimal" value={aText} onChange={(e) => onA(e.target.value)} />
+          <input aria-label="Valeur source" inputMode="decimal" value={aText} placeholder="0" onChange={(e) => setAText(e.target.value)} />
           <select aria-label="Unité source" value={from.id} onChange={(e) => setFromId(e.target.value)}>
             {fam.units.map((u) => (
               <option key={u.id} value={u.id}>{u.symbol} — {u.label}</option>
             ))}
           </select>
         </div>
-        <button type="button" className="conv-swap" aria-label="Échanger source et cible" title="Échanger (swap)" onClick={swap}>
-          ⇄
+        <button type="button" className="conv-swap" aria-label="Échanger source et cible" title="Inverser les unités" onClick={swap}>
+          <ArrowDownUp size={19} aria-hidden />
         </button>
         <div className="conv-field">
-          <input aria-label="Valeur convertie" inputMode="decimal" value={bText} onChange={(e) => onB(e.target.value)} />
+          <input aria-label="Valeur convertie" value={bText} placeholder="—" readOnly />
           <select aria-label="Unité cible" value={to.id} onChange={(e) => setToId(e.target.value)}>
             {fam.units.map((u) => (
               <option key={u.id} value={u.id}>{u.symbol} — {u.label}</option>
             ))}
           </select>
         </div>
-        <button
-          type="button"
-          className={`conv-fav${fav ? ' active' : ''}`}
-          aria-label="Épingler cette paire"
-          aria-pressed={fav}
-          title="Épingler / retirer des favoris"
-          onClick={() => onSettings({ favPairs: fav ? settings.favPairs.filter((p) => p !== pairKey) : [...settings.favPairs, pairKey] })}
-        >
-          ★
-        </button>
       </div>
       <p className="conv-formula">
         {factorLabel(fam, from, to)}
@@ -205,7 +146,7 @@ export default function ConvView({ settings, onSettings, seed, onSaveMemo }: Pro
           className="unvez-btn"
           onClick={() => onSaveMemo({ familyId: fam.id, fromUnit: from.id, toUnit: to.id, input: aText, result: bText })}
         >
-          ★ Enregistrer un mémo
+          <Bookmark size={15} aria-hidden /> Enregistrer un mémo
         </button>
       </div>
       {showAll && (
@@ -221,24 +162,6 @@ export default function ConvView({ settings, onSettings, seed, onSaveMemo }: Pro
             </li>
           ))}
         </ul>
-      )}
-      {settings.recentPairs.length > 0 && (
-        <p className="conv-recents">
-          Récentes :{' '}
-          {settings.recentPairs.map((pk) => {
-            const [fid, rest] = pk.split(':')
-            const [fId, tId] = rest.split('>')
-            const rf = findFamily(fid, settings.cook)
-            const fu = rf ? findUnit(rf, fId) : undefined
-            const tu = rf ? findUnit(rf, tId) : undefined
-            if (!rf || !fu || !tu) return null
-            return (
-              <button key={pk} type="button" className="conv-chip" onClick={() => { setFamilyId(fid); setFromId(fId); setToId(tId) }}>
-                {fu.symbol} → {tu.symbol}
-              </button>
-            )
-          })}
-        </p>
       )}
     </section>
   )

@@ -122,8 +122,7 @@
   overflow: auto;
 }
 .sr-view{
-  padding: 22px 26px 90px;
-  max-width: 980px;
+  padding-bottom: 56px;
 }
 .sr-view-head{
   margin-bottom: 18px;

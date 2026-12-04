@@ -48,7 +48,7 @@ const btnByText = (div: HTMLElement, text: string) =>
 const byLabel = (div: HTMLElement, label: string) => div.querySelector(`[aria-label="${label}"]`) as HTMLElement
 
 describe('Unvez — convertisseur (smoke jsdom, vrais clics)', () => {
-  it('100 km → miles bidirectionnel + swap + formule affichée', async () => {
+  it('100 km → miles + swap + formule affichée', async () => {
     const { React, root, div } = await renderApp()
     const src = byLabel(div, 'Valeur source') as HTMLInputElement
     const dst = byLabel(div, 'Valeur convertie') as HTMLInputElement
@@ -61,10 +61,7 @@ describe('Unvez — convertisseur (smoke jsdom, vrais clics)', () => {
     })
     expect(dst.value).toContain('62,137')
     expect(div.querySelector('.conv-formula')?.textContent).toContain('0,621371')
-    await React.act(async () => {
-      setInput(dst, '62,1371')
-    })
-    expect(src.value).toContain('99,99')
+    expect(dst.readOnly).toBe(true)
     await React.act(async () => {
       byLabel(div, 'Échanger source et cible').click()
     })
@@ -86,11 +83,15 @@ describe('Unvez — convertisseur (smoke jsdom, vrais clics)', () => {
     const rows = div.querySelectorAll('.conv-unit-row').length
     expect(rows).toBeGreaterThanOrEqual(10)
     expect(div.querySelector('.conv-all')?.textContent).toContain('mile')
-    const search = byLabel(div, 'Rechercher une unité') as HTMLInputElement
+    expect(byLabel(div, 'Rechercher une unité')).toBeNull()
+    await React.act(async () => {
+      byLabel(div, 'Rechercher').click()
+    })
+    const search = div.querySelector('.cmd-input') as HTMLInputElement
     await React.act(async () => {
       setInput(search, 'livre')
     })
-    const res = btnByText(div, 'livre')
+    const res = div.querySelector('.conv-results button') as HTMLButtonElement
     expect(res).toBeTruthy()
     await React.act(async () => {
       res.click()
@@ -103,7 +104,7 @@ describe('Unvez — convertisseur (smoke jsdom, vrais clics)', () => {
     const again = await renderApp()
     expect((byLabel(again.div, 'Famille d\'unités') as HTMLSelectElement).value).toBe('poids')
     expect((byLabel(again.div, 'Unité source') as HTMLSelectElement).value).toBe('lb')
-    expect(again.div.querySelector('.conv-recents')?.textContent).toContain('lb')
+    expect(again.div.querySelector('.conv-recents')).toBeNull()
     again.root.unmount()
     again.div.remove()
   })
