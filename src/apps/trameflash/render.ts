@@ -1,5 +1,5 @@
 // Moteur de rendu/export Trameflash V0 — 100 % local : canvas 2D + WebAudio + MediaRecorder.
-import { FORMAT_SIZE, clipAt, fxToCssFilter, totalDuration, type Clip, type MediaMeta, type Project } from './model'
+import { FORMAT_SIZE, clipAt, fxToCssFilter, musicGainAt, totalDuration, type Clip, type MediaMeta, type Project } from './model'
 
 export interface ExportCaps {
   webmVp9: boolean
@@ -104,7 +104,17 @@ export async function renderProject(
     const srcNode = audioCtx.createBufferSource()
     srcNode.buffer = buf
     const gain = audioCtx.createGain()
-    gain.gain.value = a.volume
+    // ducking V2e : la musique baisse pendant les prises « voice » (automation sur la durée du rendu)
+    if (a.role === 'music') {
+      gain.gain.setValueAtTime(a.volume, 0)
+      for (const v of project.audio.filter((x) => x.role === 'voice')) {
+        gain.gain.setValueAtTime(a.volume * 0.25, Math.max(0, v.start))
+        gain.gain.setValueAtTime(a.volume, Math.max(0, v.start + v.dur))
+      }
+      gain.gain.setValueAtTime(a.volume, total)
+    } else {
+      gain.gain.value = a.volume
+    }
     srcNode.connect(gain).connect(mixDest)
     srcNode.connect(gain).connect(audioCtx.destination)
     srcNode.start(0, a.in, a.dur)
@@ -136,12 +146,13 @@ export async function renderProject(
       ctx.filter = fxToCssFilter(clip.fx)
       if (src?.meta.kind === 'video') {
         const v = videos.get(clip.mediaId)
-        if (v) { await seekVideo(v, Math.min(clip.in + local, (src.meta.duration ?? clip.in + local + 1) - 0.05)); drawCover(ctx, v, width, height) }
+        if (v) { await seekVideo(v, Math.min(clip.in + local, (src.meta.duration ?? clip.in + local + 1) - 0.05)); drawCover(ctx, v, width, height, clip.crop) }
       } else if (src?.meta.kind === 'image') {
         const img = images.get(clip.mediaId)
-        if (img) drawCover(ctx, img, width, height)
+        if (img) drawCover(ctx, img, width, height, clip.crop)
       }
       ctx.filter = 'none'
+      if (clip.blurRegion) blurRegion(ctx, clip.blurRegion, width, height)
     }
     if (c) {
       const end = c.start + c.dur
@@ -208,12 +219,39 @@ export async function renderProject(
   return blob
 }
 
-function drawCover(ctx: CanvasRenderingContext2D, el: HTMLVideoElement | HTMLImageElement, w: number, h: number): void {
+function drawCover(ctx: CanvasRenderingContext2D, el: HTMLVideoElement | HTMLImageElement, w: number, h: number, crop?: { x: number; y: number; w: number; h: number } | null): void {
   const iw = el instanceof HTMLVideoElement ? el.videoWidth : el.naturalWidth
   const ih = el instanceof HTMLVideoElement ? el.videoHeight : el.naturalHeight
   if (!iw || !ih) return
+  if (crop && crop.w > 0.01 && crop.h > 0.01) {
+    // zoom sur la zone : on dessine le sous-rectangle en plein cadre
+    const sx = crop.x * iw
+    const sy = crop.y * ih
+    const sw = crop.w * iw
+    const sh = crop.h * ih
+    ctx.drawImage(el, sx, sy, sw, sh, 0, 0, w, h)
+    return
+  }
   const s = Math.max(w / iw, h / ih)
   const dw = iw * s
   const dh = ih * s
   ctx.drawImage(el, (w - dw) / 2, (h - dh) / 2, dw, dh)
+}
+
+/** Flou local approché : la zone est pixellisée (downscale/upscale) puis adoucie. */
+function blurRegion(ctx: CanvasRenderingContext2D, r: { x: number; y: number; w: number; h: number; px: number }, w: number, h: number): void {
+  const dx = r.x * w
+  const dy = r.y * h
+  const dw = r.w * w
+  const dh = r.h * h
+  if (dw < 4 || dh < 4) return
+  const off = document.createElement('canvas')
+  off.width = Math.max(2, Math.round(dw / r.px))
+  off.height = Math.max(2, Math.round(dh / r.px))
+  const octx = off.getContext('2d')!
+  octx.drawImage(ctx.canvas, dx, dy, dw, dh, 0, 0, off.width, off.height)
+  ctx.save()
+  ctx.imageSmoothingEnabled = true
+  ctx.drawImage(off, 0, 0, off.width, off.height, dx, dy, dw, dh)
+  ctx.restore()
 }

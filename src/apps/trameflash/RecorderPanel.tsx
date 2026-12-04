@@ -76,6 +76,7 @@ export default function RecorderPanel({ project, projectId, playhead, onDone, on
       duration: dur, width: null, height: null, blob
     }
     const item = addAudio(project, row)
+    item.audio[item.audio.length - 1].role = 'voice'
     // place la prise à la position de lecture
     const p = { ...item, audio: item.audio.map((a) => a.id === item.audio[item.audio.length - 1].id ? { ...a, start: playhead, in: 0 } : a) }
     await onDone(p, row)
